@@ -704,6 +704,7 @@ export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
 | `ConflictError` | 409 | 상태 전이 불가, 동시 수정 충돌, 진행 중 작업 중복 | `DOCUMENT_INVALID_TRANSITION`, `JOB_ALREADY_RUNNING` |
 | `GateError` | 422 | 승인·진행 게이트 미충족 | `COPYRIGHT_BLOCKED`, `WARN_REASON_REQUIRED`, `WRITING_GATE_CLOSED`, `EPISODE_ORDER_VIOLATION`, `TOTAL_BELOW_LOCKED_COUNT` |
 | `GoneError` | 410 | 만료된 리소스(내보내기 파일 만료 등, 08 9.2·D-112) | `EXPORT_EXPIRED` |
+| `PayloadTooLargeError` | 413 | 요청 본문 1MiB 초과(12-nfr 5.4·08 6.1, D-172) | `PAYLOAD_TOO_LARGE` |
 | `RateLimitError` | 429 | 로그인 실패 제한 | `TOO_MANY_LOGIN_ATTEMPTS` |
 | (그 외 모든 예외) | 500 | 예상 못 한 오류 | `INTERNAL_ERROR` |
 
