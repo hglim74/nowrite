@@ -812,8 +812,9 @@ CREATE EXTENSION IF NOT EXISTS vector;
 |---|---|---|---|---|
 | `NODE_ENV` | 필수 | 웹·워커 | 실행 모드(`development`/`test`/`production`). `production`이면 쿠키 `Secure` | `development` |
 | `APP_BASE_URL` | 필수 | 웹 | 외부 접속 URL. Origin 검사·리다이렉트 기준 | `http://localhost:3000` |
-| `DATABASE_URL` | 필수 | 웹·워커·스크립트 | PostgreSQL 연결 문자열 | `postgres://nowrite:nowrite@localhost:5432/nowrite` |
-| `TEST_DATABASE_URL` | 통합·E2E 테스트 시 필수 | 테스트 | 테스트 전용 DB(테스트마다 테이블 초기화) | `postgres://nowrite:nowrite@localhost:5432/nowrite_test` |
+| `DATABASE_URL` | 필수 | 웹·워커·스크립트 | PostgreSQL 연결 문자열. 앱 계정 `nowrite_app`(DML만, 테이블 소유자 아님)으로 접속한다(12-nfr 6.3, D-174) | `postgres://nowrite_app:nowrite_app@localhost:5432/nowrite`(15 2.2) |
+| `DATABASE_MIGRATION_URL` | 마이그레이션·통합 테스트 시 필수 | 스크립트·테스트 | 마이그레이션·DDL 전용 owner 계정 `nowrite_owner` 연결 문자열(12-nfr 6.3, D-174). `drizzle.config.ts`와 통합 테스트 `globalSetup`의 템플릿 DB 생성·TRUNCATE가 쓴다(15 2.2, D-189). 웹·워커는 쓰지 않는다 | `postgres://nowrite_owner:nowrite_owner@localhost:5432/nowrite`(15 2.2) |
+| `TEST_DATABASE_URL` | 통합·E2E 테스트 시 필수 | 테스트 | 테스트 전용 DB(테스트마다 테이블 초기화). 앱 계정 `nowrite_app`으로 접속(14 2.2-3, D-179) | `postgres://nowrite_app:nowrite_app@localhost:5432/nowrite_test`(15 2.2) |
 | `DATABASE_POOL_MAX` | 선택 | 웹·워커 | 프로세스별 커넥션 풀 최대 수 | 기본 `10` |
 | `REDIS_URL` | 필수 | 웹·워커 | Redis 연결 문자열(큐·이벤트 스트림·로그인 제한) | `redis://localhost:6379/0` |
 | `ANTHROPIC_API_KEY` | `LLM_PROVIDER=anthropic`일 때 필수 | 워커 | Claude API 키 | `sk-ant-...`(예시 형식, 실제 값은 커밋 금지) |
@@ -835,6 +836,21 @@ CREATE EXTENSION IF NOT EXISTS vector;
 | `WORKER_CONCURRENCY_MAINTENANCE` | 선택 | 워커 | `maintenance` 큐 동시 처리 수 | 기본 `2` |
 | `SESSION_TTL_HOURS` | 선택 | 웹 | 로그인 세션 유효 시간 | 기본 `168`(7일) |
 | `LOG_LEVEL` | 선택 | 웹·워커 | 로그 레벨 `debug`/`info`/`warn`/`error` | 기본 `info` |
+| `EPISODE_CONTEXT_MAX_INPUT_TOKENS` | 선택 | 워커 | 비트·본문 생성 입력 토큰 상한(D-64) | 기본 `160000` |
+| `DOCUMENT_CONTEXT_MAX_INPUT_TOKENS` | 선택 | 워커 | 문서 생성·조정안 입력 토큰 상한(D-128) | 기본 `400000` |
+| `LLM_EFFORT_OVERRIDES` | 선택 | 워커 | 작업별 effort 덮어쓰기 JSON | 기본 `{}` |
+| `LLM_REFUSAL_FALLBACK` | 선택 | 워커 | `default`(서버 측 대체 사용) \| `off` | 기본 `default` |
+| `LLM_GENERATION_CACHE_TTL` | 선택 | 워커 | 생성 호출 블록 A·B TTL `5m` \| `1h` | 기본 `1h` |
+| `COPYRIGHT_PROPER_NOUN_MAX_SEARCH` | 선택 | 워커 | 검사당 신규 웹 검색 상한(06 FR-420) | 기본 `60` |
+| `COPYRIGHT_SEARCH_CACHE_DAYS` | 선택 | 워커 | 검색 결과 캐시 일수(06 FR-421) | 기본 `30` |
+| `EXPORT_DIR` | 선택 | 웹·워커 | 검토 기록 내보내기 파일 디렉터리(07 5.25 인계). 웹(다운로드)과 워커가 같은 경로를 마운트 | 기본 `./data/exports` |
+| `WORKER_RECONCILE_INTERVAL_MS` | 선택 | 워커 | reconciler 주기 | 기본 `60000` |
+| `LLM_MONTHLY_BUDGET_USD` | 선택 | 웹·워커 | 월 추정 비용 예산(USD). reconciler가 5분마다 이번 달(KST 1일 00:00부터) 합계를 계산해 80%·100% 첫 도달 시 알림, 웹은 상단 배너. `0`이면 끔. 작업 등록은 막지 않는다(12-nfr 3.6, NFR-207, D-168) | 기본 `200` |
+| `COST_ALERT_JOB_USD` | 선택 | 워커 | 작업 1건 비용 경보 기준(USD). `costEstimateUsd`가 넘으면 `error` 로그 `cost.job_exceeded` + 알림. 차단하지 않는다(12-nfr 3.4) | 기본 `10` |
+| `ALERT_WEBHOOK_URL` | 선택 | 웹·워커 | 알림 웹훅(Slack·Discord 호환 `{"text": "…"}` POST). 토큰이 든 비밀값이다. 비어 있으면 로그와 화면 배너만(12-nfr 8.3·5.3) | 기본 빈 값 |
+| `NFR_MEASURE` | 선택 | 워커 | 출시 전 측정 모드. `1`이면 워커가 이벤트 `data`에 `emittedAt`을 넣는다. 측정 스크립트 전용이며 운영에서는 `0`(12-nfr 2.4) | 기본 `0` |
+
+09 13장(9개)과 12-nfr 11장(`LLM_MONTHLY_BUDGET_USD`·`COST_ALERT_JOB_USD`·`ALERT_WEBHOOK_URL`·`DATABASE_MIGRATION_URL`·`NFR_MEASURE`) 인계를 반영했다(T-010, 15 부록 B #1·#2).
 
 ---
 

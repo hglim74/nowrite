@@ -230,3 +230,9 @@
 - D-226: `docker-compose.yml`은 01 8.1·15 2.2 값을 그대로 쓰되 Prettier(`format:check`) 규칙에 맞춰 문자열 따옴표가 작은따옴표로, postgres `command`가 두 줄로 바뀐다. `docker compose config` 정규화 결과는 큰따옴표 원문과 같아 의미 차이가 없으므로 명세 차이로 보지 않는다(DoW-4 해당 없음).
 - D-227: T-002 완료 조건 검증에서 `SHOW shared_preload_libraries`는 비슈퍼유저 `nowrite_owner`로는 `pg_read_all_settings` 권한이 없어 볼 수 없으므로, 컨테이너 슈퍼유저(`psql -U "$POSTGRES_USER"`)로 확인한다. owner에 권한을 더 주지 않는다.
 - D-228: snap Docker는 `/tmp`와 홈의 숨김 디렉터리(`~/.cache` 등)를 읽지 못한다(snap 격리). compose를 돌릴 임시 클론은 홈의 숨김이 아닌 경로(예: `~/nowrite-t002-clone`)에 두고 확인 후 지운다.
+- D-229: T-001·T-002가 머지 전(D-213)이라 `docs/T-010-spec-handover`는 현재 HEAD(`chore/T-002-local-infra`)에서 만들고, 커밋에는 T-010 경로(`spec/`, `decisions.md`, 작업 파일 open→in-progress 이동)만 넣는다(D-225와 같은 방식). 루프가 만든 T-001·T-002 close 이동 미커밋 변경은 건드리지 않는다.
+- D-230: 부록 B grep 문자열 중 `json-types.ts`·`diff.worker.ts`·`embedding_index`·`PLAN_REVISION_PREREQUISITE`·`genreTemplate`·`textWarnChars`·`INTERNAL`은 착수 전에도 대상 문서에 다른 문맥으로 있다(`INTERNAL`은 `INTERNAL_ERROR`). 그래서 T-010 완료 판정은 grep 23개에 더해 항목별 반영 위치(절·표 행)를 확인하고, `INTERNAL`은 `` `INTERNAL` ``(백틱 포함) 문자열로 검사한다.
+- D-231: 부록 B #12는 출처(05 15장 `02-state-machines` 행)의 같은 문장에 든 9.2 발생 전이·6.3 승인 활성 조건, TP-05 `PLAN_REVISION_NOT_LATEST`(D-78)도 함께 02에 반영한다. 05·08·13·14에 이미 정해진 내용이라 부록 B 밖의 새 개정으로 보지 않는다.
+- D-232: 원 문서들의 "후속 문서 인계" 표는 작성 당시 기록이라 고치지 않는다. 반영 사실은 15 부록 B 머리말 한 줄과 `decisions.md` 한 줄로만 남긴다. 반영 내용은 출처 문서의 값을 그대로 옮기고, 출처에 값이 없는 세부는 출처 절 번호 참조로 적는다(새 값 없음).
+- D-233: 01 9장에 환경 변수 14개를 더하지만 `env.ts`·`.env.example`은 아직 없어(T-003 담당) DoW-5는 "해당 없음"으로 표시한다. T-003은 01 9장을 원본으로 구현한다.
+- D-235: 01 9장의 `DATABASE_URL`·`TEST_DATABASE_URL` 예시값을 15 2.2 로컬 기본값(`nowrite_app` 계정)으로 맞추고, `DATABASE_MIGRATION_URL`은 "마이그레이션·통합 테스트 시 필수, 스크립트·테스트 전용(웹·워커 미사용)"으로 적는다(12-nfr 6.3·15 2.2·D-189). 12-nfr 11장 변수의 사용 프로세스는 12-nfr 3.4·3.6·8.3의 감지 주체에서 가져왔다.
