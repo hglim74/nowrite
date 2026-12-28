@@ -861,7 +861,7 @@ export const Resync = z.object({ reason: z.enum(['stream_trimmed', 'invalid_last
 | `INVALID_CREDENTIALS` | "아이디 또는 비밀번호가 올바르지 않습니다." |
 
 ### 6.3 작업 오류 코드(`jobs.error.code`, SSE `job.failed.error.code`)
-HTTP 응답이 아니라 작업 실패 사유로만 나타난다. 재시도 여부·세부 기준은 Step 10이 확정한다.
+HTTP 응답이 아니라 작업 실패 사유로만 나타난다. 재시도 여부·세부 기준·사용자 문구는 09 5.8이 확정했다.
 
 | 코드 | 작업 | 의미 | 근거 |
 |---|---|---|---|

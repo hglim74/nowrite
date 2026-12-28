@@ -547,7 +547,7 @@ nowrite/
 ### 6.1 공통 원칙
 1. **인터페이스 우선**: 외부 서비스마다 `types.ts`에 인터페이스를 두고, 호출자(핸들러·도메인)는 인터페이스 타입만 안다. 구현 선택은 `index.ts`의 팩토리가 환경 변수로 한다.
 2. **가짜 구현 필수**: 모든 어댑터는 `fake` 구현을 가진다. 단위·통합·E2E 테스트는 외부 네트워크 없이 돌아야 한다(`LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`).
-3. **타임아웃 명시**: 모든 외부 호출에 `AbortSignal` 타임아웃을 건다. 초기값은 Claude 생성(스트리밍) 300초, Claude 심사·요약 120초, 웹 검색 60초, 임베딩 30초(배치당). Step 10이 확정한다.
+3. **타임아웃 명시**: 모든 외부 호출에 `AbortSignal` 타임아웃을 건다. 초기값은 Claude 생성(스트리밍) 300초, Claude 심사·요약 120초, 웹 검색 60초, 임베딩 30초(배치당). 확정값(`countTokens` 30초·스트림 무응답 60초·작업 마감 포함)은 09 5.3이다.
 4. **에러 분류**: 어댑터는 원본 에러를 `RetryableExternalError`(HTTP 429·500·502·503·504·529, 네트워크 오류, 타임아웃) 또는 `NonRetryableExternalError`(400·401·403·404, 출력 스키마 위반이 재시도 한도를 넘은 경우)로 바꿔 던진다. 워커는 후자를 BullMQ `UnrecoverableError`로 감싸 재시도하지 않는다.
 5. **증빙 메타데이터 반환**: 결과에 공급자 이름(`provider`), 모델/버전(`model`), 호출 시각, (LLM이면) 토큰 사용량을 함께 돌려준다. `CopyrightReport`는 "검사 시각·모델 버전"을 보존해야 하므로(00-overview 7.3) 이 값을 그대로 저장한다.
 6. **비밀값 격리**: API 키는 `src/server/config/env.ts`에서만 읽고, 어댑터 생성자에 주입한다. 로그에 남기지 않는다(7.5 redact).
