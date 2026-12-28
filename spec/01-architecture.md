@@ -1,0 +1,936 @@
+# 01. 시스템 아키텍처·기술 스택·코드 컨벤션
+
+> **문서 상태**: 확정본 v1 (2026-12-28)
+> **역할**: 빈 저장소에서 바로 개발을 시작할 수 있도록 기술 스택, 런타임 구성, 모듈 경계, 디렉터리 구조, 코드 컨벤션, 환경 변수, 로컬 개발 환경을 확정한다.
+> **의존 문서**: `spec/00-overview.md`(용어·식별자·범위·제약 C-3~C-5). 용어와 코드값(`Document.type`, `verdict`, `char_count` 등)은 00-overview 7장을 그대로 쓴다.
+> **근거 자료**: 기획안 7장(기술 구성), `decisions.md` D-02~D-05, D-08, D-09, D-14~D-16, D-22~D-31.
+> **이 문서가 정하지 않는 것**: 테이블·컬럼 확정(Step 8 `design/07-data-model.md`), 엔드포인트·SSE 이벤트 페이로드(Step 9 `design/08-api.md`), 큐별 재시도·타임아웃 수치와 맥락 조립 규칙(Step 10 `design/09-jobs-llm-pipeline.md`), 프롬프트(Step 11), 화면 설계(Step 12), 성능·보안 수치(Step 13). 이 문서에 나오는 테이블명·큐 이름·경로는 **초기값**이며, 해당 Step 문서가 바꿀 때는 이 문서도 함께 고친다.
+
+---
+
+## 1. 기술 스택
+
+### 1.1 기술 스택 표
+
+| 영역 | 채택 기술 | 기준 버전(최소) | 용도·비고 |
+|---|---|---|---|
+| 런타임 | Node.js | 24 LTS | 웹·워커 공통. `.nvmrc`와 `package.json`의 `engines.node`에 메이저 버전을 고정 |
+| 패키지 매니저 | pnpm | 10.x | 단일 패키지 저장소(워크스페이스 미사용, D-27). `packageManager` 필드로 고정 |
+| 언어 | TypeScript | 5.9 | `strict: true` 외 추가 옵션은 7.2 |
+| 웹 프레임워크 | Next.js (App Router) | 16.x | 서버 컴포넌트(조회), Route Handler(`/api/*` 변경·SSE). Server Actions는 쓰지 않음(D-23) |
+| UI | React | 19.x | Next.js 16 동봉 버전 |
+| 스타일·컴포넌트 | Tailwind CSS + shadcn/ui(Radix 기반) | Tailwind 4.x | 컴포넌트 소스를 `src/components/ui/`에 복사해 소유 |
+| 클라이언트 서버 상태 | TanStack Query | 5.x | `/api` 호출 캐시·무효화. SSE 이벤트 수신 시 쿼리 무효화(상세는 Step 12) |
+| DB | PostgreSQL | 17 | Docker 이미지 `pgvector/pgvector:pg17` |
+| 벡터 검색 | pgvector | 0.8 | 설정 문서 청크 검색(맥락 발췌), 자체 생성물 간 설정·플롯 유사 후보 탐색(D-22, D-29) |
+| ORM·마이그레이션 | Drizzle ORM + drizzle-kit | 착수 시점 최신 안정판 | `casing: 'snake_case'` 사용(D-25). 마이그레이션 SQL을 저장소에 커밋(D-04) |
+| 큐 | Redis + BullMQ | Redis 7.4, BullMQ 5.x | 작업 큐, SSE 이벤트 스트림(Redis Streams, D-24), 로그인 실패 횟수 제한 |
+| LLM | Anthropic TypeScript SDK(`@anthropic-ai/sdk`) | 착수 시점 최신 안정판 | Claude API 호출, 스트리밍, 프롬프트 캐싱, 서버 도구 `web_search` |
+| 임베딩 | `@huggingface/transformers` + `Xenova/multilingual-e5-small`(384차원) | transformers 3.x | 워커 안에서 로컬 실행. 공급자 교체 가능(어댑터, D-22) |
+| 입력 검증 | zod | 4.x | API 입력, 작업 페이로드, LLM 출력, 환경 변수 검증 |
+| 로깅 | pino (+ 개발용 pino-pretty) | 9.x | JSON 구조화 로그 |
+| 비밀번호 해시 | `@node-rs/argon2` | 2.x | argon2id |
+| ID 생성 | `uuidv7` | 1.x | 모든 기본키를 앱에서 UUIDv7로 생성(시간순 정렬 가능) |
+| diff | `diff`(jsdiff) | 8.x | 두 버전 비교(D-13), 사람 수정 비율 원천 계산(D-14) |
+| 워커 실행 | tsx(개발), tsup(빌드) | tsx 4.x, tsup 8.x | `worker/index.ts`를 실행·번들 |
+| 단위·통합 테스트 | Vitest | 3.x | `tests/unit`, `tests/integration` |
+| E2E 테스트 | Playwright | 1.5x | `tests/e2e`. LLM은 가짜 클라이언트로 대체 |
+| 린트 | ESLint(flat config) + typescript-eslint + eslint-config-next | ESLint 9.x | 규칙은 7.8 |
+| 모듈 경계 검사 | dependency-cruiser | 16.x | 3.3의 의존 규칙을 CI에서 강제 |
+| 포맷 | Prettier | 3.x | 설정은 7.8 |
+| 커밋 훅 | husky + lint-staged | husky 9.x | 커밋 전 변경 파일만 lint·format |
+| 로컬 인프라 | Docker Compose | v2 | Postgres·Redis 컨테이너(8장) |
+| CI | GitHub Actions | — | 7.10 파이프라인 |
+
+### 1.2 버전 정책
+1. **착수 시 고정**: 첫 `pnpm install` 시점에 위 표의 "기준 버전(최소)" 이상인 최신 안정판을 설치하고, `package.json`에는 `^`/`~` 없이 **정확한 버전**으로 적는다(`.npmrc`에 `save-exact=true`). `pnpm-lock.yaml`은 반드시 커밋한다.
+2. **업데이트 주기**: 패치·마이너 업데이트는 월 1회 묶어서 한 PR로 올린다(`chore(deps): ...`). CI 전체 통과가 머지 조건이다.
+3. **메이저 업데이트**: Next.js·React·Drizzle·BullMQ·zod·Anthropic SDK의 메이저 업데이트는 `decisions.md`에 한 줄 기록한 뒤 별도 PR로 진행한다.
+4. **보안 패치**: `pnpm audit --prod`에서 high 이상이 나오면 주기와 무관하게 7일 안에 반영한다.
+5. **Docker 이미지 태그**: `latest`를 쓰지 않는다. `pgvector/pgvector:pg17`, `redis:7.4-alpine`처럼 메이저(필요하면 마이너)까지 고정한다.
+6. **Claude 모델 ID**: 코드에 문자열로 흩어 쓰지 않고 환경 변수(9장)와 `src/server/llm/models.ts` 한 곳에서만 읽는다. 기본값은 D-16(`claude-opus-5-5` / `claude-sonnet-5-5` / `claude-haiku-5-5`).
+
+### 1.3 기획안 7장 기술 구성 반영 표
+
+| 기획안 7장 항목 | 채택 여부 | 이 문서에서의 반영 | 근거 |
+|---|---|---|---|
+| Next.js + TypeScript | **채택** | App Router, TypeScript strict, 단일 저장소 | D-02, D-03 |
+| PostgreSQL | **채택** | 주 저장소. 문서·버전·회차·보고서·승인 전부 | D-02 |
+| pgvector | **채택** | 설정 청크 검색·설정/플롯 유사 후보 탐색. 텍스트 유사도(연속 일치)는 pgvector가 아니라 shingle 해시로 판정 | D-02, D-22, D-29 |
+| Redis + BullMQ | **채택** | 작업 큐 + 별도 워커 프로세스, SSE 이벤트 스트림 | D-02, D-03, D-24 |
+| SSE(진행 상황 전달) | **채택** | `GET /api/projects/{projectId}/events`, Redis Streams 기반 재연결 재생 | D-24 |
+| Claude API 모델 역할 분담(Opus/Sonnet/Haiku) | **채택** | `src/server/llm/models.ts` + 환경 변수 3개 | D-16 |
+| 프롬프트 캐싱 | **채택** | LLM 클라이언트가 시스템 프롬프트·승인된 설정 문서 블록에 `cache_control` 지정(6.1) | 00-overview C-5 |
+| 인증: 이메일/OAuth 로그인 | **미채택** | 로컬 단일 소유자 계정(비밀번호 + DB 세션)으로 대체(5.9) | D-05, D-19 |
+| 프로젝트 단위 권한·다중 사용자 | **미채택(대비만)** | 모든 테이블에 `owner_id`, 모든 조회에 owner 필터 | D-05, D-19 |
+| 데이터 모델(Project, Document, DocumentVersion, Episode, EpisodeSummary, StoryState, CopyrightReport, Approval, PlanRevision) | **채택** | 9개 엔티티 전부를 3.2의 모듈에 소유권 배정. 컬럼 확정은 Step 8 | 00-overview 7.3 |
+
+---
+
+## 2. 런타임 구성
+
+### 2.1 프로세스 구성
+
+| 프로세스/구성요소 | 실행 단위 | 역할 | 접근하는 대상 |
+|---|---|---|---|
+| **웹**(Next.js) | `pnpm start`(포트 3000) | 페이지 렌더링(서버 컴포넌트), REST API(Route Handler), SSE 스트림, 인증 | Postgres, Redis |
+| **워커** | `pnpm start:worker`(별도 Node 프로세스) | BullMQ 작업 처리: LLM 생성·검사·요약·임베딩, 결과 DB 저장, 진행 이벤트 발행, 미등록 작업 재등록(reconciler) | Postgres, Redis, Claude API, 웹 검색 어댑터, 임베딩 어댑터 |
+| **PostgreSQL + pgvector** | 컨테이너 | 모든 영속 데이터 | — |
+| **Redis** | 컨테이너 | BullMQ 큐, 이벤트 스트림, 로그인 시도 카운터 | — |
+| **Claude API** | 외부 | 텍스트 생성·심사, 서버 도구 `web_search` | — |
+| **웹 검색 어댑터** | 워커 내부 모듈 | 고유명사 충돌 검사용 검색. 기본 구현은 Claude API `web_search` 도구(D-09) | Claude API |
+| **임베딩 어댑터** | 워커 내부 모듈 | 텍스트 → 384차원 벡터. 기본은 로컬 모델(D-22) | 로컬 모델 파일(최초 1회 다운로드 후 `MODEL_CACHE_DIR`에 캐시) |
+| **외부 표절 검사 어댑터** | 워커 내부 모듈 | MVP는 `none` 구현(항상 "검사 안 함" 반환). 2단계에서 실제 API 연결(D-08) | — |
+
+규칙:
+- 웹 프로세스는 **Claude API를 직접 호출하지 않는다**(C-4). 웹은 DB 변경 + 작업 등록 + 202 응답까지만 한다.
+- 워커는 HTTP 포트를 열지 않는다. 상태 확인은 로그와 BullMQ 지표로 한다(Step 13).
+- 웹과 워커는 같은 소스(`src/server/**`)를 공유하며, 프로세스 간 통신은 **Redis(큐·스트림)와 Postgres로만** 한다.
+- 웹·워커는 각각 1개 인스턴스로 운영하는 것을 MVP 기준으로 한다(단일 사용자, A-1). 워커 동시성은 큐별 환경 변수(9장)로 조절한다.
+
+### 2.2 런타임 구성도
+
+```mermaid
+flowchart LR
+    subgraph Client["브라우저"]
+        UI["React UI<br/>(서버 컴포넌트 결과 + 클라이언트 컴포넌트)"]
+        ES["EventSource<br/>(SSE 수신)"]
+    end
+
+    subgraph Web["웹 프로세스 — Next.js"]
+        RSC["서버 컴포넌트<br/>(조회: 도메인 서비스 직접 호출)"]
+        RH["Route Handler /api/*<br/>(zod 검증 → 도메인 서비스)"]
+        SSE["SSE Route Handler<br/>/api/projects/{id}/events"]
+        DOM1["도메인 서비스<br/>src/server/domain/*"]
+    end
+
+    subgraph Worker["워커 프로세스 — BullMQ Worker"]
+        H["작업 핸들러<br/>src/server/jobs/handlers/*"]
+        CTX["맥락 조립<br/>src/server/jobs/context"]
+        DOM2["도메인 서비스<br/>src/server/domain/*"]
+        LLM["LLM 클라이언트<br/>src/server/llm"]
+        AD["어댑터<br/>웹 검색 · 임베딩 · 외부 표절(none)"]
+        REC["reconciler<br/>(60초 주기)"]
+    end
+
+    PG[("PostgreSQL 17<br/>+ pgvector")]
+    RD[("Redis 7.4<br/>BullMQ 큐 · Streams")]
+    CL["Claude API<br/>(Opus/Sonnet/Haiku,<br/>web_search 도구)"]
+
+    UI -- "HTTP GET (페이지)" --> RSC
+    UI -- "fetch /api (JSON)" --> RH
+    ES -- "GET (text/event-stream)" --> SSE
+    RSC --> DOM1
+    RH --> DOM1
+    DOM1 -- "SQL (Drizzle)" --> PG
+    DOM1 -- "queue.add" --> RD
+    SSE -- "XREAD BLOCK" --> RD
+
+    RD -- "작업 전달" --> H
+    H --> CTX --> DOM2
+    H --> DOM2
+    H --> LLM
+    H --> AD
+    DOM2 -- "SQL" --> PG
+    H -- "XADD 진행 이벤트" --> RD
+    LLM -- "HTTPS (Messages API)" --> CL
+    AD -- "web_search 도구 호출" --> CL
+    REC -- "queued 상태 작업 조회" --> PG
+    REC -- "재등록(jobId 중복 방지)" --> RD
+```
+
+### 2.3 요청 흐름 시퀀스: 생성 요청 → 큐 등록 → 워커 처리 → DB 저장 → SSE 전달
+
+예시는 "② 세계관 설정 문서 생성"이다. 회차 비트·본문 생성, 저작권 검사, 회차 조정안 생성도 같은 골격을 쓴다(작업 종류 목록은 Step 10).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as 사용자(브라우저)
+    participant W as 웹: Route Handler
+    participant D as 도메인 서비스(document)
+    participant PG as PostgreSQL
+    participant R as Redis
+    participant K as 워커: 작업 핸들러
+    participant C as Claude API
+
+    U->>W: GET /api/projects/{pid}/events (EventSource 연결, Last-Event-ID 있으면 포함)
+    W->>R: XREAD BLOCK 15000 STREAMS nowrite:events:{pid} {lastId 또는 $}
+    Note over W,U: 15초마다 ": ping" 주석 전송(연결 유지)
+
+    U->>W: POST /api/projects/{pid}/documents/worldbuilding/generate
+    W->>W: 세션 확인 → zod로 params/body 검증
+    W->>D: requestGeneration(ownerId, pid, "worldbuilding")
+    D->>PG: BEGIN — 상태 가드 확인(Step 3), jobs 행 INSERT(status=queued), 커밋
+    D->>R: queue("generation").add(type, payload, { jobId: jobs.id })
+    D-->>W: { jobId }
+    W-->>U: 202 Accepted { jobId }
+
+    R-->>K: 작업 전달
+    K->>K: zod로 payload 검증
+    K->>PG: jobs.status=running, started_at 기록
+    K->>R: XADD nowrite:events:{pid} job.started
+    K->>PG: 맥락 조회(승인된 ①, 장르 템플릿, 금지 요소)
+    K->>C: messages.create(stream: true, model=LLM_MODEL_GENERATION, cache_control)
+    loop 스트리밍 중 2초 간격(또는 진행률 10%p 변화 시)
+        K->>R: XADD job.progress { percent, stage }
+    end
+    C-->>K: 완료(본문 + usage)
+    K->>K: zod로 출력 스키마 검증(실패 시 Result.err → 재시도 정책)
+    K->>PG: BEGIN — DocumentVersion INSERT(created_by=ai), Document 상태 전이, jobs.status=succeeded, 커밋
+    K->>R: queue("check").add(copyright_check, { target, versionId })
+    K->>R: XADD job.succeeded { jobId, documentId, versionId }
+    R-->>W: XREAD 결과
+    W-->>U: event: job.succeeded / id: {streamId} / data: {...}
+    U->>U: TanStack Query 무효화 → GET /api/... 로 최신 상태 재조회
+```
+
+흐름 규칙:
+1. **DB가 진실 원천이다.** SSE 이벤트는 "무엇이 바뀌었는지 알리는 신호"일 뿐이고, 클라이언트는 이벤트를 받으면 API로 최신 상태를 다시 읽는다. 이벤트 유실이 데이터 불일치로 이어지지 않는다.
+2. **작업 등록은 커밋 후에 한다.** DB 커밋 뒤 `queue.add`가 실패하면 `jobs` 행이 `queued`로 남는다. 워커의 reconciler가 60초마다 `status=queued AND created_at < now() - interval '60 seconds'`인 행을 찾아 같은 `jobId`로 다시 `add`한다. BullMQ는 같은 `jobId`를 중복 등록하지 않으므로 안전하다.
+3. **이벤트 스트림**: 프로젝트마다 Redis Stream 키 `nowrite:events:{projectId}`를 쓰고 `XADD ... MAXLEN ~ 1000`으로 길이를 제한한다. SSE 응답의 `id:`는 Redis Stream ID다. 브라우저가 재연결하며 보낸 `Last-Event-ID` 이후 이벤트부터 다시 보낸다. 스트림에서 이미 잘려 나간 ID면 `event: resync`를 보내 클라이언트가 전체를 다시 조회하게 한다(D-24).
+4. **SSE 핸들러 설정**: `export const runtime = 'nodejs'`, `export const dynamic = 'force-dynamic'`. 응답 헤더 `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`. 요청의 `AbortSignal`이 끊기면 Redis 연결을 닫는다. SSE 연결마다 Redis 클라이언트 1개(blocking 전용)를 쓴다.
+5. 이벤트 이름 초기값: `job.started`, `job.progress`, `job.succeeded`, `job.failed`, `entity.updated`, `resync`. 페이로드 형식은 Step 9가 확정한다.
+
+### 2.4 큐 구성 초기값
+Step 10이 재시도·타임아웃과 함께 확정한다. 여기서는 프로세스 구성을 정하기 위한 분할만 둔다.
+
+| 큐 이름 | 담당 작업(예) | 주 모델(D-16) | 동시성 기본값 | 환경 변수 |
+|---|---|---|---|---|
+| `generation` | 기획 문서 생성·AI 수정 요청, 비트 생성, 본문 생성·비트 단위 재생성·분량 재조정, 회차 조정안 생성 | `claude-opus-5-5` | 2 | `WORKER_CONCURRENCY_GENERATION` |
+| `check` | 저작권 검사 6항목, 일관성 검사 | `claude-sonnet-5-5`(입력 필터는 `claude-haiku-5-5`) | 4 | `WORKER_CONCURRENCY_CHECK` |
+| `maintenance` | 회차 요약·상태 기록 추출, 임베딩·shingle 색인, 검토 기록 내보내기 파일 생성 | `claude-haiku-5-5` | 2 | `WORKER_CONCURRENCY_MAINTENANCE` |
+
+---
+
+## 3. 모듈 경계(도메인 레이어)
+
+### 3.1 레이어
+
+| 레이어 | 위치 | 하는 일 | 하지 않는 일 |
+|---|---|---|---|
+| 표현(Presentation) | `src/app/**`, `src/components/**` | 페이지·컴포넌트 렌더링, Route Handler에서 인증·zod 검증·HTTP 변환 | 비즈니스 규칙, SQL |
+| 도메인(Domain) | `src/server/domain/<module>/` | 유스케이스(서비스), 상태 전이 가드, 리포지토리(SQL), 도메인 에러 | HTTP 객체(`Request`/`Response`) 사용, Claude API 호출 |
+| 오케스트레이션(Jobs) | `src/server/jobs/` | 작업 등록(`queue.ts`), 작업 핸들러, 생성 맥락 조립, reconciler | 페이지 렌더링 |
+| 통합(Integration) | `src/server/llm/`, `src/server/adapters/` | Claude API 호출, 모델 라우팅, 프롬프트 렌더링, 출력 파싱, 외부 공급자 어댑터 | 도메인 테이블 직접 접근 |
+| 인프라(Infra) | `src/db/`, `src/server/infra/`, `src/server/config/` | DB·Redis 클라이언트, 로거, 이벤트 발행, 환경 변수 | 비즈니스 규칙 |
+| 공용 순수 함수 | `src/lib/` | 글자 수 계산, diff, Result 타입 등 브라우저·서버 공용 순수 코드 | I/O, `server-only` 모듈 import |
+
+### 3.2 도메인 모듈 목록
+
+계획서가 지정한 9개 모듈(project, document, episode, story-state, copyright, plan-revision, llm, jobs, auth)에 승인 기록 전용 모듈 `approval`을 추가한다(D-26). 테이블명은 가칭이며 Step 8이 확정한다.
+
+| 모듈 | 위치 | 책임 | 소유 엔티티(가칭 테이블) | 공개 API 예(초기) |
+|---|---|---|---|---|
+| `auth` | `src/server/domain/auth/` | 단일 소유자 계정, 로그인/로그아웃, 세션 발급·검증, 로그인 실패 제한 | `users`, `sessions` | `login`, `logout`, `getSessionUser`, `requireOwner` |
+| `project` | `src/server/domain/project/` | 프로젝트 생성·조회·설정 변경(장르, 키워드, `total_episodes`, `chars_per_episode`, `length_tolerance`, `forbidden_elements`, 유사도 기준값) | `projects` | `createProject`, `getProject`, `updateProjectSettings` |
+| `document` | `src/server/domain/document/` | 기획 문서 6종, 버전 생성·되돌리기·diff, 문서 상태 전이, 의존 관계와 stale 전파, 집필 게이트 판정 | `documents`, `document_versions`, `document_chunks`(임베딩) | `requestGeneration`, `saveHumanEdit`, `approve`, `requestChanges`, `revert`, `isWritingGateOpen` |
+| `episode` | `src/server/domain/episode/` | 회차·비트·본문 버전, 회차 상태 전이, 순차 확정 규칙, 확정(잠금), 분량 판정 | `episodes`, `episode_versions` | `requestBeats`, `requestBody`, `saveHumanEdit`, `lock`, `getEpisode` |
+| `story-state` | `src/server/domain/story-state/` | 회차 요약, 상태 기록(인물·사실·떡밥), 설정 사전 조회 | `episode_summaries`, `story_states` | `getLatestState`, `applySummary`, `searchTerms`, `listForeshadowing` |
+| `copyright` | `src/server/domain/copyright/` | 저작권 검사 요청, 6개 항목 결과 집계·최종 판정, 보고서 보존, 자체 생성물 shingle 색인, 검토 기록 내보내기 | `copyright_reports`, `copyright_findings`, `text_shingles` | `requestCheck`, `getLatestReport`, `recordReport`, `indexText`, `exportReviewLog` |
+| `approval` | `src/server/domain/approval/` | 승인 게이트 검사(최신 보고서 `block` 금지, `warn` 사유 필수), `Approval` 기록 | `approvals` | `assertApprovable`, `recordApproval`, `listApprovals` |
+| `plan-revision` | `src/server/domain/plan-revision/` | 총 회차 늘리기/줄이기, 하한(확정 회차 수) 검사, 압축안 요청, ④⑤ stale 처리, 조정 전후 비교·되돌리기 | `plan_revisions` | `requestRevision`, `approveRevision`, `revertRevision`, `diffRevision` |
+| `llm` | `src/server/llm/` | Claude 클라이언트 래퍼, 모델 라우팅(D-16), 프롬프트 템플릿·장르 템플릿, 출력 zod 스키마, 프롬프트 캐싱, 토큰 사용량 기록 값 반환 | (없음 — 사용량은 핸들러가 `jobs`에 저장) | `createLlmClient`, `modelFor(task)`, `renderPrompt`, `parseOutput` |
+| `jobs` | `src/server/jobs/` | 큐 정의·작업 등록, 작업 상태(`jobs` 테이블), 핸들러, 맥락 조립, reconciler, 진행 이벤트 발행 | `jobs` | `enqueue`, `getJob`, `cancelJob`(모두 `queue.ts`에 둔다) |
+
+참고: 상태 머신(전이표·가드)은 각 도메인 모듈의 `state-machine.ts`에 **순수 함수**로 둔다(document, episode, copyright, plan-revision). 규칙의 원천은 Step 3 `spec/02-state-machines.md`이며, 코드와 문서의 상태 코드값은 1:1로 같아야 한다.
+
+### 3.3 의존 규칙
+화살표는 "import 할 수 있다"는 뜻이다. 그림에 없는 방향의 import는 금지하고 dependency-cruiser로 CI에서 막는다(`pnpm lint:deps`).
+
+```mermaid
+flowchart TD
+    APP["src/app, src/components<br/>(표현)"]
+    HANDLERS["src/server/jobs/handlers, jobs/context<br/>(오케스트레이션)"]
+    QUEUE["src/server/jobs/queue.ts"]
+    PLAN["plan-revision"]
+    EP["episode"]
+    DOC["document"]
+    SS["story-state"]
+    APR["approval"]
+    CR["copyright"]
+    PRJ["project"]
+    AUTH["auth"]
+    LLM["src/server/llm"]
+    ADP["src/server/adapters"]
+    INFRA["src/db, src/server/infra, src/server/config"]
+    LIB["src/lib (순수)"]
+
+    APP --> PLAN & EP & DOC & SS & CR & APR & PRJ & AUTH
+    APP --> QUEUE
+    HANDLERS --> PLAN & EP & DOC & SS & CR & APR & PRJ
+    HANDLERS --> LLM & ADP
+    PLAN --> EP & DOC & APR & PRJ
+    EP --> DOC & SS & APR & CR & PRJ
+    DOC --> APR & CR & PRJ
+    SS --> PRJ
+    APR --> CR
+    CR --> PRJ
+    PLAN & EP & DOC & CR & SS --> QUEUE
+    LLM --> INFRA
+    ADP --> LLM
+    ADP --> INFRA
+    QUEUE --> INFRA
+    PRJ & AUTH & APR & CR & SS & DOC & EP & PLAN --> INFRA
+    HANDLERS --> QUEUE & INFRA
+```
+
+규칙 목록(dependency-cruiser 규칙 이름과 1:1):
+1. `no-cross-module-internals`: 다른 도메인 모듈은 그 모듈의 `index.ts`로만 import한다. `@/server/domain/document/repository` 같은 내부 파일 import 금지. 유일한 예외는 `schemas.ts`(Route Handler·클라이언트 폼이 직접 import, 7.4).
+2. `domain-no-llm`: `src/server/domain/**`는 `src/server/llm/**`, `src/server/adapters/**`, `src/server/jobs/handlers/**`, `src/server/jobs/context/**`를 import하지 않는다. 도메인이 LLM 작업을 시키려면 `@/server/jobs/queue`의 `enqueue`만 쓴다.
+3. `no-circular`: 순환 의존 금지. `copyright`는 `document`/`episode`를 모른다. 검사 대상은 호출자가 `CopyrightTarget { targetType: 'document' | 'episode' | 'project_input', targetId, versionId, text }`로 넘긴다.
+4. `app-no-db`: `src/app/**`, `src/components/**`는 `src/db/**`와 리포지토리를 직접 import하지 않는다(도메인 서비스 경유).
+5. `client-no-server`: `'use client'` 파일과 `src/components/**`는 `src/server/**`를 import하지 않는다. `src/server/**`의 모든 진입 파일은 첫 줄에 `import 'server-only'`를 둔다(워커 번들에서는 tsup 설정으로 `server-only`를 빈 모듈로 대체).
+6. `lib-pure`: `src/lib/**`는 `src/**`의 다른 폴더를 import하지 않는다.
+7. `llm-no-domain`: `src/server/llm/**`는 도메인 모듈을 import하지 않는다(프롬프트에 넣을 데이터는 핸들러/맥락 조립기가 인자로 넘긴다).
+
+### 3.4 트랜잭션 경계
+- 한 유스케이스는 도메인 서비스 함수 1개 = DB 트랜잭션 1개를 기본으로 한다. 서비스는 `db.transaction(async (tx) => ...)` 안에서 같은 `tx`를 다른 모듈 공개 API에 인자로 넘긴다(공개 API는 선택 인자 `tx?: Tx`를 받는다).
+- 상태 전이는 대상 행을 `SELECT ... FOR UPDATE`로 잠근 뒤 가드를 검사한다(탭 2개 동시 요청 대비, 00-overview 2.2).
+- 트랜잭션 안에서 외부 호출(Claude API, `queue.add`, `XADD`)을 하지 않는다. 커밋 후에 한다(2.3 규칙 2).
+
+---
+
+## 4. 디렉터리 구조
+
+아래 트리를 그대로 만들면 된다. `…`는 같은 패턴의 파일이 더 있다는 뜻이다. API 경로 세부는 Step 9, 화면 세부는 Step 12가 확정한다.
+
+```text
+nowrite/
+├── .github/
+│   └── workflows/
+│       └── ci.yml                      # 7.10 CI 파이프라인
+├── .husky/
+│   └── pre-commit                      # pnpm lint-staged
+├── docker/
+│   └── postgres/
+│       └── init.sql                    # CREATE EXTENSION vector; CREATE DATABASE nowrite_test;
+├── docs/                               # (선택) 운영 메모. 명세는 spec/에만 둔다
+├── spec/                               # 명세 문서(이 문서 포함)
+├── task/                               # 작업 단위(backlog/open/in-progress/close), 형식은 Step 16
+├── scripts/
+│   ├── create-owner.ts                 # 소유자 계정 생성 CLI (pnpm owner:create)
+│   └── seed-dev.ts                     # 개발용 샘플 프로젝트 생성 (pnpm db:seed)
+├── worker/
+│   └── index.ts                        # 워커 진입점: 큐별 Worker 생성, reconciler 시작, SIGTERM 처리
+├── src/
+│   ├── app/
+│   │   ├── layout.tsx                  # 루트 레이아웃(한국어 lang="ko")
+│   │   ├── globals.css                 # Tailwind 진입
+│   │   ├── (auth)/
+│   │   │   └── login/page.tsx          # 로그인
+│   │   ├── (app)/
+│   │   │   ├── layout.tsx              # 세션 확인(requireOwner), 미로그인 시 /login 리다이렉트
+│   │   │   └── projects/
+│   │   │       ├── page.tsx            # 프로젝트 목록
+│   │   │       ├── new/page.tsx        # 생성 마법사(6장 1)
+│   │   │       └── [projectId]/
+│   │   │           ├── page.tsx        # 문서 보드(6장 2)
+│   │   │           ├── documents/[docType]/page.tsx       # 문서 에디터(6장 3), docType = Document.type 코드값
+│   │   │           ├── episodes/page.tsx                  # 회차 목록(6장 4)
+│   │   │           ├── episodes/[episodeNumber]/page.tsx  # 회차 에디터(6장 5)
+│   │   │           ├── story-state/page.tsx               # 설정 사전·상태 기록 뷰어(6장 6)
+│   │   │           ├── reviews/page.tsx                   # 검토 기록(6장 7)
+│   │   │           └── plan-revisions/page.tsx            # 총 회차 조정·조정 이력
+│   │   └── api/
+│   │       ├── health/route.ts         # DB·Redis 연결 확인
+│   │       ├── auth/login/route.ts
+│   │       ├── auth/logout/route.ts
+│   │       ├── projects/route.ts       # 목록·생성
+│   │       └── projects/[projectId]/
+│   │           ├── route.ts            # 조회·설정 변경
+│   │           ├── events/route.ts     # SSE
+│   │           ├── documents/[docType]/…/route.ts
+│   │           ├── episodes/[episodeNumber]/…/route.ts
+│   │           ├── copyright-reports/…/route.ts
+│   │           ├── plan-revisions/…/route.ts
+│   │           └── jobs/[jobId]/route.ts
+│   ├── components/
+│   │   ├── ui/                         # shadcn/ui 복사본(button.tsx, dialog.tsx, …)
+│   │   ├── common/                     # status-badge.tsx, version-diff.tsx, job-progress.tsx, …
+│   │   ├── project/
+│   │   ├── document/
+│   │   ├── episode/
+│   │   ├── story-state/
+│   │   ├── copyright/
+│   │   └── plan-revision/
+│   ├── hooks/
+│   │   └── use-project-events.ts       # EventSource 구독 → TanStack Query 무효화
+│   ├── lib/                            # 브라우저·서버 공용 순수 코드
+│   │   ├── text/char-count.ts          # D-15 글자 수의 유일한 구현
+│   │   ├── text/normalize.ts           # 공백 정규화(D-07 비교용)
+│   │   ├── diff.ts                     # 두 버전 diff(jsdiff 래퍼)
+│   │   ├── result.ts                   # Result<T, E> 타입과 ok/err 헬퍼
+│   │   └── api-client.ts               # 클라이언트용 fetch 래퍼(에러 JSON → ApiError)
+│   ├── db/
+│   │   ├── client.ts                   # Drizzle + node-postgres Pool, Tx 타입
+│   │   ├── schema/
+│   │   │   ├── index.ts                # 모든 스키마 re-export
+│   │   │   ├── auth.ts                 # users, sessions
+│   │   │   ├── projects.ts
+│   │   │   ├── documents.ts            # documents, document_versions, document_chunks
+│   │   │   ├── episodes.ts             # episodes, episode_versions
+│   │   │   ├── story-state.ts          # episode_summaries, story_states
+│   │   │   ├── copyright.ts            # copyright_reports, copyright_findings, text_shingles
+│   │   │   ├── approvals.ts
+│   │   │   ├── plan-revisions.ts
+│   │   │   ├── jobs.ts
+│   │   │   └── enums.ts                # pgEnum 정의(Step 3 상태 코드값과 1:1)
+│   │   └── migrations/                 # drizzle-kit generate 결과(SQL, 커밋 대상)
+│   └── server/
+│       ├── config/
+│       │   └── env.ts                  # zod로 환경 변수 검증, 실패 시 프로세스 종료
+│       ├── infra/
+│       │   ├── redis.ts                # ioredis 연결 팩토리(BullMQ용, blocking용 분리)
+│       │   ├── logger.ts               # pino 인스턴스, redact 설정
+│       │   └── events.ts               # publishEvent(XADD), readEvents(XREAD)
+│       ├── http/
+│       │   ├── route.ts                # withRoute(): 세션·zod·에러→HTTP 매핑·requestId
+│       │   └── errors.ts               # 도메인 에러 → { status, body } 변환표
+│       ├── errors.ts                   # DomainError 기반 클래스 계층(7.3)
+│       ├── domain/
+│       │   ├── auth/
+│       │   ├── project/
+│       │   ├── document/
+│       │   │   ├── index.ts            # 공개 API(이 파일만 외부에서 import)
+│       │   │   ├── service.ts          # 유스케이스
+│       │   │   ├── repository.ts       # Drizzle 쿼리
+│       │   │   ├── state-machine.ts    # 전이표·가드(순수 함수, Step 3)
+│       │   │   ├── dependencies.ts     # 6종 의존 그래프·stale 전파(document 전용)
+│       │   │   ├── schemas.ts          # zod 입력 스키마(Route Handler와 공유)
+│       │   │   ├── errors.ts           # 모듈 전용 에러 코드
+│       │   │   └── types.ts
+│       │   ├── episode/                # document와 같은 파일 구성(+ length.ts: 분량 판정)
+│       │   ├── story-state/
+│       │   ├── copyright/              # (+ verdict.ts: 최종 판정 집계, shingle.ts: 연속 일치 계산)
+│       │   ├── approval/
+│       │   └── plan-revision/
+│       ├── jobs/
+│       │   ├── queue.ts                # 큐 이름·enqueue()·jobs 행 생성(도메인이 import 가능한 유일한 파일)
+│       │   ├── payloads.ts             # 작업 종류별 zod 페이로드 스키마
+│       │   ├── registry.ts             # 작업 종류 → 핸들러 매핑
+│       │   ├── reconciler.ts           # queued 행 재등록(60초 주기)
+│       │   ├── context/                # 생성 맥락 조립(Step 10)
+│       │   │   ├── document-context.ts
+│       │   │   └── episode-context.ts
+│       │   └── handlers/
+│       │       ├── generate-document.ts
+│       │       ├── generate-beats.ts
+│       │       ├── generate-episode-body.ts
+│       │       ├── check-copyright.ts
+│       │       ├── check-consistency.ts
+│       │       ├── summarize-episode.ts
+│       │       ├── generate-plan-revision.ts
+│       │       ├── index-embeddings.ts
+│       │       └── …
+│       ├── llm/
+│       │   ├── index.ts
+│       │   ├── client.ts               # LlmClient 인터페이스 + Anthropic 구현
+│       │   ├── fake-client.ts          # 테스트·E2E용 고정 응답 구현
+│       │   ├── models.ts               # 작업 종류 → 모델 ID(D-16, 환경 변수로 교체)
+│       │   ├── caching.ts              # cache_control 블록 구성
+│       │   ├── prompts/                # 작업별 프롬프트 템플릿(Step 11)
+│       │   ├── output-schemas/         # 작업별 출력 zod 스키마(Step 11)
+│       │   └── genre-templates/        # romance-fantasy.ts, modern-fantasy.ts, wuxia.ts, fantasy.ts (D-11)
+│       └── adapters/
+│           ├── web-search/
+│           │   ├── types.ts            # WebSearchProvider 인터페이스
+│           │   ├── claude-web-search.ts
+│           │   ├── fake.ts
+│           │   └── index.ts            # WEB_SEARCH_PROVIDER로 구현 선택
+│           ├── embedding/
+│           │   ├── types.ts            # EmbeddingProvider 인터페이스
+│           │   ├── local-e5.ts
+│           │   ├── voyage.ts           # 선택 구현(VOYAGE_API_KEY 필요)
+│           │   ├── fake.ts
+│           │   └── index.ts
+│           └── plagiarism/
+│               ├── types.ts            # PlagiarismChecker 인터페이스(D-08)
+│               ├── none.ts             # MVP 기본: { status: 'not_checked' } 반환
+│               └── index.ts
+├── tests/
+│   ├── unit/                           # 순수 함수·상태 머신·판정 로직 (*.test.ts)
+│   ├── integration/                    # 실제 Postgres·Redis + 가짜 LLM (*.test.ts)
+│   ├── e2e/                            # Playwright (*.spec.ts)
+│   ├── fixtures/                       # LLM 고정 응답 JSON, 샘플 문서·회차 텍스트
+│   └── helpers/                        # 테스트 DB 초기화, 팩토리 함수
+├── .env.example                        # 9장 환경 변수 전체(비밀값은 빈 값)
+├── .gitignore                          # .env*, !.env.example, node_modules, .next, dist, .model-cache
+├── .npmrc                              # save-exact=true
+├── .nvmrc                              # 24
+├── .prettierrc.json
+├── .dependency-cruiser.cjs
+├── docker-compose.yml
+├── Dockerfile                          # 대상(target) web / worker 2개
+├── drizzle.config.ts
+├── eslint.config.mjs
+├── next.config.ts
+├── package.json
+├── playwright.config.ts
+├── pnpm-lock.yaml
+├── tsconfig.json                       # paths: { "@/*": ["./src/*"] }
+├── tsup.config.ts                      # worker/index.ts → dist/worker/index.js
+└── vitest.config.ts                    # projects: unit, integration
+```
+
+### 4.1 `package.json` 스크립트(초기값)
+
+| 스크립트 | 명령 | 용도 |
+|---|---|---|
+| `dev` | `next dev` | 웹 개발 서버(포트 3000) |
+| `dev:worker` | `tsx watch worker/index.ts` | 워커 개발 실행(파일 변경 시 재시작) |
+| `build` | `next build && tsup` | 웹·워커 빌드 |
+| `start` | `next start` | 웹 운영 실행 |
+| `start:worker` | `node dist/worker/index.js` | 워커 운영 실행 |
+| `typecheck` | `tsc --noEmit` | 타입 검사 |
+| `lint` | `eslint . --max-warnings 0` | 린트(경고도 실패) |
+| `lint:deps` | `depcruise src worker --config .dependency-cruiser.cjs` | 모듈 경계 검사(3.3) |
+| `format` / `format:check` | `prettier --write .` / `prettier --check .` | 포맷 |
+| `test` | `vitest run --project unit` | 단위 테스트 |
+| `test:integration` | `vitest run --project integration` | 통합 테스트(`TEST_DATABASE_URL` 필요) |
+| `test:e2e` | `playwright test` | E2E(`LLM_PROVIDER=fake`) |
+| `db:generate` | `drizzle-kit generate` | 스키마 변경 → 마이그레이션 SQL 생성 |
+| `db:migrate` | `drizzle-kit migrate` | 마이그레이션 적용 |
+| `db:studio` | `drizzle-kit studio` | DB 탐색 |
+| `db:seed` | `tsx scripts/seed-dev.ts` | 개발용 샘플 데이터 |
+| `owner:create` | `tsx scripts/create-owner.ts` | 소유자 계정 생성(로그인 ID 인자, 비밀번호는 프롬프트 입력) |
+
+---
+
+## 5. 주요 구성 요소 규칙
+
+### 5.1 Route Handler 작성 규칙
+- 모든 `/api/*` 핸들러는 `withRoute()`로 감싼다. `withRoute`가 하는 일: ① `requestId`(UUIDv7) 생성·응답 헤더 `X-Request-Id`, ② 세션 확인(`auth: 'required'`가 기본, `/api/auth/login`·`/api/health`만 `'none'`), ③ params/query/body zod 파싱, ④ 상태 변경 메서드(POST/PUT/PATCH/DELETE)의 `Origin` 헤더가 `APP_BASE_URL`과 다르면 403, ⑤ 예외를 7.3의 에러 응답으로 변환, ⑥ 요청 로그 1줄.
+- 상태 변경은 **Route Handler로만** 한다. Server Actions는 쓰지 않는다(D-23). 이유: Step 9에서 REST 계약과 에러 코드를 문서화하고, 통합 테스트에서 HTTP 단위로 검증하기 위해서다.
+- LLM 작업을 시작하는 엔드포인트는 `202 Accepted`와 `{ jobId }`만 돌려준다.
+
+### 5.2 서버 컴포넌트 조회 규칙
+- 페이지 데이터는 서버 컴포넌트에서 도메인 서비스 공개 API를 직접 호출해 읽는다(`/api`를 다시 fetch하지 않는다).
+- 이후 변경·실시간 갱신은 클라이언트 컴포넌트가 TanStack Query로 `/api`를 호출한다. 서버 컴포넌트에서 읽은 값은 `initialData`로 넘긴다.
+
+### 5.3 작업(job) 규칙
+- 작업 1건 = `jobs` 행 1개 = BullMQ job 1개이며 BullMQ `jobId`는 `jobs.id`와 같다.
+- 핸들러는 시작 시 payload를 zod로 검증하고, 대상 엔티티의 현재 상태가 작업 시작 시점의 기대 상태와 다르면(예: 사용자가 그 사이 직접 편집) 결과를 저장하지 않고 `jobs.status=canceled`로 끝낸다. 구체 판단 기준은 Step 10.
+- 핸들러는 진행 이벤트를 2초에 1회 이하로 발행한다.
+- 워커 종료(SIGTERM) 시 `worker.close()`로 진행 중 작업이 끝날 때까지 최대 30초 기다린 뒤 종료한다.
+
+### 5.4 인증 방식(단일 소유자, D-05)
+- 계정 생성은 웹 화면이 아니라 CLI(`pnpm owner:create <loginId>`)로만 한다. `users`에 이미 1명이 있으면 CLI는 오류로 끝난다.
+- 비밀번호: 최소 12자, argon2id(`@node-rs/argon2` 기본 파라미터) 해시 저장.
+- 세션: 로그인 성공 시 32바이트 난수 토큰을 만들어 쿠키 `nowrite_session`(HttpOnly, `SameSite=Lax`, `Path=/`, 운영 환경 `Secure`)에 넣고, DB `sessions`에는 토큰의 SHA-256 해시와 만료 시각(`SESSION_TTL_HOURS`, 기본 168시간)을 저장한다.
+- 로그인 실패 제한: 같은 IP에서 15분 동안 5회 실패하면 15분간 로그인 요청에 429를 돌려준다(Redis 키 `nowrite:login-fail:{ip}`, TTL 900초).
+
+---
+
+## 6. 외부 의존 어댑터 인터페이스 원칙
+
+### 6.1 공통 원칙
+1. **인터페이스 우선**: 외부 서비스마다 `types.ts`에 인터페이스를 두고, 호출자(핸들러·도메인)는 인터페이스 타입만 안다. 구현 선택은 `index.ts`의 팩토리가 환경 변수로 한다.
+2. **가짜 구현 필수**: 모든 어댑터는 `fake` 구현을 가진다. 단위·통합·E2E 테스트는 외부 네트워크 없이 돌아야 한다(`LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`).
+3. **타임아웃 명시**: 모든 외부 호출에 `AbortSignal` 타임아웃을 건다. 초기값은 Claude 생성(스트리밍) 300초, Claude 심사·요약 120초, 웹 검색 60초, 임베딩 30초(배치당). Step 10이 확정한다.
+4. **에러 분류**: 어댑터는 원본 에러를 `RetryableExternalError`(HTTP 429·500·502·503·504·529, 네트워크 오류, 타임아웃) 또는 `NonRetryableExternalError`(400·401·403·404, 출력 스키마 위반이 재시도 한도를 넘은 경우)로 바꿔 던진다. 워커는 후자를 BullMQ `UnrecoverableError`로 감싸 재시도하지 않는다.
+5. **증빙 메타데이터 반환**: 결과에 공급자 이름(`provider`), 모델/버전(`model`), 호출 시각, (LLM이면) 토큰 사용량을 함께 돌려준다. `CopyrightReport`는 "검사 시각·모델 버전"을 보존해야 하므로(00-overview 7.3) 이 값을 그대로 저장한다.
+6. **비밀값 격리**: API 키는 `src/server/config/env.ts`에서만 읽고, 어댑터 생성자에 주입한다. 로그에 남기지 않는다(7.5 redact).
+7. **원문 최소 전송**: 외부로 보내는 텍스트는 해당 작업에 필요한 범위로 한정한다(예: 고유명사 검사는 고유명사 목록만 보낸다).
+
+### 6.2 인터페이스 초기 정의
+
+```ts
+// src/server/llm/client.ts
+export type LlmTask =
+  | 'document_generation' | 'beat_generation' | 'episode_generation' | 'length_adjustment'
+  | 'plan_revision' | 'copyright_review' | 'consistency_check'
+  | 'input_filter' | 'episode_summary' | 'state_extraction';
+
+export interface LlmRequest {
+  task: LlmTask;                       // models.ts가 task → 모델 ID 결정(D-16)
+  system: LlmContentBlock[];           // cache: true 블록에 cache_control 부여
+  messages: LlmMessage[];
+  maxTokens: number;
+  tools?: LlmToolSpec[];               // 예: web_search 서버 도구
+  signal?: AbortSignal;
+  onProgress?: (p: { outputTokens: number }) => void; // 스트리밍 진행 콜백
+}
+export interface LlmContentBlock { text: string; cache?: boolean }
+
+export interface LlmResult {
+  text: string;
+  model: string;                       // 실제 응답 모델 ID
+  stopReason: string;
+  usage: { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
+}
+
+export interface LlmClient {
+  generate(req: LlmRequest): Promise<LlmResult>;
+}
+
+// src/server/adapters/web-search/types.ts
+export interface WebSearchHit { title: string; url: string; snippet: string }
+export interface WebSearchProvider {
+  readonly name: string;               // 'claude' | 'fake'
+  search(query: string, opts: { maxResults: number; signal?: AbortSignal }): Promise<WebSearchHit[]>;
+}
+
+// src/server/adapters/embedding/types.ts
+export interface EmbeddingProvider {
+  readonly name: string;               // 'local' | 'voyage' | 'fake'
+  readonly model: string;              // 예: 'Xenova/multilingual-e5-small'
+  readonly dimensions: number;         // 384 (pgvector 컬럼 차원과 일치해야 함)
+  embed(texts: string[], kind: 'query' | 'passage'): Promise<number[][]>;
+}
+
+// src/server/adapters/plagiarism/types.ts  (MVP: 'none' 구현만, D-08)
+export type PlagiarismResult =
+  | { status: 'not_checked'; provider: string }
+  | { status: 'checked'; provider: string; matches: { start: number; end: number; source: string; score: number }[] };
+export interface PlagiarismChecker {
+  readonly name: string;               // 'none'
+  check(text: string, opts: { signal?: AbortSignal }): Promise<PlagiarismResult>;
+}
+```
+
+### 6.3 어댑터별 결정
+| 어댑터 | MVP 기본 구현 | 교체 방법 | 주의 |
+|---|---|---|---|
+| LLM | Anthropic SDK(`LLM_PROVIDER=anthropic`) | `fake`(테스트) | 프롬프트 캐싱: 시스템 프롬프트와 승인된 설정 문서 블록에 `cache: true`. 캐시 대상 블록은 작업마다 같은 순서로 배치해야 적중한다(배치 순서는 Step 10·11) |
+| 웹 검색 | Claude API 서버 도구 `web_search`(`WEB_SEARCH_PROVIDER=claude`, D-09). 도구 버전 문자열은 착수 시점 SDK 문서 기준으로 `claude-web-search.ts` 한 곳에 상수로 고정 | 별도 검색 API 구현 추가 후 환경 변수 전환 | 별도 검색 API 키가 필요 없다. 검색 호출 모델은 `LLM_MODEL_REVIEW` |
+| 임베딩 | 로컬 `Xenova/multilingual-e5-small`(384차원, `EMBEDDING_PROVIDER=local`, D-22) | `voyage`(`VOYAGE_API_KEY` 필요) | 공급자·모델을 바꾸면 차원이 달라질 수 있으므로 전체 재색인 마이그레이션이 필요하다. 벡터 행마다 `embedding_model`을 저장한다 |
+| 외부 표절 검사 | `none`(`PLAGIARISM_PROVIDER=none`, D-08) | 2단계에 실제 구현 추가 | 결과 `not_checked`는 판정에 영향을 주지 않고 보고서에 "외부 표절 검사 미실시"로 기록한다 |
+
+---
+
+## 7. 코딩 컨벤션
+
+### 7.1 네이밍
+
+| 대상 | 규칙 | 예 |
+|---|---|---|
+| 파일·폴더 | kebab-case(React 컴포넌트 파일 포함) | `document-editor.tsx`, `state-machine.ts` |
+| Next.js 예약 파일 | 프레임워크 규칙 그대로 | `page.tsx`, `route.ts`, `layout.tsx` |
+| 동적 세그먼트 | camelCase | `[projectId]`, `[episodeNumber]`, `[docType]` |
+| 변수·함수 | camelCase, 함수는 동사로 시작 | `requestGeneration`, `isWritingGateOpen` |
+| 타입·인터페이스·클래스·React 컴포넌트 | PascalCase, 인터페이스에 `I` 접두어 금지 | `DocumentVersion`, `LlmClient` |
+| 상수 | UPPER_SNAKE_CASE | `MAX_LENGTH_ADJUST_ATTEMPTS = 2` |
+| DB 테이블 | snake_case 복수형 | `document_versions`, `copyright_reports` |
+| DB 컬럼 | snake_case(Drizzle `casing: 'snake_case'`로 TS camelCase와 자동 매핑) | `char_count` ↔ `charCount`, `locked_at` ↔ `lockedAt` |
+| enum·코드값(DB·API·코드 공통) | snake_case 소문자 문자열, 00-overview·Step 3 코드값 그대로 | `project_brief`, `copyright_check`, `pass`/`warn`/`block` |
+| API JSON 필드 | camelCase(D-25) | `{ "charCount": 5320, "lockedAt": "2026-12-28T03:00:00.000Z" }` |
+| API URL 경로 | kebab-case 복수 명사 + camelCase 파라미터 | `/api/projects/{projectId}/plan-revisions` |
+| 에러 코드 | UPPER_SNAKE_CASE, `<영역>_<사유>` | `DOCUMENT_INVALID_TRANSITION`, `WRITING_GATE_CLOSED` |
+| 큐 이름·작업 종류 | snake_case | 큐 `generation`, 작업 `generate_document` |
+| Redis 키 | `nowrite:` 접두어 + 콜론 구분 | `nowrite:events:{projectId}` |
+| 환경 변수 | UPPER_SNAKE_CASE | `LLM_MODEL_GENERATION` |
+| 테스트 파일 | `<대상>.test.ts`(Vitest), `<흐름>.spec.ts`(Playwright) | `char-count.test.ts`, `writing-gate.spec.ts` |
+
+- **식별자·시간 형식**: 기본키는 UUIDv7(`uuid` 타입). 회차는 내부적으로 `id`를 쓰고 URL에는 사람이 읽는 `episodeNumber`(1부터)를 쓴다. 시각은 DB `timestamptz`(UTC), API는 ISO 8601 UTC 문자열(`...Z`), 화면 표시는 `Asia/Seoul`.
+- **도메인 용어**: 코드 식별자는 00-overview 7장의 식별자를 영어 그대로 쓴다(예: `writingGate`, `storyState`, `foreshadowing`, `cliffhanger`). 새 용어가 필요하면 00-overview 용어집에 먼저 추가한다.
+
+### 7.2 TypeScript 규칙
+- `tsconfig.json`: `strict: true`, `noUncheckedIndexedAccess: true`, `noImplicitOverride: true`, `noFallthroughCasesInSwitch: true`, `verbatimModuleSyntax: true`, `target: "ES2023"`, `moduleResolution: "bundler"`.
+- `any` 금지(`@typescript-eslint/no-explicit-any: error`). 외부 입력은 `unknown`으로 받고 zod로 좁힌다.
+- non-null 단언(`!`) 금지(테스트 파일 제외).
+- 상태·종류 분기는 판별 유니온 + `switch`로 쓰고, `default`에서 `assertNever(x)`를 호출해 누락을 컴파일 오류로 만든다.
+- `enum` 키워드 대신 `as const` 배열 + 유니온 타입을 쓴다. DB `pgEnum`은 같은 배열에서 만든다(`src/db/schema/enums.ts`).
+  ```ts
+  export const DOCUMENT_TYPES = ['project_brief', 'worldbuilding', 'characters', 'arc_structure', 'episode_outline', 'style_guide'] as const;
+  export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+  export const documentTypeEnum = pgEnum('document_type', DOCUMENT_TYPES);
+  ```
+- 처리되지 않는 Promise 금지(`@typescript-eslint/no-floating-promises: error`).
+
+### 7.3 에러 처리 방식
+**원칙: 도메인 서비스는 예외(도메인 에러 클래스)를 던지고, `Result<T, E>`는 "실패가 정상 흐름의 일부인 순수 함수"에서만 쓴다**(D-30).
+
+| 상황 | 방식 | 예 |
+|---|---|---|
+| 유스케이스 실패(가드 위반, 없음, 충돌) | `DomainError` 하위 클래스 throw | `approve()`에서 최신 판정이 `block` → `throw new GateError('COPYRIGHT_BLOCKED', ...)` |
+| 상태 전이 가능 여부 판단 | `Result` 반환 | `canTransition(from, event): Result<DocumentStatus, TransitionDenied>` |
+| LLM 출력 파싱 | `Result` 반환 | `parseOutput(schema, text): Result<T, OutputSchemaError>` → 핸들러가 재시도 판단 |
+| 외부 호출 실패 | 어댑터가 분류된 에러 throw(6.1-4) | `RetryableExternalError` |
+| 프로그래머 오류·예상 못 한 예외 | 그대로 전파 → 500 | — |
+
+```ts
+// src/lib/result.ts
+export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
+export const ok = <T>(value: T): Result<T, never> => ({ ok: true, value });
+export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
+```
+
+도메인 에러 계층(`src/server/errors.ts`)과 HTTP 매핑:
+
+| 클래스 | HTTP 상태 | 용도 | 코드 예 |
+|---|---|---|---|
+| `ValidationError` | 400 | zod 실패, 값 범위 위반 | `VALIDATION_ERROR` |
+| `UnauthenticatedError` | 401 | 세션 없음·만료 | `UNAUTHENTICATED` |
+| `ForbiddenError` | 403 | 다른 `owner_id` 데이터 접근, Origin 불일치 | `FORBIDDEN` |
+| `NotFoundError` | 404 | 대상 없음(소유자가 다른 경우도 404로 숨김) | `PROJECT_NOT_FOUND` |
+| `ConflictError` | 409 | 상태 전이 불가, 동시 수정 충돌, 진행 중 작업 중복 | `DOCUMENT_INVALID_TRANSITION`, `JOB_ALREADY_RUNNING` |
+| `GateError` | 422 | 승인·진행 게이트 미충족 | `COPYRIGHT_BLOCKED`, `WARN_REASON_REQUIRED`, `WRITING_GATE_CLOSED`, `EPISODE_ORDER_VIOLATION`, `TOTAL_BELOW_LOCKED_COUNT` |
+| `RateLimitError` | 429 | 로그인 실패 제한 | `TOO_MANY_LOGIN_ATTEMPTS` |
+| (그 외 모든 예외) | 500 | 예상 못 한 오류 | `INTERNAL_ERROR` |
+
+- 에러 응답 형식(모든 `/api` 공통): `{ "error": { "code": "COPYRIGHT_BLOCKED", "message": "저작권 판정이 차단이라 승인할 수 없습니다.", "details": { ... }, "requestId": "..." } }`. `message`는 한국어로 사용자에게 그대로 보여 줄 수 있는 문장이다. 500 응답에는 스택·내부 메시지를 넣지 않는다.
+- 전체 에러 코드 목록과 엔드포인트별 대응은 Step 3(가드)·Step 9(API)가 확정한다. 위 코드들은 그 문서들이 쓸 이름의 초기값이다.
+- `catch` 블록에서 에러를 삼키지 않는다. 잡았으면 ① 다른 에러로 바꿔 다시 던지거나 ② `logger.error({ err }, ...)` 후 명시적인 대체 동작을 한다.
+
+### 7.4 입력 검증(zod)
+- **검증 위치 4곳**: ① Route Handler의 params/query/body(`withRoute`), ② 작업 페이로드(핸들러 시작 시 `payloads.ts` 스키마), ③ LLM 출력(`src/server/llm/output-schemas/`), ④ 환경 변수(`src/server/config/env.ts`, 프로세스 시작 시 1회).
+- 요청 스키마는 도메인 모듈의 `schemas.ts`에 두고 Route Handler와 클라이언트 폼이 같은 스키마를 import한다(클라이언트용은 `schemas.ts`가 `server-only`를 import하지 않도록 `src/server/domain/*/schemas.ts`를 예외로 둔다. dependency-cruiser 규칙 5의 허용 목록에 명시).
+- 객체 스키마는 `z.strictObject`를 기본으로 해 모르는 필드를 400으로 거절한다.
+- 문자열 입력에는 반드시 최대 길이를 둔다. 초기값: 짧은 텍스트(제목·키워드 1개) 200자, 승인 사유 2,000자, AI 수정 요청 지시 4,000자, 문서 본문 200,000자, 회차 본문 30,000자. 확정값은 Step 4·5·13.
+
+### 7.5 로깅
+- 라이브러리: pino. 운영은 JSON 한 줄, 개발은 `pino-pretty`. 레벨은 `LOG_LEVEL`(기본 `info`).
+- 레벨 기준: `error` = 사용자 작업 실패·예상 못 한 예외, `warn` = 재시도 발생·게이트 거절·분량 재조정 한도 초과, `info` = 요청 1줄·작업 시작/종료·상태 전이, `debug` = 프롬프트 토큰 수·캐시 적중 등 상세.
+- 공통 필드: `requestId`(웹), `jobId`·`jobType`·`attempt`(워커), `projectId`, `ownerId`, `durationMs`. LLM 호출은 `model`, `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens`를 남긴다.
+- **원고·문서 본문은 로그에 남기지 않는다**. 대신 `textLength`(글자 수)와 `textSha256` 앞 12자리를 남긴다. 사용자 입력 원문(키워드·금지 요소 포함)도 같다.
+- redact 경로: `req.headers.cookie`, `req.headers.authorization`, `*.password`, `*.apiKey`, `*.ANTHROPIC_API_KEY`, `*.VOYAGE_API_KEY`, `*.token`.
+
+### 7.6 React·UI 규칙
+- 서버 컴포넌트가 기본이다. `'use client'`는 상태·이벤트 핸들러·EventSource가 필요한 컴포넌트에만 붙인다.
+- 글자 수 표시는 반드시 `src/lib/text/char-count.ts`의 `countChars()`를 쓴다(D-15, 서버 판정과 같은 함수).
+- 사용자에게 보이는 문구는 한국어로 쓰고, 상태 코드값을 그대로 노출하지 않는다(코드값 → 한국어 라벨 매핑은 Step 12).
+
+### 7.7 DB·마이그레이션 규칙
+- 스키마 변경은 `src/db/schema/*.ts` 수정 → `pnpm db:generate` → 생성된 SQL 검토 → 커밋. 생성된 마이그레이션 SQL을 손으로 고칠 때는 PR 설명에 이유를 적는다.
+- 운영 데이터가 있는 상태에서의 파괴적 변경(컬럼 삭제·이름 변경)은 "추가 → 이전 → 삭제" 2단계 마이그레이션으로 나눈다.
+- 모든 도메인 테이블은 `id`(uuid PK), `owner_id`(uuid, NOT NULL, `users.id` FK), `created_at`(timestamptz, 기본 `now()`)을 가진다. 변경 가능한 테이블은 `updated_at`도 가진다(D-05).
+- 증빙·이력 테이블(`document_versions`, `episode_versions`, `copyright_reports`, `copyright_findings`, `approvals`, `plan_revisions`)은 UPDATE·DELETE를 하지 않는다(append-only). 리포지토리에 수정·삭제 함수를 만들지 않는다.
+- 모든 조회 쿼리는 `owner_id = :ownerId` 조건을 포함한다(리포지토리 함수의 첫 인자가 `ownerId`).
+
+### 7.8 린트·포맷 설정
+- ESLint(`eslint.config.mjs`): `typescript-eslint`의 `strictTypeChecked` + `stylisticTypeChecked`, `eslint-config-next`(core-web-vitals), 추가 규칙:
+  - `@typescript-eslint/no-explicit-any: error`, `@typescript-eslint/no-floating-promises: error`, `@typescript-eslint/no-non-null-assertion: error`(tests 제외)
+  - `no-console: error`(`scripts/**` 제외 — 로그는 pino 사용)
+  - `import/order`: builtin → external → `@/` 내부 → 상대 경로, 그룹 사이 빈 줄
+  - `@typescript-eslint/consistent-type-imports: error`
+- Prettier(`.prettierrc.json`):
+  ```json
+  { "printWidth": 100, "singleQuote": true, "semi": true, "trailingComma": "all", "arrowParens": "always", "endOfLine": "lf" }
+  ```
+- lint-staged: `*.{ts,tsx}` → `eslint --fix --max-warnings 0` + `prettier --write`, `*.{json,md,css,yml}` → `prettier --write`.
+- `spec/**/*.md`는 Prettier 대상에서 제외한다(`.prettierignore`). 명세 문서의 표 정렬을 바꾸지 않기 위해서다.
+
+### 7.9 커밋·브랜치 규칙
+- **커밋 메시지**: Conventional Commits(D-28). 형식 `<type>(<scope>): <요약>`, 요약은 한국어 또는 영어 50자 이내, 마침표 없음.
+  - type: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `ci`, `perf`
+  - scope: 도메인 모듈 이름(`project`, `document`, `episode`, `story-state`, `copyright`, `approval`, `plan-revision`, `llm`, `jobs`, `auth`) 또는 `db`, `ui`, `infra`, `deps`, `spec`
+  - 예: `feat(document): stale 전파 구현`, `fix(episode): 순차 확정 가드 누락 수정`, `docs(spec): generate Step 2`
+  - 본문에 관련 작업 ID(`task/`의 작업 파일 ID, 형식은 Step 16)를 `Refs: <task-id>`로 적는다.
+- **브랜치**: 기본 브랜치 `main`. 작업 브랜치는 `<type>/<task-id>-<짧은-설명>`(kebab-case, 예: `feat/T-012-writing-gate`). `main`에 직접 push하지 않는다.
+- **머지**: PR + CI 전체 통과 후 squash merge. squash 커밋 제목도 Conventional Commits 형식을 지킨다.
+- **커밋 금지 대상**: `.env`(`.env.example`만 커밋), 모델 캐시(`.model-cache/`), 빌드 산출물(`.next/`, `dist/`).
+
+### 7.10 CI 파이프라인(`.github/workflows/ci.yml`)
+PR과 `main` push마다 아래 순서로 실행하고, 하나라도 실패하면 머지할 수 없다.
+1. `pnpm install --frozen-lockfile`
+2. `pnpm format:check`
+3. `pnpm lint` 와 `pnpm lint:deps`
+4. `pnpm typecheck`
+5. `pnpm test`
+6. `pnpm test:integration` — 서비스 컨테이너 `pgvector/pgvector:pg17`, `redis:7.4-alpine`
+7. `pnpm build`
+8. `pnpm test:e2e` — `LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`
+
+---
+
+## 8. 로컬 개발 환경
+
+### 8.1 `docker-compose.yml`
+웹·워커는 호스트에서 `pnpm`으로 실행하고, Postgres·Redis만 컨테이너로 띄운다.
+
+```yaml
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: nowrite
+      POSTGRES_PASSWORD: nowrite
+      POSTGRES_DB: nowrite
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nowrite -d nowrite"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  pgdata:
+  redisdata:
+```
+
+`docker/postgres/init.sql`:
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE DATABASE nowrite_test;
+\c nowrite_test
+CREATE EXTENSION IF NOT EXISTS vector;
+```
+
+- Redis `maxmemory-policy noeviction`은 BullMQ 요구 사항이다(다른 정책이면 큐 데이터가 지워질 수 있다).
+
+### 8.2 최초 실행 절차
+1. Node.js 24(`nvm use`), pnpm 10(`corepack enable`) 준비
+2. `pnpm install`
+3. `cp .env.example .env` 후 `ANTHROPIC_API_KEY` 입력
+4. `docker compose up -d` → 두 서비스가 `healthy`인지 `docker compose ps`로 확인
+5. `pnpm db:migrate`
+6. `pnpm owner:create owner` → 비밀번호(12자 이상) 입력
+7. 터미널 1: `pnpm dev`, 터미널 2: `pnpm dev:worker`
+8. `http://localhost:3000/login` 접속 → 로그인 → 프로젝트 생성
+9. (선택) API 키 없이 UI만 확인할 때는 `.env`에 `LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`
+
+### 8.3 운영 배포(MVP 기준선)
+- 단일 호스트에서 `Dockerfile`의 `web`, `worker` 두 타깃 이미지 + Postgres + Redis를 Docker Compose로 띄우는 구성을 기준선으로 한다. 배포 시 `pnpm db:migrate`를 웹 컨테이너 시작 전 1회 실행한다.
+- TLS 종료(리버스 프록시)는 SSE 버퍼링을 끈다(nginx 예: `proxy_buffering off; proxy_read_timeout 3600s;`).
+- 백업·모니터링·성능 목표는 Step 13에서 정한다.
+
+---
+
+## 9. 환경 변수
+
+`src/server/config/env.ts`가 프로세스 시작 시 zod로 전부 검증하고, 필수 값이 없거나 형식이 틀리면 어떤 값이 문제인지 출력한 뒤 종료 코드 1로 끝낸다. `.env.example`에 아래 전부를 적는다(비밀값은 빈 값).
+
+| 이름 | 필수 | 사용 프로세스 | 용도 | 예시값 / 기본값 |
+|---|---|---|---|---|
+| `NODE_ENV` | 필수 | 웹·워커 | 실행 모드(`development`/`test`/`production`). `production`이면 쿠키 `Secure` | `development` |
+| `APP_BASE_URL` | 필수 | 웹 | 외부 접속 URL. Origin 검사·리다이렉트 기준 | `http://localhost:3000` |
+| `DATABASE_URL` | 필수 | 웹·워커·스크립트 | PostgreSQL 연결 문자열 | `postgres://nowrite:nowrite@localhost:5432/nowrite` |
+| `TEST_DATABASE_URL` | 통합·E2E 테스트 시 필수 | 테스트 | 테스트 전용 DB(테스트마다 테이블 초기화) | `postgres://nowrite:nowrite@localhost:5432/nowrite_test` |
+| `DATABASE_POOL_MAX` | 선택 | 웹·워커 | 프로세스별 커넥션 풀 최대 수 | 기본 `10` |
+| `REDIS_URL` | 필수 | 웹·워커 | Redis 연결 문자열(큐·이벤트 스트림·로그인 제한) | `redis://localhost:6379/0` |
+| `ANTHROPIC_API_KEY` | `LLM_PROVIDER=anthropic`일 때 필수 | 워커 | Claude API 키 | `sk-ant-...`(예시 형식, 실제 값은 커밋 금지) |
+| `LLM_PROVIDER` | 선택 | 워커 | LLM 구현 선택 `anthropic` \| `fake` | 기본 `anthropic` |
+| `LLM_MODEL_GENERATION` | 선택 | 워커 | 문서·비트·본문 생성, 분량 재조정, 회차 조정안 모델(D-16) | 기본 `claude-opus-5-5` |
+| `LLM_MODEL_REVIEW` | 선택 | 워커 | 저작권 LLM 심사·일관성 검사·웹 검색 호출 모델(D-16) | 기본 `claude-sonnet-5-5` |
+| `LLM_MODEL_LIGHT` | 선택 | 워커 | 요약·상태 기록 추출·입력 필터 모델(D-16) | 기본 `claude-haiku-5-5` |
+| `WEB_SEARCH_PROVIDER` | 선택 | 워커 | 웹 검색 구현 `claude` \| `fake`(D-09) | 기본 `claude` |
+| `WEB_SEARCH_MAX_RESULTS` | 선택 | 워커 | 고유명사 1개당 검색 결과 상한 | 기본 `5` |
+| `EMBEDDING_PROVIDER` | 선택 | 워커 | 임베딩 구현 `local` \| `voyage` \| `fake`(D-22) | 기본 `local` |
+| `EMBEDDING_MODEL` | 선택 | 워커 | 임베딩 모델 ID. 차원이 pgvector 컬럼(384)과 다르면 시작 시 오류 | 기본 `Xenova/multilingual-e5-small` |
+| `VOYAGE_API_KEY` | `EMBEDDING_PROVIDER=voyage`일 때 필수 | 워커 | Voyage AI 임베딩 키 | `pa-...` |
+| `MODEL_CACHE_DIR` | 선택 | 워커 | 로컬 임베딩 모델 파일 캐시 경로 | 기본 `./.model-cache` |
+| `PLAGIARISM_PROVIDER` | 선택 | 워커 | 외부 표절 검사 구현. MVP는 `none`만 허용(D-08) | 기본 `none` |
+| `COPYRIGHT_TEXT_BLOCK_CHARS` | 선택 | 워커 | 텍스트 유사도 차단 기준 전역 기본값(연속 일치 글자 수, D-07). 프로젝트 설정이 있으면 프로젝트 값 우선 | 기본 `50` |
+| `COPYRIGHT_TEXT_WARN_CHARS` | 선택 | 워커 | 텍스트 유사도 경고 기준 전역 기본값(D-07). `WARN < BLOCK`이 아니면 시작 시 오류 | 기본 `20` |
+| `WORKER_CONCURRENCY_GENERATION` | 선택 | 워커 | `generation` 큐 동시 처리 수 | 기본 `2` |
+| `WORKER_CONCURRENCY_CHECK` | 선택 | 워커 | `check` 큐 동시 처리 수 | 기본 `4` |
+| `WORKER_CONCURRENCY_MAINTENANCE` | 선택 | 워커 | `maintenance` 큐 동시 처리 수 | 기본 `2` |
+| `SESSION_TTL_HOURS` | 선택 | 웹 | 로그인 세션 유효 시간 | 기본 `168`(7일) |
+| `LOG_LEVEL` | 선택 | 웹·워커 | 로그 레벨 `debug`/`info`/`warn`/`error` | 기본 `info` |
+
+---
+
+## 10. 아키텍처 결정 요약(ADR)
+
+각 ADR의 상태는 모두 "채택(2026-12-28)"이다. 바꾸려면 `decisions.md`에 새 결정을 기록하고 해당 ADR에 "대체됨: D-xx"를 적는다.
+
+### ADR-01. 기술 스택: Next.js + TypeScript + PostgreSQL/pgvector + Redis/BullMQ + SSE + Claude API
+- **맥락**: 그린필드 저장소이며 기획안 7장이 스택을 제안했다(00-overview C-3).
+- **결정**: 제안을 그대로 채택한다(D-02). 단일 저장소·단일 패키지(pnpm, D-27).
+- **결과**: 프런트·백엔드·워커가 TypeScript 타입과 zod 스키마를 공유한다. 대신 Python ML 생태계는 쓰지 않으며, 임베딩은 JS 런타임에서 돌릴 수 있는 모델로 한정된다(ADR-07).
+- **대안**: 백엔드 분리(NestJS 등) — 단일 사용자 MVP에 비해 운영 부담이 커서 기각.
+
+### ADR-02. Next.js App Router + 별도 워커 프로세스
+- **맥락**: 문서·본문 생성은 수십 초~수 분 걸리고(C-4), 서버리스 함수 시간 제한·HTTP 타임아웃에 걸리면 안 된다.
+- **결정**: App Router를 쓰고, BullMQ 워커는 같은 저장소의 별도 Node 프로세스(`worker/index.ts`)로 실행한다(D-03).
+- **결과**: 웹은 요청을 빠르게 202로 끝내고, 워커가 재시도·동시성을 관리한다. 웹과 워커를 따로 배포·재시작해야 한다.
+- **대안**: Route Handler 안에서 LLM 스트리밍 — 브라우저 탭을 닫으면 작업이 끊기고 재시도가 어려워 기각.
+
+### ADR-03. ORM: Drizzle ORM + drizzle-kit
+- **맥락**: pgvector 컬럼·연산자와 `SELECT ... FOR UPDATE` 같은 SQL 제어가 필요하다.
+- **결정**: Drizzle ORM, 마이그레이션은 drizzle-kit이 생성한 SQL을 커밋한다(D-04). `casing: 'snake_case'`(D-25).
+- **결과**: SQL에 가까운 쿼리와 타입 추론을 얻는다. 마이그레이션 SQL을 PR에서 사람이 검토해야 한다.
+- **대안**: Prisma — pgvector 타입 지원이 제한적이라 raw SQL 의존이 늘어 기각.
+
+### ADR-04. 웹 검색은 어댑터 + Claude API `web_search` 서버 도구
+- **맥락**: 고유명사 충돌 검사(00-overview 7.3 `proper_noun`)에 웹 검색이 필요하다.
+- **결정**: `WebSearchProvider` 인터페이스로 추상화하고 기본 구현은 Claude API 서버 도구를 쓴다(D-09).
+- **결과**: 별도 검색 API 키·계약이 필요 없다. 검색 결과 형식·비용이 Claude API에 묶인다(교체는 구현 추가로 해결).
+- **대안**: 상용 검색 API 직접 연동 — 키·과금 관리가 하나 더 늘어나 MVP에서 기각.
+
+### ADR-05. SSE 이벤트는 Redis Streams로 전달
+- **맥락**: 워커와 웹은 다른 프로세스이고, 브라우저 재연결 시 놓친 진행 이벤트를 다시 받아야 한다.
+- **결정**: 워커가 `XADD nowrite:events:{projectId} MAXLEN ~ 1000`, 웹 SSE 핸들러가 `XREAD BLOCK`으로 읽고 Stream ID를 SSE `id:`로 쓴다(D-24).
+- **결과**: `Last-Event-ID`로 재생이 되고, 별도 메시지 브로커가 필요 없다. 이벤트는 신호일 뿐이므로 진실 원천은 DB에 둔다(2.3 규칙 1).
+- **대안**: Redis Pub/Sub — 재연결 중 이벤트가 사라져 기각. BullMQ `QueueEvents` — 진행 이벤트 형식을 프로젝트 단위로 묶기 어려워 기각.
+
+### ADR-06. 상태 변경은 Route Handler(REST), Server Actions 미사용
+- **맥락**: Step 9에서 엔드포인트·에러 코드를 계약으로 문서화하고, 통합 테스트에서 HTTP 단위 검증을 해야 한다.
+- **결정**: 모든 변경은 `/api/*` Route Handler로 하고 Server Actions는 쓰지 않는다(D-23).
+- **결과**: API 계약이 명확하고 E2E·통합 테스트가 단순하다. 폼마다 클라이언트 fetch 코드가 필요하다(TanStack Query로 공통화).
+- **대안**: Server Actions — 엔드포인트 계약·에러 코드 문서화와 외부 호출 테스트가 어려워 기각.
+
+### ADR-07. 임베딩은 어댑터 + 로컬 multilingual-e5-small 기본
+- **맥락**: pgvector를 채택했지만 Claude API는 임베딩을 제공하지 않는다. 00-overview A-5는 "LLM은 Claude API만" 쓰기로 했다.
+- **결정**: `EmbeddingProvider` 인터페이스를 두고 기본 구현은 워커 안에서 도는 로컬 모델(`Xenova/multilingual-e5-small`, 384차원, 한국어 지원)로 한다. Voyage AI 구현은 선택 사항으로 둔다(D-22).
+- **결과**: 외부 공급자·키가 추가되지 않는다. 워커 첫 실행 시 모델 파일(약 120MB)을 내려받고, CPU 시간을 쓴다. 공급자 교체 시 전체 재색인이 필요하다.
+- **대안**: Voyage AI 기본 — 외부 키·비용·원문 외부 전송이 하나 더 늘어 기본값에서 제외.
+
+### ADR-08. 텍스트 유사도(연속 일치)는 shingle 해시로 판정
+- **맥락**: D-07 기준(공백 정규화 후 연속 50자 차단/20자 경고)은 "정확한 연속 일치 길이"가 필요하다. 벡터 유사도로는 일치 길이를 알 수 없다.
+- **결정**: 자체 생성물(확정 회차·승인 문서)을 공백 정규화 후 20자 shingle의 해시로 `text_shingles`에 색인하고, 검사 대상의 shingle과 교집합을 찾은 뒤 원문에서 일치 구간을 확장해 최대 연속 일치 길이를 계산한다(D-29). pgvector는 설정·플롯 유사 후보 탐색과 맥락 발췌에만 쓴다.
+- **결과**: 판정이 결정적이고 재현 가능해 증빙에 적합하다. 색인 저장 공간이 본문 길이에 비례해 늘어난다(용량 추정은 Step 8·13).
+- **대안**: pg_trgm 유사도 — 연속 일치 길이를 직접 주지 않아 기각.
+
+### ADR-09. 인증은 로컬 단일 소유자 계정
+- **맥락**: MVP는 개인용(D-05)이고 이메일/OAuth는 비범위(D-19)다.
+- **결정**: CLI로 만든 계정 1개, argon2id 비밀번호, DB 세션 쿠키(5.4). 모든 데이터에 `owner_id`.
+- **결과**: 외부 인증 공급자 없이 동작한다. 다중 사용자 전환 시 가입·권한 화면과 owner 필터 검증을 추가해야 한다.
+- **대안**: Auth.js + OAuth — 범위 밖 기능이라 기각.
+
+### ADR-10. 외부 표절 검사는 인터페이스만(`none` 구현)
+- **맥락**: 외부 표절 API는 2단계다(D-08, 00-overview 5.1).
+- **결정**: `PlagiarismChecker` 인터페이스와 항상 `not_checked`를 돌려주는 `none` 구현만 둔다.
+- **결과**: 2단계에서 핸들러·도메인 수정 없이 구현 추가와 환경 변수 변경만으로 연결된다. MVP 보고서에는 "외부 표절 검사 미실시"가 기록된다.
+
+### ADR-11. 도메인은 예외, 순수 판정은 Result
+- **맥락**: 에러 처리 방식이 섞이면 HTTP 매핑과 재시도 판단이 일관되지 않는다.
+- **결정**: 7.3의 규칙(D-30).
+- **결과**: Route Handler는 `withRoute` 한 곳에서 에러를 HTTP로 바꾸고, 핸들러는 `Result`로 재시도 여부를 판단한다.
+
+### ADR 대응 결정 번호
+| ADR | decisions.md |
+|---|---|
+| ADR-01 | D-02, D-27 |
+| ADR-02 | D-03 |
+| ADR-03 | D-04, D-25 |
+| ADR-04 | D-09 |
+| ADR-05 | D-24 |
+| ADR-06 | D-23 |
+| ADR-07 | D-22 |
+| ADR-08 | D-29 |
+| ADR-09 | D-05, D-19 |
+| ADR-10 | D-08 |
+| ADR-11 | D-30 |
+| (7.9 커밋 규칙) | D-28 |
+| (3.2 approval 모듈) | D-26 |
+| (1.1 TanStack Query·Tailwind/shadcn) | D-31 |
+
+---
+
+## 부록 A. 문서별 검증 결과(Step 2 자기 검증)
+
+| 검증 기준(spec-plan Step 2) | 결과 | 근거 위치 |
+|---|---|---|
+| 디렉터리 트리가 실제 생성 가능한 수준으로 구체적이며 모든 도메인 모듈이 위치를 가진다 | 충족 | 4장 트리: auth·project·document·episode·story-state·copyright·approval·plan-revision은 `src/server/domain/*`, llm은 `src/server/llm`, jobs는 `src/server/jobs`. 설정 파일·스크립트까지 파일 단위로 명시 |
+| 웹/워커/DB/Redis/Claude API 간 상호작용이 다이어그램과 시퀀스로 모두 표현된다 | 충족 | 2.2 구성도(5개 구성요소 + 어댑터), 2.3 시퀀스(웹→DB→Redis→워커→Claude→DB→Redis→SSE) |
+| 필수 환경 변수 전부가 이름·용도·예시값과 함께 나열된다 | 충족 | 9장 표(필수 4개 + 조건부 필수 3개 + 선택 18개, 모두 용도·예시/기본값 포함) |
+| 기획안 7장 기술 구성의 모든 항목이 채택 여부와 함께 반영되어 있다 | 충족 | 1.3 표(10개 항목, 채택/미채택 표시) |
+
+00-overview와의 정합성 확인: 문서 코드값(`project_brief` 등, 7.2 예시), 판정 코드값(`pass`/`warn`/`block`), 글자 수 정의(D-15, `src/lib/text/char-count.ts` 단일 구현), 모델 라우팅(D-16, 9장 기본값), 단일 소유자·`owner_id`(D-05, 5.4·7.7), 외부 표절 API 2단계(D-08, ADR-10), 웹 검색 어댑터(D-09, ADR-04), 텍스트 유사도 기준값 50/20자(D-07, 9장)가 모두 00-overview와 같다.
