@@ -1,0 +1,40 @@
+---
+id: T-007
+title: 테스트 기반 구성
+milestone: M0
+size: M
+depends_on: [T-004]
+refs: []
+branch: test/T-007-test-foundation
+---
+
+## 목표
+명세는 테스트 이름에 추적 ID를 붙이고(D-178), 단위 테스트에서 I/O를 막고, 테스트에서 실제 LLM 호출을 금지하도록 요구한다. 이 장치를 처음에 깔아야 이후 작업의 완료 조건을 판정할 수 있다.
+
+## 범위
+- 포함:
+  - 테스트 설정 파일을 만든다: `vitest.config.ts`(unit·integration 프로젝트), `vitest.llm.config.ts`, `playwright.config.ts`.
+  - `tests/helpers/`에 다음을 만든다.
+    - `no-io.ts`: 단위 테스트에서 DB·네트워크 사용 시 예외
+    - `assert-fake.ts`: 실제 공급자 설정이면 테스트를 즉시 실패
+    - 네트워크 차단
+    - `integration-global.ts`: 템플릿 DB 복제·TRUNCATE를 `DATABASE_MIGRATION_URL` 계정으로 수행
+    - Redis 키 접두 `nowrite:test:<workerId>:`
+  - 명령별 예제 테스트를 1개 이상 둔다.
+- 제외:
+  - CI 파이프라인은 T-008
+  - 추적성 검사·커버리지 강제는 T-607
+
+## 완료 조건
+- [ ] `pnpm test && pnpm test:integration && pnpm test:e2e`가 모두 종료 코드 0
+- [ ] 단위 테스트에서 `new pg.Pool()`을 호출하면 예외
+- [ ] `LLM_PROVIDER=anthropic`으로 테스트를 실행하면 즉시 실패
+- [ ] 0.1 공통 완료 조건(DoW) 6개
+
+## 참고 명세
+- spec/15-roadmap-tasks.md 2.1 단계 10, 2.3 T-007
+- spec/14-test-plan.md 0장·2.2
+- decisions.md D-178~D-181·D-183
+
+## 작업 기록
+- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
