@@ -20,3 +20,176 @@
 - D-16: 모델 라우팅 기본값: 문서·본문 생성 `claude-opus-5-5`, 저작권 LLM 심사·일관성 검사 `claude-sonnet-5-5`, 요약·상태 기록 추출·입력 필터 `claude-haiku-5-5`. 설정으로 교체 가능.
 - D-17: 기존 시스템이 없으므로 마이그레이션/롤아웃 문서는 만들지 않고, 대신 구현 로드맵·작업 분해 문서를 둔다.
 - D-18: 원고 내보내기(txt/docx)는 2단계이지만, "검토 기록 내보내기"(6장 7번)는 증빙 목적이므로 MVP에 JSON/CSV(또는 Markdown) 내보내기로 포함한다.
+- D-19: 기획안 7장의 이메일/OAuth 로그인·프로젝트 단위 권한·다중 사용자 계정은 8장 단계 구분에 없으므로 00-overview 범위 표에서 "비범위(도입 시점은 MVP 이후 별도 결정)"로 분류한다(D-05의 owner_id로 대비만 함).
+- D-20: 성공 지표 목표치 초기값은 6종 승인 중앙값 ≤120분, 회차 생성~확정 중앙값 ≤60분(AI 처리 p90 ≤5분), 분량 적중률 최초 ≥70%·재조정 후 ≥95%, 저작권 차단율 ≤5%, 게이트 무결성 0건, 확정 후 설정 충돌 ≤5%로 두고 MVP 운영 4주 뒤 재조정한다.
+- D-21: 허용 오차 ±10%(D-15)는 목표 범위의 하한×0.9 ~ 상한×1.1로 적용한다(기본값 기준 4,500~6,600자).
+- D-22: Claude API는 임베딩을 제공하지 않으므로 pgvector용 임베딩은 `EmbeddingProvider` 어댑터로 두고, 기본 구현은 워커 내 로컬 `Xenova/multilingual-e5-small`(384차원)로 한다(A-5 "LLM은 Claude만"과 충돌 없이 외부 키 추가 회피). Voyage AI는 선택 구현.
+- D-23: 상태 변경은 모두 `/api/*` Route Handler(REST)로 하고 Next.js Server Actions는 쓰지 않는다(Step 9 API 계약·HTTP 단위 테스트를 위해).
+- D-24: SSE 진행 이벤트는 프로젝트별 Redis Stream(`nowrite:events:{projectId}`, MAXLEN ~1000)으로 전달하고 Stream ID를 SSE `id:`로 써서 `Last-Event-ID` 재생을 지원한다. 진실 원천은 DB.
+- D-25: 표기 규칙: DB 테이블·컬럼 snake_case(Drizzle `casing: 'snake_case'`), TS·API JSON 필드 camelCase, enum·코드값은 어디서나 snake_case 소문자 문자열.
+- D-26: 문서·회차·회차 조정이 공유하는 승인 게이트·`Approval` 기록을 위해 계획서의 9개 모듈 외에 `approval` 도메인 모듈을 추가한다.
+- D-27: Node.js 24 LTS 이상, pnpm 10, 워크스페이스 없는 단일 패키지 저장소. 의존성은 정확한 버전으로 고정(save-exact).
+- D-28: 커밋은 Conventional Commits(`<type>(<scope>): 요약`, scope=모듈명), 브랜치는 `<type>/<task-id>-<설명>`, PR squash merge.
+- D-29: 텍스트 유사도(연속 일치 50/20자) 판정은 pgvector가 아니라 공백 정규화 후 20자 shingle 해시 색인(`text_shingles`)으로 한다. pgvector는 맥락 발췌·설정/플롯 유사 후보 탐색에만 쓴다.
+- D-30: 에러 처리: 도메인 서비스는 `DomainError` 하위 클래스를 throw하고, `Result<T,E>`는 상태 전이 판단·LLM 출력 파싱 같은 순수 함수에서만 쓴다.
+- D-31: UI는 Tailwind CSS 4 + shadcn/ui, 클라이언트 서버 상태는 TanStack Query 5를 기본으로 한다(세부는 Step 12).
+- D-32: 문서·비트의 "AI 생성 중"은 상태값이 아니라 활성 작업(jobs queued/running)으로 표현해 실패 시 상태 복귀가 자동 성립하게 한다. 회차 본문(`generating`/`checking`)과 회차 조정(`generating`)만 상태값으로 둔다.
+- D-33: 프로젝트 생성 시 문서 6행(`draft`, 버전 없음)과 회차 1~total행(`pending`)을 미리 만든다.
+- D-34: stale 전파는 승인 내용 해시가 바뀐 재승인 시점에 `approved`인 전이적 하위 문서만 대상으로 하고, 비승인 하위 문서는 승인 가드(`G-DEPS`·`G-BASIS` 근거 버전 일치)로 막는다.
+- D-35: stale 해소에 "내용 유지 재확인"(저작권 재검사 필수)을 허용하되, 회차 조정으로 생긴 stale은 새 버전을 필수로 한다.
+- D-36: `block` 판정을 받은 내용과 해시가 같은 내용은 재검사에 들어갈 수 없다(LLM 심사 반복 실행으로 통과시키는 우회 방지).
+- D-37: 경고(`warn`) 승인 사유는 trim 후 10자 이상 2,000자 이하.
+- D-38: 회차 본문 사람 편집·검사 실패 후 상태로 `editing`(재검사 필요)을 추가하고, 일관성 검사 지적과 분량 범위 이탈은 확정을 막지 않는 경고로 둔다.
+- D-39: 회차 조정 요청은 ④⑤가 모두 `approved`일 때만 가능하고 프로젝트당 진행 중 조정은 1건. 줄이기 승인 시 새 총 회차 밖의 미확정 회차는 `discarded`(pending 행은 삭제).
+- D-40: 문서가 새 내용으로 승인되면 진행 중 회차(beats_approved/in_review/editing/blocked)를 `beats_draft`로 되돌리고, 회차 작업 실행 중에는 문서 승인·회차 조정 승인을 거절한다(`EPISODE_JOB_RUNNING`).
+- D-41: n+1화 비트·본문 생성은 n화 요약·상태 기록 갱신 완료 후에만 가능(`STORY_STATE_NOT_READY`).
+- D-42: 프로젝트 설정(장르·키워드·금지 요소·장르 템플릿) 변경 시 승인된 ①만 `stale`로 만들고 하위 문서는 ① 재승인 시 전파한다.
+- D-43: `locked`는 MVP에서 종료 상태(잠금 해제 없음, A-4). 00-overview KPI-6의 "확정 회차의 다음 버전" 항목은 잠금 해제가 없으므로 Step 6/15에서 측정 정의를 재검토한다.
+- D-44: 회차 비트는 저작권 검사 대상이 아니며(본문에서 검사), 사람 승인(`Approval` target=`episode_beats`)만 받는다.
+- D-45: 상태 전이 트랜잭션은 시작 시 `projects` 행을 `FOR UPDATE`로 잠가 프로젝트 단위로 직렬화한다.
+- D-46: 기획안 원문이 저장소에 없어 3장 문서 상태 다이어그램 화살표는 00-overview 7.3·spec-plan 요약에서 재구성해 02-state-machines 2.6에 대응시켰다.
+- D-47: 기획 문서 본문은 Markdown(고정 H2 필수 섹션)으로 저장한다. 구조 검사는 경고로만 표시해 제출·승인을 막지 않고(02에 없는 가드 추가 회피), AI 출력이 섹션 누락·형식 오류면 출력 스키마 오류로 재시도한다.
+- D-48: 생성 마법사에 선택 입력 `title`(기본 "제목 미정 YYYY-MM-DD")과 `ideaMemo`(≤2,000자)를 추가하고, `ideaMemo`는 ① 입력이므로 D-42의 ① stale 유발 설정에 포함한다.
+- D-49: 입력 허용 범위: 총 회차 1~500(기본 100, ⑤ 200,000자 제한 근거), 1회 분량 1,000 ≤ min ≤ max ≤ 20,000(기본 5,000~6,000), 허용 오차 0~30%(기본 10), 키워드 1~10개×1~30자, 금지 요소 0~30개×1~100자.
+- D-50: 총 회차는 ④⑤에 버전이 하나도 없고 활성 작업이 없을 때만 설정에서 직접 바꾸며(pending 회차 행을 TE-00/TE-20 부수효과로 재구성), 그 뒤로는 회차 조정(TP-00)으로만 바꾼다.
+- D-51: 프로젝트 "삭제"는 보관(`archived_at`, 읽기 전용, 해제 가능)으로만 제공하고 물리 삭제는 증빙 보존 때문에 MVP에 두지 않는다. 활성 작업이 있으면 보관 불가(`PROJECT_HAS_ACTIVE_JOBS`).
+- D-52: 설정 사전 항목은 LLM 없이 ② 고유명사 표와 ③ 주연·조연 H3를 결정적으로 파싱해 만들고, ②③ 승인(TD-11) 트랜잭션에서 승인본 기준으로 교체한다.
+- D-53: 정규화 후 내용 해시가 현재 버전과 같은 편집 저장·되돌리기는 새 버전·상태 전이 없이 `200 { changed: false }`로 응답한다.
+- D-54: 되돌리기로 만든 버전의 `created_by`는 원본 버전 값을 복사하고 `source = revert`로 구분한다(사람 수정 비율 산출 정확도).
+- D-55: 문서 AI 생성 맥락은 프로젝트 설정 + 직접 의존 문서 승인본(= basis)만 쓰고, AI 수정 요청은 여기에 현재 버전 전문과 이번 지시문만 더한다(이전 대화 이력 미포함).
+- D-56: 프로젝트 입력의 입력 필터는 생성·설정 변경 커밋 후 비동기 `input_filter` 작업으로 실행하고 결과는 보드 경고 배너로만 표시한다(진행 비차단, 세부 UX는 Step 7).
+- D-57: 분량 허용 범위 정수 계산: 하한 ⌈min×(100−t)/100⌉, 상한 ⌊max×(100+t)/100⌋.
+- D-58: 설정 리비전은 ① 입력 설정(장르 템플릿·키워드·금지 요소·기획 메모)이 실제로 바뀌면 ① 상태와 무관하게 +1 하고, TD-14(① stale)는 ①이 `approved`일 때만 실행한다(비승인 ①은 G-BASIS로 차단).
+- D-59: 기획안 원문이 저장소에 없어 4.1~4.2 규칙은 00-overview·02 요약에서 규칙 단위(R-4.1-n, R-4.2-nx)로 재구성해 04-fr-episodes 11.1에 FR로 매핑했다.
+- D-60: 비트는 비트 버전 1개에 JSON 배열로 저장하고 필드는 title(0~40)·purpose(1~200)·characters(1~10개×1~30)·summary(1~500)·location·timeHint(0~50)·targetChars(300~10,000)·foreshadowing으로 한다. 저장은 1~10개 허용, 3~6개는 `G-BEATS`가 승인·생성에서 검사.
+- D-61: 회차 본문은 비트별 구간 배열(`segments`)로 저장하고 전문은 `"\n\n"` 결합으로 만든다. LLM은 `<<<BEAT k>>>` 마커로 구간을 구분해 출력하며, 비트 단위 재생성·재조정은 구간 단위로 한다. 사람 편집은 구간 수를 바꿀 수 없다.
+- D-62: ⑤에 n화 항목이 없어도 비트 생성을 거절하지 않고 ④ 아크·앞뒤 회차 항목으로 생성하며 `outline_missing` 경고를 표시한다.
+- D-63: 본문 맥락의 직전 원문은 기본 3화, 합계 60,000자 초과 시 2화. 그 이전 회차는 최근 30화 `summary`(≤600자), 더 이전은 `headline`(≤80자).
+- D-64: 본문 생성 맥락은 항목별 글자 수 한도(합계 207,000자)와 입력 160,000 토큰 상한(설정 가능)을 두고, 초과 시 6단계 축소 순서를 적용한 뒤에도 넘으면 `CONTEXT_TOO_LARGE`로 실패시킨다.
+- D-65: 분량 재조정 목표는 목표 범위 중간값 ⌊(min+max)/2⌋, 2회 후에도 범위 밖이면 마지막 결과를 저장(02 TE-09)하고, 비트 단위 재생성에서는 해당 구간만 재조정한다.
+- D-66: 일관성 검사는 11개 항목(code)·심각도 3단계(high/medium/low), 금지 요소·죽은 인물·떡밥·대사 비율은 결정적 사전 검사를 병행, 1회 최대 30건, 지적 무시 기능은 MVP에 두지 않는다.
+- D-67: `StoryState`는 as_of별 불변 스냅샷 1행으로 저장하고 as_of 0은 ③④ 승인본에서 파생(미저장)한다. 떡밥의 예정 회차·내용은 항상 현재 ④ 승인본에서 읽고 StoryState에는 실제 처리 상태만 둔다.
+- D-68: 확정 후 `episode_summary`(요약·state_delta, LLM) 성공 트랜잭션에서 `state_extraction`(결정적 병합)을 등록해 순서를 보장한다. 재실행 API는 빠진 단계만 다시 등록한다.
+- D-69: 확정 취소(잠금 해제)는 MVP에 없다(D-43). 확정 후 오류는 다음 회차나 설정 문서 수정으로 처리하도록 안내하고, 마지막 확정 회차 잠금 해제는 2단계 후보로만 기록한다.
+- D-70: 회차 본문 되돌리기는 TE-14(`body_edited`)로 처리해 `source = revert`, 상태 `editing`이 되며, 구간 수가 현재 비트 수와 다른 버전은 `EPISODE_VERSION_INCOMPATIBLE`로 거절한다.
+- D-71: 회차 목록은 50행 페이지, 진행 중 회차가 있는 페이지로 기본 이동, `discarded` 행은 기본 숨김(토글로 표시).
+- D-72: 기획안 원문이 저장소에 없어 4.3 문장은 00-overview·spec-plan·02 7장 요약에서 문장 단위(R-4.3-1~14)로 재구성해 05-fr-plan-revision 12.1에 FR로 매핑했다.
+- D-73: 남은 구간은 조정 승인 시점의 확정 회차 수 L 기준((L+1)~N)으로 확정한다. 요청~승인 사이 확정으로 L이 늘어도 조정안은 무효가 아니며(N ≥ L이면 승인 가능, 모달 경고), ④ 재구성 시 보존 규칙이 우선한다.
+- D-74: 02 TP-03에 가드 ⑥ "④⑤ status ∈ {approved, stale}(422 PLAN_REVISION_PREREQUISITE)"를 보완한다. ④가 draft(승인본 불변)이면 TD-15가 적용되지 않아 옛 총 회차 기준 초안이 조정을 우회해 승인되는 구멍을 막기 위함이며 02 개정으로 인계한다.
+- D-75: 늘리기 조정안은 1안, 줄이기는 압축안 2~3개(빈 남은 구간 N = L이면 "L화에서 완결" 1안). 옵션이 2개 이상이면 승인 시 selectedOptionId 필수.
+- D-76: ④ 재구성은 AI가 전체를 다시 쓰되 확정 구간 보존 검사(위반 = 출력 스키마 오류 재시도, 소진 시 LOCKED_RANGE_MODIFIED)를 하고, ⑤는 1~L화 원문 + AI가 만든 (L+1)~N화의 결정적 병합으로 만든다. 사람 편집은 경고(locked_range_modified)만. 재구성 맥락은 D-55에 조정 근거 ④·선택 조정안·L·N·미회수 떡밥을 더한다.
+- D-77: 줄이기 떡밥 처리는 reschedule·merge·drop(심기 전만)·leave_unresolved(심은 것만, ④ 회수 회차 칸 `미회수`, 구조 경고는 승인 비차단) 4종이며 영향 떡밥마다 1개 필수.
+- D-78: 되돌리기는 가장 최근 승인 조정만 가능(409 PLAN_REVISION_NOT_LATEST)하고 02 TP-05 가드(④⑤ approved 포함)를 그대로 따른다. discarded 회차는 복구하지 않는다. ④ 복원은 R 승인 후 확정이 없을 때만 조정 전 승인본 되돌리기, ⑤는 현재 1~L화 + 조정 전 (L+1)~O화 결정적 병합.
+- D-79: 두 버전 diff는 브라우저에서 src/lib/diff.ts(jsdiff)로 계산(서버는 버전 원문 조회만), 문서 줄+줄 안 글자, 본문 비트 구간별, 비트 필드별 구조 비교. 작은 versionNo를 왼쪽, timeout 2,000ms, 변경 없는 줄 7줄 이상 접기(앞뒤 3줄), 공백 무시 옵션 기본 꺼짐.
+- D-80: KPI-6 MVP 정의는 "이후 회차 일관성 검사(high/medium, evidence가 그 회차)가 지적한 확정 회차 비율"로 바꾸고, "다음 버전" 조건은 잠금 해제 도입 시 복원한다(00-overview 개정 인계).
+- D-81: 회차 조정 요청 입력은 newTotal(1~500) + 선택 instruction(0~2,000자)이며, LLM 없는 미리보기 API(300ms 디바운스)로 회차 영향·미회수 떡밥을 요청 전에 보여 준다. 되돌리기 조정은 LLM 없이 바로 proposed(201)로 만든다.
+- D-82: 입력 필터는 최대 `warn`(차단 없음)이며, 문서·회차 보고서의 `input_filter` 항목은 그 버전을 만든 입력(지시문, ①은 프로젝트 입력 포함)의 결과(`input_filter_result`)를 복사한다. 사람 편집 버전은 비적용, 되돌리기는 원본 값. L1 패턴 일치는 대상이 사전 항목·인용부호일 때만 발견으로 기록한다.
+- D-83: 저작권 항목 적용 매트릭스: `plot_similarity`는 ⑥ 제외, `proper_noun` 대상 종류는 제목·인물·지명·능력·조직(물품·사건·기타 제외), 후보는 ①②③ 결정적 파싱·④⑤⑥·회차는 설정 사전에 없는 이름의 LLM 추출. 회차 조정안 자체는 검사하지 않는다.
+- D-84: 텍스트 유사도 정규화 = NFC → 전각 ASCII 반각 → 따옴표·말줄임 통일 → 라틴 소문자 → 공백류 전부 제거 → (문서) Markdown 표기 제거. 코퍼스: 다른 프로젝트 승인 문서(현재 승인본)·확정 회차는 기준값 그대로, 같은 프로젝트 다른 확정 회차는 회차 검사에서만 비교하고 최대 `warn`, 같은 프로젝트 승인 문서는 제외.
+- D-85: 텍스트 유사도 기준값 범위는 경고 20~200(shingle 20자가 하한)·차단 21~1,000(경고 < 차단). 변경은 append-only `copyright_settings_history`에 남기고 기존 보고서·상태·설정 리비전에 영향 없음(검사 등록 시 설정 스냅샷 고정).
+- D-86: 저작권 검사는 적용 항목 하나라도 실패하면 작업 전체 실패(보고서 없음). 고유명사 신규 웹 검색은 검사당 60개 상한(초과분 미검사 기록 + 항목 최소 `warn`), 검색 결과 캐시 30일, LLM 심사 분할 단위 40,000자.
+- D-87: 보고서 무결성은 정규 JSON(RFC 8785) SHA-256 `report_hash` + 프로젝트 단위 `prev_report_hash` 체인, `copyright_reports`·`copyright_findings`·`approvals`·`copyright_settings_history`는 DB 트리거로 UPDATE/DELETE 거부.
+- D-88: 검토 기록 내보내기는 JSON 단일 파일과 CSV zip(7개 파일, UTF-8 BOM, 수식 주입 방지)으로 하고 Markdown은 2단계. 파일 24시간 보관, 본문 포함 옵션 기본 꺼짐, 보고서 10,000건/200MB 상한.
+- D-89: `block`은 소유자도 무시 승인할 수 없다. `blocked` 대상에서 AI 재생성하면 최신 `block` 보고서의 걸린 구간·근거(최대 20건)를 회피 지시로 프롬프트에 자동 첨부한다. 기준값 변경만으로는 이미 차단된 내용을 통과시킬 수 없다(D-36 해시 가드 유지).
+- D-90: 인용 검사: 가사·시는 원문 그대로 1행 또는 정규화 10자 이상이면 `block`, 대사·산문은 텍스트 유사도 기준값(W/B)을 재사용, 저작자 사망 연도+70 < 검사 연도면 `pass`(note). 실존 인물은 사망 후 100년 기준으로 역사 인물/근현대 인물을 나누고 근현대 인물 부정적 맥락 `block`·등장 `warn`. 모두 법률 검토 항목(L-4·L-5).
+- D-91: 설정·플롯 판정은 LLM 점수가 아니라 같은 기존 작품과의 비관용 일치 요소 수·범주(3개+사건 순서/고유 장치 → block, 2개 이상 → warn)로 결정적으로 정하고, 자체 다른 프로젝트와의 설정 유사는 note(`pass`)로만 기록한다.
+- D-92: spec-plan의 GenreTemplate은 DB 테이블로 두지 않는다. 장르 템플릿 4종은 `src/server/llm/genre-templates/` 코드 상수(버전 관리)이고 DB에는 `projects.genre_template` enum만, 사용 버전은 `jobs.result.genreTemplateVersion`에 남긴다.
+- D-93: 문서 의존 관계는 조인 테이블·`depends_on` 배열 없이 코드 상수 `dependencies.ts`(02 3.1과 1:1)로 두고, 근거 버전은 `documents.basis`·`*_versions.basis_snapshot` JSONB에 기록한다.
+- D-94: append-only 트리거를 06 FR-471의 4개에 더해 버전 3종·`consistency_check_results`·`episode_summaries`·`story_states`·`project_settings_revisions`까지 11개 테이블에 건다. `plan_revisions`는 허용 컬럼만 갱신하는 트리거(01 7.7 append-only 표기를 05 FR-350 기준으로 구체화), `projects`·`documents`는 DELETE 금지, `episodes`는 `pending`만 DELETE·`locked`/`discarded`는 상태·포인터 변경 금지.
+- D-95: `approvals`에 BEFORE INSERT 트리거로 승인 게이트(최신 보고서·대상 버전 일치, `block` 금지, `warn` 사유 trim 10자 이상)를 DB에서도 강제한다(KPI-5 = 0건 이중 보장).
+- D-96: `jobs` 대상은 `target_type`/`target_id` 다형 참조(FK 없음, `pending` 회차 삭제를 막지 않음). `text_index`·`embedding_index`는 버전을 대상으로 해 문서·회차 `G-NOJOB`에 걸리지 않게 하고, 활성 작업 1개는 부분 유일 인덱스로 강제(`consistency_check`는 `copyright_check`와 짝이라 제외). 같은 대상 작업 교대 시 이전 작업 종료 UPDATE 후 INSERT.
+- D-97: `episode_versions.body`는 저장한다(앱 `joinSegments()`가 생성). `array_to_string`이 IMMUTABLE이 아니라 생성 컬럼을 쓸 수 없다.
+- D-98: 일관성 검사 지적은 별도 테이블 없이 `consistency_check_results.findings` JSONB(최대 30건)로 저장한다. KPI-6은 `jsonb_array_elements` 쿼리로 집계.
+- D-99: `text_shingles`는 uuid PK·`created_at` 없이 복합 PK(`source_version_id`, `normalized_offset`), xxHash64는 signed bigint로 저장하고, 출처 목록 `text_index_sources`(CASCADE 부모)를 추가한다.
+- D-100: 임베딩은 `document_chunks`(승인본)·`episode_chunks`(확정본) 2테이블, 청크 최대 600자(H2/H3·비트 구간 → 문단 → 문장 경계), HNSW `vector_cosine_ops`(m=16, ef_construction=64), 작업 종류 `embedding_index`를 추가한다.
+- D-101: ① 입력 설정 리비전별 스냅샷 `project_settings_revisions`(append-only)를 추가해 `basis.project_settings_rev`와 `project_input` 입력 필터 보고서의 대상 버전으로 쓴다.
+- D-102: 02의 `stale_source`(문서 type 또는 PlanRevision ID)는 FK 보장을 위해 `stale_source_document_type`·`stale_source_plan_revision_id` 2개 컬럼으로 저장하고 API에서 하나로 합친다.
+- D-103: 보고서·승인의 대상과 버전은 다형 `target_id`/`version_id` 대신 대상별 FK 컬럼(`document_version_id` 등) + `target_type`별 CHECK로 저장한다.
+- D-104: `G-NOT-BLOCKED-HASH`용 별도 차단 해시 테이블을 두지 않고 `verdict = block` 보고서의 `content_hash`(부분 인덱스)로 판정한다.
+- D-105: SHA-256 해시 컬럼은 `text` + `CHECK (~ '^[0-9a-f]{64}$')`로 저장한다(bytea 미사용, 내보내기·로그와 같은 hex 표기).
+- D-106: `story_states` 스냅샷 1행 상한 1MB(초과 시 `state_extraction` 비재시도 실패 `STORY_STATE_TOO_LARGE`, 코드 확정은 Step 10), 사실 번호 부여용 `last_fact_no` 컬럼을 둔다.
+- D-107: API 상태 전이는 02 이벤트명과 같은 동사 서브 경로 POST(`…/approve`, `…/submit`)로 표현하고, 문서는 `{docType}`, 회차는 `{n}`(비폐기 행, 폐기 회차는 `?episodeId=`)로 식별한다.
+- D-108: 202 작업 시작·프로젝트 생성·조정 되돌리기는 선택 `Idempotency-Key` 헤더를 받는다(Redis 24시간, 2xx만 저장, 같은 키 다른 요청 422 `IDEMPOTENCY_KEY_REUSED`, 처리 중 409 `IDEMPOTENCY_IN_PROGRESS`). 중복 작업 방지의 본 장치는 `G-NOJOB`이다.
+- D-109: 편집·되돌리기는 선택 `baseVersionId`, 승인·확정은 선택 `reportId`, 설정 변경은 선택 `baseSettingsRev`를 받아 현재 값과 다르면 409 `VERSION_CONFLICT`로 거절한다(클라이언트는 항상 전송).
+- D-110: SSE 이벤트 이름은 01 2.3의 6종(`job.started/progress/succeeded/failed`, `entity.updated`, `resync`)으로 확정하고, spec-plan 예시 `job.completed`·`document.status_changed`·`episode.status_changed`는 `job.succeeded`·`entity.updated`(entityType·status·prevStatus)로 대응한다.
+- D-111: 목록은 불투명 커서 페이지네이션(limit 1~100, 기본 50)을 기본으로 하고, 회차 목록만 FR-201 요구로 페이지 번호(50행 고정)를 쓴다.
+- D-112: 01 7.3 에러 클래스에 `GoneError`(410)를 추가하고, 06 FR-442 저작권 설정 필드명은 `textWarnChars`·`textBlockChars`로 확정한다(보고서 settingsSnapshot과 동일).
+- D-113: 보고서 해시 체인 무결성 검증(FR-471-4)은 동기 API(`POST …/copyright-reports/verify-chain`)로 두고, 처리 시간이 문제되면 Step 13에서 작업 전환을 검토한다.
+- D-114: 프로젝트 목록 화면은 SSE를 쓰지 않고 창 포커스·30초 간격 재조회로 갱신한다(SSE는 프로젝트 단위 1개).
+- D-115: SSE 연결은 서버가 최대 30분(또는 세션 만료 중 짧은 쪽) 뒤 닫아 브라우저 재연결 때 세션을 다시 확인하게 하고, 연결 시작 시 `retry: 3000`을 보낸다.
+- D-116: 08-api가 추가한 에러 코드: INVALID_CREDENTIALS, EPISODE_SUMMARY_NOT_FOUND, DICTIONARY_ENTRY_NOT_FOUND, JOB_NOT_FOUND, VERSION_CONFLICT, JOB_NOT_CANCELABLE, EXPORT_NOT_READY, EXPORT_TOO_LARGE, IDEMPOTENCY_IN_PROGRESS, IDEMPOTENCY_KEY_REUSED, SERVICE_UNAVAILABLE.
+- D-117: 작업 취소 API는 202를 돌려주고 최종 결과는 SSE `job.failed(status=canceled)`로 알린다. 회차 자동 검사는 일관성·저작권 짝 작업을 함께 취소하며, `text_index`·`embedding_index`·`state_extraction`은 취소 불가(409 `JOB_NOT_CANCELABLE`).
+- D-118: 보관 프로젝트에서 허용하는 POST는 보관 해제·입력 필터 미리보기·무결성 검증·검토 기록 내보내기뿐이다(모두 원본 데이터를 바꾸지 않음).
+- D-119: 재시도는 2단계로 한다. 호출 재시도(일시 오류 LLM 3회·검색/임베딩 2회, 2·8·30초 + retry-after 상한 120초, 출력 검증 실패 2회 재요청)는 `src/server/llm/retry.ts` 한 곳에서 하고 SDK `maxRetries: 0`. 작업 재시도는 LLM 작업 1회(없음), 결정적 작업(state_extraction·text_index·embedding_index) 3회.
+- D-120: 작업 타임아웃은 09 1.1 표(J1 900초·⑤ 최대 3,600초, J3 1,200초, J5 회차 600초·문서 최대 1,800초 등)로 두고, reconciler가 `started_at < now() − (타임아웃+120초)`인 running 작업을 `JOB_TIMEOUT`으로 실패 처리·복구한다.
+- D-121: 실행 중 작업 취소는 진행 보고 타이머(2초)마다 `jobs.cancel_requested_at`을 읽어 AbortController로 호출을 중단하고, 단계 경계·결과 저장 트랜잭션에서도 다시 확인한다.
+- D-122: 회차 일관성·저작권 병렬 검사는 각자 결과 저장 트랜잭션에서 projects 행 잠금 후 짝 작업을 읽어, 마지막에 끝난 작업이 TE-11/12/13을 실행한다. 한쪽 실패 시 짝을 취소하지 않는다.
+- D-123: 프롬프트 캐시는 생성 호출의 고정 블록 A·문서 묶음 블록 B에 1시간 TTL, 심사·경량 호출 고정 블록에 5분 TTL을 쓴다(요청당 명시 중단점 최대 2개).
+- D-124: thinking은 모든 호출에서 adaptive로 두고 effort 초기값은 생성 high, 저작권 심사·일관성 high(고유명사 추출·분류 medium, 웹 검색 low), 입력 필터·동일인 판정 low, 요약 medium. `LLM_EFFORT_OVERRIDES`로 덮어쓴다.
+- D-125: 문서·본문·재조정 출력은 텍스트(Markdown/`<<<BEAT k>>>` 마커) + `<<<NOTES>>>` 메모로, 나머지 작업은 구조화 출력(`output_config.format` JSON + `notes`)으로 받는다.
+- D-126: `jobs.usage`에 byModel·webSearchRequests·cacheWrite5m/1hTokens·costEstimateUsd·pricingVersion을 더하고, 실패·취소 작업도 사용량을 저장한다. 가격표는 `src/server/llm/pricing.ts` 상수(2026-10-06 기준 값).
+- D-127: ⑤ AI 생성은 40화 이하면 1회, 넘으면 ④ 아크 범위(40화 초과 아크는 40화 이하로 재분할)로 순차 분할 호출하고 직전 분할의 마지막 3개 항목을 연결용으로 넣어 버전 1개로 합친다.
+- D-128: 문서 생성·조정안 맥락은 D-55대로 의존 문서 전문을 넣고 축소 단계 없이 입력 400,000 토큰(`DOCUMENT_CONTEXT_MAX_INPUT_TOKENS`) 초과 시 `CONTEXT_TOO_LARGE`로 실패시킨다(08 6.3 코드 적용 범위를 문서 생성·조정안까지 확장).
+- D-129: 저작권 검사의 텍스트 유사도 단계는 같은 소유자의 활성 text_index를 최대 120초 기다리고, 그래도 남으면 계산 후 `jobs.result.corpusPendingSourceIds`와 warn 로그로 남긴다.
+- D-130: 비트 생성 결과 저장 시 payload 근거 맵이 현재 승인본과 다르면 상태는 TE-02대로 `beats_draft`로 두고 `warning = basis_outdated`만 붙인다.
+- D-131: Opus·Sonnet 호출은 서버 측 대체 모델(`fallbacks: "default"`)을 기본으로 켜고(`LLM_REFUSAL_FALLBACK=off`로 해제), 대체 후에도 거절이면 비재시도 `LLM_REFUSED`. 실제 응답 모델을 버전·보고서에 기록한다.
+- D-132: 01 6.2 `LlmClient` 인터페이스를 09 12.1로 확정한다(cache는 TTL 값, effort·outputSchema·meta·countTokens 추가). 웹 검색 기본 구현은 `web_search_20260209` 도구를 max_uses 1로 1질의 1호출한다.
+- D-133: 작업 오류 코드에 프로그래머 오류용 `INTERNAL`(비재시도)을 추가한다(08 6.3 인계).
+- D-134: BullMQ 우선순위: generation(본문 1·비트 2·문서/조정안 3), check(회차 검사 1·문서 검사 2·프로젝트 입력 필터 5), maintenance(요약·상태 기록 1·shingle 2·임베딩 3·내보내기 4).
+- D-135: 검토 기록 내보내기 파일은 `EXPORT_DIR`(기본 `./data/exports/{projectId}/`, 권한 0600)에 두고, 만료 파일 삭제는 별도 작업 종류 없이 reconciler가 10분마다 한다. 누락 색인 재등록도 reconciler가 매일 03:00에 한다.
+- D-136: 프로젝트 단위 직렬화는 BullMQ 그룹이 아니라 projects 행 잠금·G-NOJOB·부분 유일 인덱스·도메인 가드·색인용 advisory lock으로 하고, 같은 프로젝트의 서로 다른 대상 작업은 동시에 실행할 수 있다.
+- D-137: LLM 출력의 `notes`(AI 메모)는 별도 컬럼 없이 `jobs.result.notes: string[]`(최대 5개, 호출 순 병합)에 저장하고, 심사·경량 호출의 메모는 화면에 표시하지 않고 debug 로그에만 남긴다.
+- D-138: 문서 6종의 구조화 필드는 LLM이 JSON을 따로 내지 않고 결정적 파서 `parseDocument(type, markdown)`가 Markdown을 zod 파싱 스키마 객체로 바꿔 만든다.
+- D-139: ⑤ 아웃라인 생성은 분할 여부와 무관하게 LLM이 H2 없이 `### n화:` 항목만 출력하고, 워커가 번호순으로 이어 붙여 `## 회차별 아웃라인` 제목을 붙인다(범위 검사는 분할마다).
+- D-140: JSON 출력 스키마는 모든 객체 `additionalProperties: false`·모든 필드 required로 두고, 없을 수 있는 값은 `.nullable()`로만 표현한다(`.optional()` 금지).
+- D-141: LLM에 UUID를 복사시키지 않도록 입력 항목에 짧은 참조 ID(`D12`, `S1`, `N01`, `C1`, `P-01` 등)를 붙이고 서버가 실제 ID로 되돌린다.
+- D-142: 일관성 지적의 `severity`는 LLM이 내지 않고 코드 표로 부여한다(setting_conflict·dead_character·떡밥 누락/미심음 회수 high, 관계·문체 low, 그 밖 medium, 결정적 금지 요소 high).
+- D-143: 동일인 판정은 `matchRef ≠ null ∧ confidence = high`일 때만 기존 인물로 병합하고 그 밖은 새 인물(`role = other`)로 추가한다(잘못된 병합보다 중복을 허용).
+- D-144: 사용자 작성 텍스트(지시문·수정 요청·조정 메모·ideaMemo)는 `<user_instruction>` 태그로 격리하고 `sanitizeUserText()`로 `<<<`/`>>>`·닫는 태그를 치환해 마커 위조를 막는다(원문은 그대로 저장).
+- D-145: `input_filter_result`에 P-IF를 실행한 작업의 `promptVersion`을 기록한다(L2 실패여도 기록).
+- D-146: 장르 템플릿 버전은 `'<genre>@<정수>'`로 `PROMPT_VERSION`(`'YYYYMMDD.n'`)과 별개로 관리하며 템플릿 파일 내용이 바뀌면 정수 +1.
+- D-147: 장르 `requiredSettings`는 P-DOC 지시 끝 목록으로만 주입하고 구조 검사 경고 코드는 추가하지 않는다.
+- D-148: 09가 정하지 않은 심사·경량 호출의 `max_tokens`(P-CR-PN-X·PN-C·PL·QT, P-IF, P-SAME)는 10-prompts-templates 1.2 카탈로그 표 값으로 확정한다.
+- D-149: ④ 기본 아크 구조는 장르 `arcDefaults` 비율의 누적값으로 끝 회차를 정하고(0.5 올림, 최소 1화, 마지막 = 총 회차), 총 회차 < 아크 수면 앞 아크만 1화씩 쓴다.
+- D-150: 검토 기록 화면 경로는 `/projects/{id}/reviews`(01 트리), 보고서 상세 `/reviews/{reportId}`, 조정 상세 `/plan-revisions/{revisionId}`. 모달·시트·diff는 URL 검색 파라미터로 연다.
+- D-151: `[projectId]/layout.tsx`를 추가해 상단 내비·배너·SSE 연결(탭당 1개)을 맡긴다.
+- D-152: 전역 상태 라이브러리 미도입. 서버 상태 TanStack Query, 화면 상태 React state + URL 파라미터, 임시 저장 local/sessionStorage.
+- D-153: 에디터는 CodeMirror 6(+ `@uiw/react-codemirror`), 미리보기는 `react-markdown` + `remark-gfm`(raw HTML 끔). 서버 상태 변경은 전부 낙관적 업데이트 금지.
+- D-154: "스트리밍 텍스트 표시"는 SSE `outputChars`·단계·진행률의 실시간 표시로 구현한다(08 5.2: 이벤트에 원고 미포함). 생성 중 원고 미리보기는 2단계.
+- D-155: diff 계산(`src/lib/diff.ts`)은 Web Worker에서 실행한다.
+- D-156: 입력 필터 배너 숨기기 서버 저장용 `PUT /api/projects/{id}/input-filter/dismissal`(P-09) + `projects.input_filter_dismissed_report_id`를 08·07 개정으로 인계.
+- D-157: 08 응답 보완 인계: D-02 `approvalImpact`(03 FR-130), `DocumentSummary.structureWarningCount`, D-05 항목 `instruction`, `JobSummary.mode`, `EpisodeRow.nextAction` enum 12값.
+- D-158: 반응형 구간 1,280/1,024/768px, 최소 지원 360px, 768px 미만도 편집 허용 + 권장 안내.
+- D-159: 쿼리 기본 `staleTime` 60초(목록 30초, 버전 원문·보고서·요약 Infinity), `refetchOnWindowFocus`는 프로젝트 목록·SSE offline 때만.
+- D-160: 접근성 기준 WCAG 2.2 AA, axe 위반 0건을 E2E에서 확인.
+- D-161: 승인·확정 등 상태 전이 버튼은 에디터에 저장하지 않은 변경이 있으면 클라이언트에서 비활성.
+- D-162: 로딩 스켈레톤은 200ms 지연 표시, 10초 초과 시 지연 안내.
+- D-163: 시각 표기: 상대 시간(60초·60분·24시간 경계) + 절대 시간 `YYYY-MM-DD HH:mm`(KST).
+- D-164: NFR ID는 FR과 같은 대역 방식 `NFR-<범주 대역><2자리>`(1xx 성능~9xx 확장성)로 두고, 수치 목표는 기준 호스트(4 vCPU·8GB·SSD 100GB 단일 호스트, 500화 중 300화 확정 시드)에서 측정한다.
+- D-165: J1(⑤ 포함) 타임아웃은 "타임아웃 ≥ 목표 p90 × 4" 규칙에 못 미치지만 09 값을 유지하고, 운영 `JOB_TIMEOUT` 비율 > 1%(7일)이면 09 5.3 상향 개정을 연다.
+- D-166: 무결성 검증(C-06)은 동기 유지. 출시 전 측정에서 10,000건 > 5초면 maintenance 큐 작업 전환을 로드맵 작업으로 등록한다(D-113 종결 조건).
+- D-167: 사용량 표시는 전역 `/usage` 화면(사용량·운영 탭) + 프로젝트 보드 머리글 요약으로 하고, API `GET /api/usage/summary`·`GET /api/ops/metrics`·프로젝트 응답 `usage`를 08·11 개정으로 인계한다.
+- D-168: 월 예산 `LLM_MONTHLY_BUDGET_USD`(기본 200)는 80%·100% 배너·알림만 하고 작업 등록을 막지 않는다(02 가드 추가 회피). 작업당 $10 초과는 error 로그·알림만.
+- D-169: 백업은 PostgreSQL 일일 `pg_dump -Fc`(04:00 KST)+age 암호화+호스트 외부 보관, 일별 14·월별 12개, RPO 24시간·RTO 2시간, 월 1회 복원 훈련(무결성 검증 포함). Redis·내보내기 파일·모델 캐시는 백업하지 않는다.
+- D-170: 활성 세션은 사용자당 최대 10개(초과 시 가장 오래된 것 삭제), 로그인 시 만료 세션 정리, CLI 비밀번호 재설정 시 전 세션 삭제, 비밀번호 최대 128자.
+- D-171: 느린 쿼리 진단을 위해 Postgres `pg_stat_statements` 확장을 `init.sql`에서 켠다.
+- D-172: 요청 본문 상한 1MiB, 초과 시 `413 PAYLOAD_TOO_LARGE`(08 에러 카탈로그 추가 인계). 쿼리 문자열 8KB.
+- D-173: reconciler가 매일 03:30 KST에 직전 24시간 보고서가 추가된 프로젝트, 7일마다 전체 프로젝트의 해시 체인을 검증하고 불일치는 error 로그·알림(DB 쓰기 없음).
+- D-174: DB 계정을 마이그레이션용 `nowrite_owner`(DDL)와 앱용 `nowrite_app`(DML만)으로 분리하고 `DATABASE_MIGRATION_URL`을 추가, Postgres `log_statement='ddl'`로 트리거 비활성화를 기록한다.
+- D-175: 모니터링은 외부 APM 없이 DB SQL 집계·구조화 로그·Redis 워커 하트비트(15초, TTL 45초, health에 `worker` 필드)·외부 업타임 점검으로 하고, 알림은 선택 `ALERT_WEBHOOK_URL`(Slack/Discord 호환, 같은 조건 30분 재알림 간격)로 보낸다.
+- D-176: 명시적 로그아웃 시 브라우저 임시본(`nowrite:draft:*`, `nowrite:wizard`)을 지운다(401 만료 시는 복원용 유지). 개인정보 외부 전송 고지는 표시만 하고 동의 기록은 다중 사용자 전환 때 추가한다.
+- D-177: Step 14는 새 상태·전이·에러 코드를 추가하지 않고 기존 02·08·09 값만 재조합하며, 판정 기준으로 오류 안내 문구 ≤120자·수동 검증 대체 엣지 케이스 ≤5개(DoD-03)를 둔다.
+- D-178: 테스트 이름에 추적 ID(GWT·EC·AC·전이·에러 코드)를 넣고 `scripts/check-traceability.ts`가 CI에서 누락·수준 불일치·수동 대체 5개 초과를 실패 처리
+- D-179: 통합 테스트 격리: fork별 템플릿 복제 DB + 파일 단위 TRUNCATE, Redis 키 접두 `nowrite:test:<workerId>:`, 앱 연결은 `nowrite_app` 계정
+- D-180: 시간·큐·SSE·알림은 환경 변수가 아니라 팩토리 인자 주입(`Clock`, `QueuePort`, `createSseHandler`, `AlertSink`)으로 테스트 대체, reconciler SQL은 앱 시각 파라미터 사용
+- D-181: `FakeLlmClient`는 스크립트 → 픽스처 세트 → default 순으로 응답을 고르고 없으면 실패. 픽스처 녹화는 `pnpm fixtures:record`(로컬, 사람 검토 후 커밋)
+- D-182: LLM 평가 세트 4종(EV-CR 80·EV-CS 40·EV-GN 20·EV-SM 20)과 합격 기준, `PROMPT_VERSION` 변경 PR·출시 전·모델 변경 시 실행, CI 제외
+- D-183: jsdom 컴포넌트 테스트 프로젝트 없음. 화면은 Playwright E2E, 시드는 팩토리 직접 호출(테스트 전용 HTTP 엔드포인트 금지)
+- D-184: 커버리지 임계값: 판정·전이 핵심 파일 100/100, 도메인 90/85, 작업·LLM 85/80, API 85/75, 전체 80/70(라인/분기)
+- D-185: EC 수동 대체는 EC-SYS-13 1개. flaky 정책: 단위·통합 재시도 0, E2E 재시도 1 + flaky 표시, 출시 판정 실행은 flaky 0
+- D-186: 종단 E2E는 DoD-04 순서(4화 `warn` 확정 → 조정)로 하고 spec-plan의 "조정 → 재승인 → 4화 생성" 순서는 `plan-revision.spec.ts`에서 별도 실행
+- D-187: 문서 승인에 보고서가 필요하므로 저작권 검사 골격(J5·집계·보고서·승인 게이트)은 M2(T-207), 검사 항목 6종은 M3에서 구현. M2 테스트는 팩토리 주입 `FakeCopyrightItem`(환경 변수 없음)으로 하고 T-307에서 운영 레지스트리의 fake를 제거한다.
+- D-188: 작업 ID `T-<마일스톤><2자리>`, 규모 S=1·M=3·L=5작업일(5일 초과 금지), 작업 파일 `task/<상태>/<ID>-<설명>.md` + YAML 머리글, backlog→open은 선행 작업 전부 close일 때.
+- D-189: 로컬 DB 계정 `nowrite_owner`/`nowrite_app`(비밀번호 = 계정명, 로컬 전용)을 init.sql에서 만들고 Postgres를 `shared_preload_libraries=pg_stat_statements`·`log_statement=ddl`로 띄운다. 통합 테스트 owner 접속은 `DATABASE_MIGRATION_URL` 재사용(새 환경 변수 없음).
+- D-190: Step 9~15의 명세 개정 인계 23건은 M0 작업 T-010으로 묶어 코드 착수(T-101) 전에 반영한다.
+- D-191: Next.js 스캐폴드는 `spec/`·`task/`와의 충돌을 피하려고 임시 디렉터리에 만든 뒤 rsync로 옮긴다.

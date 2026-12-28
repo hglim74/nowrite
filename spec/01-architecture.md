@@ -192,14 +192,14 @@ sequenceDiagram
 4. **SSE 핸들러 설정**: `export const runtime = 'nodejs'`, `export const dynamic = 'force-dynamic'`. 응답 헤더 `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`. 요청의 `AbortSignal`이 끊기면 Redis 연결을 닫는다. SSE 연결마다 Redis 클라이언트 1개(blocking 전용)를 쓴다.
 5. 이벤트 이름 초기값: `job.started`, `job.progress`, `job.succeeded`, `job.failed`, `entity.updated`, `resync`. 페이로드 형식은 Step 9가 확정한다.
 
-### 2.4 큐 구성 초기값
-Step 10이 재시도·타임아웃과 함께 확정한다. 여기서는 프로세스 구성을 정하기 위한 분할만 둔다.
+### 2.4 큐 구성
+프로세스 구성을 정하기 위한 큐 분할만 둔다. 작업 종류별 배정·동시성·우선순위·BullMQ 설정의 원본은 `09-jobs-llm-pipeline` 1.1·2장이다.
 
-| 큐 이름 | 담당 작업(예) | 주 모델(D-16) | 동시성 기본값 | 환경 변수 |
-|---|---|---|---|---|
-| `generation` | 기획 문서 생성·AI 수정 요청, 비트 생성, 본문 생성·비트 단위 재생성·분량 재조정, 회차 조정안 생성 | `claude-opus-5-5` | 2 | `WORKER_CONCURRENCY_GENERATION` |
-| `check` | 저작권 검사 6항목, 일관성 검사 | `claude-sonnet-5-5`(입력 필터는 `claude-haiku-5-5`) | 4 | `WORKER_CONCURRENCY_CHECK` |
-| `maintenance` | 회차 요약·상태 기록 추출, 임베딩·shingle 색인, 검토 기록 내보내기 파일 생성 | `claude-haiku-5-5` | 2 | `WORKER_CONCURRENCY_MAINTENANCE` |
+| 큐 이름 | 담당 작업 | 동시성 기본값(환경 변수) |
+|---|---|---|
+| `generation` | `document_generation`, `beat_generation`, `episode_generation`(분량 재조정 포함), `plan_revision` | 2(`WORKER_CONCURRENCY_GENERATION`) |
+| `check` | `copyright_check`, `consistency_check`, `input_filter` | 4(`WORKER_CONCURRENCY_CHECK`) |
+| `maintenance` | `episode_summary`, `state_extraction`, `text_index`(shingle 색인), `embedding_index`(임베딩 색인), `review_log_export` | 2(`WORKER_CONCURRENCY_MAINTENANCE`) |
 
 ---
 
@@ -321,17 +321,21 @@ nowrite/
 │   │   │   └── login/page.tsx          # 로그인
 │   │   ├── (app)/
 │   │   │   ├── layout.tsx              # 세션 확인(requireOwner), 미로그인 시 /login 리다이렉트
+│   │   │   ├── usage/page.tsx          # 사용량·운영 화면(D-167, 11 5.10)
 │   │   │   └── projects/
 │   │   │       ├── page.tsx            # 프로젝트 목록
 │   │   │       ├── new/page.tsx        # 생성 마법사(6장 1)
 │   │   │       └── [projectId]/
+│   │   │           ├── layout.tsx      # 상단 내비·배너·SSE 연결(탭당 1개, D-151)
 │   │   │           ├── page.tsx        # 문서 보드(6장 2)
 │   │   │           ├── documents/[docType]/page.tsx       # 문서 에디터(6장 3), docType = Document.type 코드값
 │   │   │           ├── episodes/page.tsx                  # 회차 목록(6장 4)
 │   │   │           ├── episodes/[episodeNumber]/page.tsx  # 회차 에디터(6장 5)
 │   │   │           ├── story-state/page.tsx               # 설정 사전·상태 기록 뷰어(6장 6)
 │   │   │           ├── reviews/page.tsx                   # 검토 기록(6장 7)
-│   │   │           └── plan-revisions/page.tsx            # 총 회차 조정·조정 이력
+│   │   │           ├── reviews/[reportId]/page.tsx        # 보고서 상세(D-150)
+│   │   │           ├── plan-revisions/page.tsx            # 총 회차 조정·조정 이력
+│   │   │           └── plan-revisions/[revisionId]/page.tsx # 조정 전후 비교·검토(D-150)
 │   │   └── api/
 │   │       ├── health/route.ts         # DB·Redis 연결 확인
 │   │       ├── auth/login/route.ts
@@ -359,23 +363,21 @@ nowrite/
 │   ├── lib/                            # 브라우저·서버 공용 순수 코드
 │   │   ├── text/char-count.ts          # D-15 글자 수의 유일한 구현
 │   │   ├── text/normalize.ts           # 공백 정규화(D-07 비교용)
-│   │   ├── diff.ts                     # 두 버전 diff(jsdiff 래퍼)
+│   │   ├── text/offsets.ts             # 본문 구간 좌표 ↔ 에디터 위치 변환(11 8.2)
+│   │   ├── diff.ts                     # 두 버전 diff(jsdiff 래퍼, D-79)
+│   │   ├── diff.worker.ts              # diff 계산 Web Worker(D-155)
+│   │   ├── query/                      # TanStack Query 키·조회 설정(11 10.2)
+│   │   ├── ui/labels.ts                # 상태 코드값 → 한국어 라벨(11 6장)
 │   │   ├── result.ts                   # Result<T, E> 타입과 ok/err 헬퍼
 │   │   └── api-client.ts               # 클라이언트용 fetch 래퍼(에러 JSON → ApiError)
 │   ├── db/
 │   │   ├── client.ts                   # Drizzle + node-postgres Pool, Tx 타입
-│   │   ├── schema/
+│   │   ├── schema/                     # 파일별 테이블 배치는 07 12.1이 원본
 │   │   │   ├── index.ts                # 모든 스키마 re-export
-│   │   │   ├── auth.ts                 # users, sessions
-│   │   │   ├── projects.ts
-│   │   │   ├── documents.ts            # documents, document_versions, document_chunks
-│   │   │   ├── episodes.ts             # episodes, episode_versions
-│   │   │   ├── story-state.ts          # episode_summaries, story_states
-│   │   │   ├── copyright.ts            # copyright_reports, copyright_findings, text_shingles
-│   │   │   ├── approvals.ts
-│   │   │   ├── plan-revisions.ts
-│   │   │   ├── jobs.ts
-│   │   │   └── enums.ts                # pgEnum 정의(Step 3 상태 코드값과 1:1)
+│   │   │   ├── auth.ts · projects.ts · documents.ts · episodes.ts · story-state.ts
+│   │   │   ├── copyright.ts · approvals.ts · plan-revisions.ts · jobs.ts
+│   │   │   ├── json-types.ts           # JSONB 컬럼 TS 타입(타입만)
+│   │   │   └── enums.ts                # pgEnum 정의(02 9.1 상태 코드값과 1:1, 07 4.3)
 │   │   └── migrations/                 # drizzle-kit generate 결과(SQL, 커밋 대상)
 │   └── server/
 │       ├── config/
