@@ -395,7 +395,7 @@ stateDiagram-v2
 | 문서 "승인"(TD-11) | `status = in_review` ∧ 활성 작업 없음 ∧ 회차 작업 실행 중 아님 ∧ 파생 판정 ∈ {`pass`, `warn`} ∧ 직접 의존 문서 모두 `approved` ∧ `basis` 최신 | "검사 중입니다" / "회차 생성 작업이 끝난 뒤 승인할 수 있습니다" / "저작권 차단 — 수정 후 재검사가 필요합니다" / "앞 문서(②)가 승인되지 않았습니다" / "앞 문서가 바뀌었습니다. 다시 제출하세요" |
 | 회차 "확정"(TE-17) | `status = in_review` ∧ 활성 작업 없음 ∧ 집필 게이트 열림 ∧ n−1화 `locked`(n=1 제외) ∧ `char_count ≥ 1` ∧ 파생 판정 ∈ {`pass`, `warn`} | "집필 게이트가 닫혀 있습니다" / "이전 회차를 먼저 확정하세요" / "저작권 차단" / "재검사가 필요합니다"(`editing`) |
 | 비트 "승인"(TE-06) | `status = beats_draft` ∧ 활성 작업 없음 ∧ 집필 게이트 열림 ∧ 비트 3~6개·필수 항목 충족 | "비트는 3~6개여야 합니다" 등 `G-BEATS` 위반 내용 |
-| 회차 조정 "승인"(TP-03) | `status = proposed` ∧ 새 총 회차 ≥ 확정 회차 수 ∧ ④⑤의 승인 버전이 요청 당시와 같음 ∧ 회차 작업 실행 중 아님 ∧ ④⑤ 활성 작업 없음 | "확정 회차 수(n화)보다 적게 줄일 수 없습니다" / "조정안 작성 후 ④⑤가 바뀌었습니다. 새로 요청하세요" |
+| 회차 조정 "승인"(TP-03) | `status = proposed` ∧ 새 총 회차 ≥ 확정 회차 수 ∧ ④⑤의 승인 버전이 요청 당시와 같음 ∧ 회차 작업 실행 중 아님 ∧ ④⑤ 활성 작업 없음 ∧ ④⑤ `status` ∈ {`approved`, `stale`}(TP-03 ⑥, D-74) | "확정 회차 수(n화)보다 적게 줄일 수 없습니다" / "조정안 작성 후 ④⑤가 바뀌었습니다. 새로 요청하세요" / "④⑤가 수정 중입니다. 승인하거나 승인본으로 되돌린 뒤 승인하세요" |
 
 **경고(`warn`) 승인 흐름**: 승인/확정 버튼 클릭 → 사유 입력 모달(경고 항목·근거 요약 표시, 글자 수 카운터 "n/2,000", 10자 미만이면 확인 버튼 비활성) → 확인 시 `reason`과 함께 요청. `pass`면 모달 없이 바로 요청하되 선택 사유 입력란을 제공한다.
 
@@ -433,9 +433,9 @@ stateDiagram-v2
 | TP-00 | (없음) | `request_revision` (사용자: new_total 입력) | ① new_total은 1 이상 정수(상한은 Step 4) — 400 ② new_total ≠ 현재 `total_episodes` — 422 `TOTAL_UNCHANGED` ③ **new_total ≥ 확정 회차 수** — 422 `TOTAL_BELOW_LOCKED_COUNT` ④ 진행 중 조정 없음 — 409 `PLAN_REVISION_IN_PROGRESS` ⑤ ④·⑤가 모두 `approved` — 422 `PLAN_REVISION_PREREQUISITE`(D-39) | `generating` | `PlanRevision`(old_total=현재 총 회차, new_total, 근거=④⑤ `approved_version_id`) 생성, `jobs`(type=`plan_revision`) 등록 |
 | TP-01 | `generating` | `generation_succeeded` (워커) | — | `proposed` | `diff`(④ 남은 구간 변경안·⑤ 회차 증감, 줄이기면 미회수 떡밥·압축안) 저장 |
 | TP-02 | `generating` | `generation_failed` (워커: 재시도 소진·비재시도 오류·취소) | — | `failed` | 총 회차·문서·회차 상태 변화 없음 |
-| TP-03 | `proposed` | `approve` (사용자) | ① `G-NO-EPISODE-JOB` ② ④⑤에 활성 작업 없음 — 409 `JOB_ALREADY_RUNNING` ③ **new_total ≥ 확정 회차 수**(재검사) — 422 `TOTAL_BELOW_LOCKED_COUNT` ④ ④⑤의 현재 `approved_version_id` = 요청 시 근거 — 422 `PLAN_REVISION_OUTDATED` | `approved` | `Approval`(target=`plan_revision`, decision=`approve`) 생성, `approved_at`, `Project.total_episodes = new_total`, 늘리기면 TE-00, 줄이기면 TE-19·TE-20, ④⑤ → TD-15(`stale`), 집필 게이트 닫힘 |
+| TP-03 | `proposed` | `approve` (사용자) | ① `G-NO-EPISODE-JOB` ② ④⑤에 활성 작업 없음 — 409 `JOB_ALREADY_RUNNING` ③ **new_total ≥ 확정 회차 수**(재검사) — 422 `TOTAL_BELOW_LOCKED_COUNT` ④ ④⑤의 현재 `approved_version_id` = 요청 시 근거 — 422 `PLAN_REVISION_OUTDATED` ⑥ ④⑤ `status` ∈ {`approved`, `stale`} — 422 `PLAN_REVISION_PREREQUISITE`(D-74) | `approved` | `Approval`(target=`plan_revision`, decision=`approve`) 생성, `approved_at`, `Project.total_episodes = new_total`, 늘리기면 TE-00, 줄이기면 TE-19·TE-20, ④⑤ → TD-15(`stale`), 집필 게이트 닫힘 |
 | TP-04 | `proposed` | `reject` (사용자) | — | `rejected` | `Approval`(decision=`reject`) 생성. 변화 없음 |
-| TP-05 | (없음) | `revert_revision` (사용자: 승인된 조정 R 되돌리기) | TP-00의 ②~⑤와 같음(new_total = R.old_total) | `proposed` | 새 `PlanRevision`(`reverts_revision_id = R`) 생성. AI 생성 없이 `diff`를 R 직전 ④⑤ 승인본 기준으로 채운다. 승인(TP-03) 후 사용자는 ④⑤를 R 직전 승인 버전으로 되돌리기(TD-05)해 재승인할 수 있다 |
+| TP-05 | (없음) | `revert_revision` (사용자: 승인된 조정 R 되돌리기) | ① R `status = approved` — 409 `PLAN_REVISION_INVALID_TRANSITION` ② **R이 최신 승인 조정**(프로젝트에서 `approved_at` 최대) — 409 `PLAN_REVISION_NOT_LATEST`(D-78) ③ TP-00의 ②~⑤와 같음(new_total = R.old_total) | `proposed` | 새 `PlanRevision`(`reverts_revision_id = R`) 생성. AI 생성 없이 `diff`를 R 직전 ④⑤ 승인본 기준으로 채운다. 승인(TP-03) 후 사용자는 ④⑤를 R 직전 승인 버전으로 되돌리기(TD-05)해 재승인할 수 있다 |
 
 **"확정 회차 수 미만으로 축소 불가"의 가드 위치**: TP-00 ③, TP-03 ③, TP-05(TP-00 ③ 준용). 요청과 승인 사이에 회차가 더 확정될 수 있으므로 승인 시 다시 검사한다.
 
@@ -512,6 +512,7 @@ Step 8은 위 값과 1:1로 같은 enum을 만들고, 값을 추가·삭제하�
 | `JOB_ALREADY_RUNNING` | 409 | `ConflictError` | `G-NOJOB`, TP-03 ② |
 | `EPISODE_JOB_RUNNING` | 409 | `ConflictError` | `G-NO-EPISODE-JOB`(TD-11, TP-03) |
 | `PLAN_REVISION_IN_PROGRESS` | 409 | `ConflictError` | TP-00 ④, TP-05 |
+| `PLAN_REVISION_NOT_LATEST` | 409 | `ConflictError` | TP-05 ②(D-78) |
 | `DOCUMENT_DEPENDENCY_NOT_APPROVED` | 422 | `GateError` | `G-DEPS`(TD-01, TD-06, TD-07, TD-11) |
 | `DOCUMENT_BASIS_OUTDATED` | 422 | `GateError` | `G-BASIS`(TD-11) |
 | `RECONFIRM_NOT_ALLOWED` | 422 | `GateError` | TD-07(`stale_reason = plan_revision`) |
@@ -526,7 +527,7 @@ Step 8은 위 값과 1:1로 같은 enum을 만들고, 값을 추가·삭제하�
 | `BEATS_INVALID` | 422 | `GateError` | `G-BEATS`(TE-06, TE-07) |
 | `TOTAL_UNCHANGED` | 422 | `GateError` | TP-00 ② |
 | `TOTAL_BELOW_LOCKED_COUNT` | 422 | `GateError` | TP-00 ③, TP-03 ③ |
-| `PLAN_REVISION_PREREQUISITE` | 422 | `GateError` | TP-00 ⑤ |
+| `PLAN_REVISION_PREREQUISITE` | 422 | `GateError` | TP-00 ⑤, TP-03 ⑥(D-74), TP-05(TP-00 ⑤ 준용) |
 | `PLAN_REVISION_OUTDATED` | 422 | `GateError` | TP-03 ④ |
 
 ### 9.3 구현 형태

@@ -461,7 +461,7 @@
   - 검토 기록 내보내기(D-18, Step 7)는 `PlanRevision`과 연결 `Approval`을 포함한다.
 
 **수용 기준**
-- AC-350-1: `plan_revisions` 리포지토리에 delete 함수가 없고, update 함수는 `status`·`approvedAt`·`rejectedAt`·`lockedCountAtApproval`·`selectedOptionId`·`diff`(TP-01 1회)·`failure`·`result*VersionId`만 바꾼다(코드 리뷰·단위 테스트).
+- AC-350-1: `plan_revisions` 리포지토리에 delete 함수가 없고, update 함수는 `status`·`approvedAt`·`rejectedAt`·`lockedCountAtApproval`·`selectedOptionId`·`diff`(TP-01 1회)·`failure`·`result*VersionId`·`model`·`inputFilterResult`·`failedAt`(`model`·`input_filter_result`·`failed_at` 컬럼, 07 9.2)만 바꾼다(코드 리뷰·단위 테스트). 이 밖의 컬럼 변경과 삭제는 DB 트리거 `plan_revisions_guard`(07 9.2)가 거부한다.
 - AC-350-2: ④ 재구성본 승인 → `resultArcVersionId` 기록. 이후 ④를 다른 이유로 다시 승인해도(`stale_source` ≠ 이 조정) 값이 바뀌지 않는다.
 
 ### FR-351 회차 조정 이력 목록
