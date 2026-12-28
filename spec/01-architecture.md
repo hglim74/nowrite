@@ -537,40 +537,59 @@ nowrite/
 
 ### 6.2 인터페이스 초기 정의
 
+LLM 클라이언트(`src/server/llm/client.ts`)와 웹 검색 어댑터는 09 12.1·12.2가 원본이다(D-132). 아래는 그 코드 블록을 그대로 옮긴 것이고, 임베딩·표절 인터페이스는 이 절이 원본이다(09 12.3).
+
 ```ts
 // src/server/llm/client.ts
 export type LlmTask =
   | 'document_generation' | 'beat_generation' | 'episode_generation' | 'length_adjustment'
   | 'plan_revision' | 'copyright_review' | 'consistency_check'
-  | 'input_filter' | 'episode_summary' | 'state_extraction';
+  | 'input_filter' | 'episode_summary' | 'state_extraction';               // 01 6.2와 같음
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
-export interface LlmRequest {
-  task: LlmTask;                       // models.ts가 task → 모델 ID 결정(D-16)
-  system: LlmContentBlock[];           // cache: true 블록에 cache_control 부여
+export interface LlmContentBlock { text: string; cache?: false | '5m' | '1h' }   // 블록 끝에 cache_control
+export interface LlmMessage { role: 'user' | 'assistant'; content: LlmContentBlock[] | unknown[] }
+
+export interface LlmRequest<T = unknown> {
+  task: LlmTask;                        // models.ts → model, 기본 effort·maxTokens
+  system: LlmContentBlock[];            // [블록 A, 블록 B?]
   messages: LlmMessage[];
-  maxTokens: number;
-  tools?: LlmToolSpec[];               // 예: web_search 서버 도구
-  signal?: AbortSignal;
-  onProgress?: (p: { outputTokens: number }) => void; // 스트리밍 진행 콜백
+  maxTokens?: number;                   // 없으면 models.ts 값
+  effort?: Effort;                      // 없으면 models.ts 값(LLM_EFFORT_OVERRIDES 반영)
+  outputSchema?: { name: string; schema: z.ZodType<T> };   // 있으면 output_config.format(JSON)
+  tools?: LlmToolSpec[];                // 예: { type: 'web_search_20260209', name: 'web_search', max_uses: 1 }
+  signal: AbortSignal;                  // 호출 타임아웃·마감·취소 합성 신호(5.3)
+  onProgress?: (p: { outputTokens: number; outputChars: number }) => void;
+  meta: { jobId: string; attempt: number; purpose: 'initial' | 'retry_transient' | 'retry_output'; promptVersion: string };
 }
-export interface LlmContentBlock { text: string; cache?: boolean }
 
-export interface LlmResult {
-  text: string;
-  model: string;                       // 실제 응답 모델 ID
-  stopReason: string;
-  usage: { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
+export interface LlmUsage {
+  inputTokens: number; outputTokens: number; cacheReadTokens: number;
+  cacheWrite5mTokens: number; cacheWrite1hTokens: number; webSearchRequests: number;
+}
+export interface LlmResult<T = unknown> {
+  text: string;                         // 텍스트 블록 결합(thinking 제외)
+  parsed?: T;                           // outputSchema가 있을 때 JSON.parse 결과(검증 전)
+  content: unknown[];                   // 원본 content 블록(웹 검색 결과 추출용)
+  model: string;                        // 실제 응답 모델(대체 모델이면 그 ID)
+  stopReason: 'end_turn' | 'max_tokens' | 'refusal' | 'pause_turn' | 'tool_use' | string;
+  refusalCategory?: string | null;
+  usage: LlmUsage;
+  durationMs: number;
 }
 
 export interface LlmClient {
-  generate(req: LlmRequest): Promise<LlmResult>;
+  generate<T>(req: LlmRequest<T>): Promise<LlmResult<T>>;    // 1회 호출. 재시도는 retry.ts가 감싼다
+  countTokens(req: Pick<LlmRequest, 'task' | 'system' | 'messages' | 'tools'>, signal: AbortSignal): Promise<number>;
 }
+// 오류: RetryableExternalError | NonRetryableExternalError(01 6.1-4), cause에 원본 status·type 보존
 
 // src/server/adapters/web-search/types.ts
-export interface WebSearchHit { title: string; url: string; snippet: string }
+export interface WebSearchHit { title: string; url: string; snippet: string; pageAge?: string | null }
+export interface WebSearchResult { hits: WebSearchHit[]; provider: string; model: string | null; searchedAt: string; usage: LlmUsage | null }
 export interface WebSearchProvider {
-  readonly name: string;               // 'claude' | 'fake'
-  search(query: string, opts: { maxResults: number; signal?: AbortSignal }): Promise<WebSearchHit[]>;
+  readonly name: 'claude' | 'fake';
+  search(query: string, opts: { maxResults: number; signal: AbortSignal; jobId: string }): Promise<WebSearchResult>;
 }
 
 // src/server/adapters/embedding/types.ts
@@ -594,7 +613,7 @@ export interface PlagiarismChecker {
 ### 6.3 어댑터별 결정
 | 어댑터 | MVP 기본 구현 | 교체 방법 | 주의 |
 |---|---|---|---|
-| LLM | Anthropic SDK(`LLM_PROVIDER=anthropic`) | `fake`(테스트) | 프롬프트 캐싱: 시스템 프롬프트와 승인된 설정 문서 블록에 `cache: true`. 캐시 대상 블록은 작업마다 같은 순서로 배치해야 적중한다(배치 순서는 Step 10·11) |
+| LLM | Anthropic SDK(`LLM_PROVIDER=anthropic`) | `fake`(테스트) | 프롬프트 캐싱: 시스템 프롬프트와 승인된 설정 문서 블록에 `cache` TTL(`'5m'`·`'1h'`, 09 12.1) 지정. 캐시 대상 블록은 작업마다 같은 순서로 배치해야 적중한다(배치 순서는 Step 10·11) |
 | 웹 검색 | Claude API 서버 도구 `web_search`(`WEB_SEARCH_PROVIDER=claude`, D-09). 도구 버전 문자열은 착수 시점 SDK 문서 기준으로 `claude-web-search.ts` 한 곳에 상수로 고정 | 별도 검색 API 구현 추가 후 환경 변수 전환 | 별도 검색 API 키가 필요 없다. 검색 호출 모델은 `LLM_MODEL_REVIEW` |
 | 임베딩 | 로컬 `Xenova/multilingual-e5-small`(384차원, `EMBEDDING_PROVIDER=local`, D-22) | `voyage`(`VOYAGE_API_KEY` 필요) | 공급자·모델을 바꾸면 차원이 달라질 수 있으므로 전체 재색인 마이그레이션이 필요하다. 벡터 행마다 `embedding_model`을 저장한다 |
 | 외부 표절 검사 | `none`(`PLAGIARISM_PROVIDER=none`, D-08) | 2단계에 실제 구현 추가 | 결과 `not_checked`는 판정에 영향을 주지 않고 보고서에 "외부 표절 검사 미실시"로 기록한다 |
@@ -668,6 +687,7 @@ export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
 | `NotFoundError` | 404 | 대상 없음(소유자가 다른 경우도 404로 숨김) | `PROJECT_NOT_FOUND` |
 | `ConflictError` | 409 | 상태 전이 불가, 동시 수정 충돌, 진행 중 작업 중복 | `DOCUMENT_INVALID_TRANSITION`, `JOB_ALREADY_RUNNING` |
 | `GateError` | 422 | 승인·진행 게이트 미충족 | `COPYRIGHT_BLOCKED`, `WARN_REASON_REQUIRED`, `WRITING_GATE_CLOSED`, `EPISODE_ORDER_VIOLATION`, `TOTAL_BELOW_LOCKED_COUNT` |
+| `GoneError` | 410 | 만료된 리소스(내보내기 파일 만료 등, 08 9.2·D-112) | `EXPORT_EXPIRED` |
 | `RateLimitError` | 429 | 로그인 실패 제한 | `TOO_MANY_LOGIN_ATTEMPTS` |
 | (그 외 모든 예외) | 500 | 예상 못 한 오류 | `INTERNAL_ERROR` |
 
@@ -684,9 +704,9 @@ export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
 ### 7.5 로깅
 - 라이브러리: pino. 운영은 JSON 한 줄, 개발은 `pino-pretty`. 레벨은 `LOG_LEVEL`(기본 `info`).
 - 레벨 기준: `error` = 사용자 작업 실패·예상 못 한 예외, `warn` = 재시도 발생·게이트 거절·분량 재조정 한도 초과, `info` = 요청 1줄·작업 시작/종료·상태 전이, `debug` = 프롬프트 토큰 수·캐시 적중 등 상세.
-- 공통 필드: `requestId`(웹), `jobId`·`jobType`·`attempt`(워커), `projectId`, `ownerId`, `durationMs`. LLM 호출은 `model`, `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens`를 남긴다.
+- 공통 필드: `requestId`(웹), `jobId`·`jobType`·`attempt`(워커), `projectId`, `ownerId`, `durationMs`. LLM 호출은 `model`, `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWrite5mTokens`, `cacheWrite1hTokens`, `webSearchRequests`를 남긴다(09 12.1 `LlmUsage`).
 - **원고·문서 본문은 로그에 남기지 않는다**. 대신 `textLength`(글자 수)와 `textSha256` 앞 12자리를 남긴다. 사용자 입력 원문(키워드·금지 요소 포함)도 같다.
-- redact 경로: `req.headers.cookie`, `req.headers.authorization`, `*.password`, `*.apiKey`, `*.ANTHROPIC_API_KEY`, `*.VOYAGE_API_KEY`, `*.token`.
+- redact 경로: `req.headers.cookie`, `req.headers.authorization`, `*.password`, `*.apiKey`, `*.ANTHROPIC_API_KEY`, `*.VOYAGE_API_KEY`, `*.token`, `*.webhookUrl`(12-nfr 11장, `ALERT_WEBHOOK_URL`).
 
 ### 7.6 React·UI 규칙
 - 서버 컴포넌트가 기본이다. `'use client'`는 상태·이벤트 핸들러·EventSource가 필요한 컴포넌트에만 붙인다.
