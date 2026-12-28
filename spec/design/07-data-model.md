@@ -43,6 +43,7 @@
 - 프로젝트·문서는 물리 삭제가 없으므로(D-51) **모든 FK는 `ON DELETE RESTRICT`** 가 기본이다. 실수로 증빙 행을 지우려 하면 DB가 거절한다.
 - `CASCADE`는 2곳뿐이다: `sessions.user_id → users`(세션은 계정에 종속), `text_shingles.source_version_id → text_index_sources`(파생 색인 교체). `copyright_findings → copyright_reports` 등 증빙 테이블은 부모가 삭제 불가이므로 RESTRICT다.
 - `episodes`의 `pending` 행 삭제(TE-20)는 그 행을 참조하는 행이 없을 때만 성공한다. `pending` 회차는 버전·보고서·승인이 없고, `jobs`는 다형 참조(FK 없음, 5.24)라 삭제를 막지 않는다. 다른 상태 회차를 지우려 하면 트리거(9.3)가 먼저 거절한다.
+- `projects.input_filter_dismissed_report_id → copyright_reports`(D-156)는 `copyright_reports.project_id → projects`와 서로 참조하지만, 숨기기 컬럼이 NULL 허용이고 두 테이블 모두 물리 삭제가 없으므로(1.3) 다른 FK와 같이 RESTRICT다. 마이그레이션에서는 두 테이블을 만든 뒤 이 FK를 추가한다.
 - `ON UPDATE`는 지정하지 않는다(PK는 바뀌지 않는다).
 
 ### 1.5 필요한 PostgreSQL 확장
@@ -110,6 +111,7 @@ erDiagram
         genre_template genre_template
         int total_episodes
         int settings_rev
+        uuid input_filter_dismissed_report_id FK
         timestamptz archived_at
     }
     documents {
@@ -164,6 +166,7 @@ erDiagram
     project_settings_revisions ||--o{ copyright_reports : "프로젝트 입력 검사"
     copyright_reports ||--|{ copyright_findings : "발견 사항"
     copyright_reports ||--o{ approvals : "copyright_report_id"
+    copyright_reports |o--o{ projects : "input_filter_dismissed_report_id(숨긴 입력 필터 보고서)"
     document_versions ||--o{ approvals : "document 승인·수정 요청"
     episode_beats_versions ||--o{ approvals : "episode_beats 승인"
     episode_versions ||--o{ approvals : "episode 확정"
@@ -352,6 +355,7 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 | `copyright_text_warn_chars` | integer | N | — | 20~200. 생성 시 `COPYRIGHT_TEXT_WARN_CHARS`(기본 20) |
 | `copyright_text_block_chars` | integer | N | — | 21~1,000, > warn. 생성 시 `COPYRIGHT_TEXT_BLOCK_CHARS`(기본 50) |
 | `settings_rev` | integer | N | 1 | ① 입력 설정(장르 템플릿·키워드·금지 요소·기획 메모) 리비전(D-58) |
+| `input_filter_dismissed_report_id` | uuid | Y | null | FK `copyright_reports(id)` RESTRICT. 입력 필터 경고 숨기기(P-09, D-156): 사용자가 [이 결과 숨기기]를 누른 `project_input` 보고서 ID(06 FR-412). null = 숨기지 않음 |
 | `archived_at` | timestamptz | Y | null | 보관 시각(D-51). null = 진행 중 |
 | `created_at` | timestamptz | N | `now()` | |
 | `updated_at` | timestamptz | N | `now()` | 프로젝트 행을 잠그는 모든 상태 변경 트랜잭션에서 갱신(03 FR-104) |
@@ -365,8 +369,8 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
   - `length_tolerance BETWEEN 0 AND 30`
   - `copyright_text_warn_chars BETWEEN 20 AND 200 AND copyright_text_block_chars BETWEEN 21 AND 1000 AND copyright_text_warn_chars < copyright_text_block_chars`
   - `settings_rev >= 1`
-- 파생 값(저장하지 않음): `locked_count`(6.3), `writingGate`(6.2). 허용 분량 범위는 `src/server/domain/episode/length.ts`가 D-57 식으로 계산.
-- 갱신 규칙: ① 입력 설정 4개 필드가 정규화 후 실제로 바뀌면 같은 트랜잭션에서 `settings_rev += 1`과 `project_settings_revisions` INSERT(03 FR-106). `total_episodes`는 03 FR-107 또는 TP-03에서만 바뀐다.
+- 파생 값(저장하지 않음): `locked_count`(6.3), `writingGate`(6.2), `inputFilter.dismissed`(= 최신 `project_input` 보고서 ID가 `input_filter_dismissed_report_id`와 같음, 11 2.4·D-156. 입력이 바뀌어 새 보고서가 생기면 자동으로 false). 허용 분량 범위는 `src/server/domain/episode/length.ts`가 D-57 식으로 계산.
+- 갱신 규칙: ① 입력 설정 4개 필드가 정규화 후 실제로 바뀌면 같은 트랜잭션에서 `settings_rev += 1`과 `project_settings_revisions` INSERT(03 FR-106). `total_episodes`는 03 FR-107 또는 TP-03에서만 바뀐다. `input_filter_dismissed_report_id`는 P-09에서만 바뀌며, 같은 프로젝트의 `target_type = 'project_input'` 보고서만 가리킬 수 있다(앱 검증, 위반 시 422).
 
 ### 5.4 `project_settings_revisions`
 ① 입력 설정의 리비전별 스냅샷. append-only. ①의 `basis.project_settings_rev`가 가리키는 값과 프로젝트 입력 입력 필터 보고서의 대상 "버전" 역할(D-101).
@@ -444,7 +448,7 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 | `job_id` | uuid | Y | null | FK `jobs(id)` RESTRICT. AI 버전만 |
 | `model` | text | Y | null | 실제 응답 모델 ID(`LlmResult.model`). AI 버전만. 빈 남은 구간 ⑤처럼 LLM 미호출 AI 버전은 null(05 FR-342) |
 | `structure_warnings` | jsonb | N | `'[]'` | 03 FR-110 `[{ code, section, message }]` |
-| `input_filter_result` | jsonb | Y | null | 06 FR-411 `{ verdict, status: "completed"\|"l2_failed", findings[], model, checkedAt, origin }`. AI 버전만, 되돌리기는 원본 값 복사 |
+| `input_filter_result` | jsonb | Y | null | 06 FR-411 `{ verdict, status: "completed"\|"l2_failed", findings[], model, checkedAt, origin, promptVersion }`(`promptVersion` = P-IF를 실행한 작업의 `PROMPT_VERSION`, L2 실패여도 기록, 10 10.2·D-145). AI 버전만, 되돌리기는 원본 값 복사 |
 | `created_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `document_versions_doc_no_uq UNIQUE(document_id, version_no)`, `document_versions_id_doc_uq UNIQUE(id, document_id)`(복합 FK 대상), `document_versions_hash_idx(document_id, content_hash)`(변경 없음 판정·차단 해시 비교 보조).
@@ -945,9 +949,9 @@ shingle 색인에 들어간 출처 버전 목록(06 FR-440). 파생 색인. 코�
 | `payload` | jsonb | N | — | `src/server/jobs/payloads.ts` 스키마. 근거 버전 맵·`settingsSnapshot`·`avoidReportId`·`planRevisionId` 등 등록 시 고정값 |
 | `attempts_made` | integer | N | 0 | BullMQ 시도 횟수 미러 |
 | `progress` | jsonb | Y | null | 마지막 진행 `{ stage, done, total, percent, outputChars }` |
-| `result` | jsonb | Y | null | 성공 결과 `{ versionId?, reportId?, warning?, genreTemplateVersion?, promptVersion? }` |
+| `result` | jsonb | Y | null | 성공 결과 `{ versionId?, reportId?, warning?, genreTemplateVersion?, promptVersion?, notes: string[] }`. `notes`는 LLM 출력 AI 메모(최대 5개, 호출 순 병합, 없으면 `[]`, 10 1.4.3·D-137) |
 | `error` | jsonb | Y | null | `{ code, message, item?, cause? }`(예 `CONTEXT_TOO_LARGE`, `CHECK_INCOMPLETE`, 06 FR-402 `item`·`cause`) |
-| `usage` | jsonb | Y | null | `{ calls, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, models[] }` |
+| `usage` | jsonb | Y | null | 작업 단위 LLM 사용량(09 11.2, D-126). 아래 형식. 성공·실패·취소·타임아웃 모두 저장 |
 | `cancel_requested_at` | timestamptz | Y | null | 취소 요청 시각(워커가 확인 후 `canceled`) |
 | `started_at` | timestamptz | Y | null | |
 | `finished_at` | timestamptz | Y | null | |
@@ -967,6 +971,23 @@ shingle 색인에 들어간 출처 버전 목록(06 FR-440). 파생 색인. 코�
   - 대상 규칙을 같은 CASE 형식으로 1개 CHECK
   - `(status IN ('succeeded','failed','canceled')) = (finished_at IS NOT NULL)`, `status = 'queued' OR started_at IS NOT NULL OR status = 'canceled'`
   - `status <> 'failed' OR error IS NOT NULL`
+- `usage` 형식(09 11.2가 원본):
+  ```json
+  {
+    "calls": 4, "inputTokens": 98200, "outputTokens": 21400,
+    "cacheReadTokens": 41000, "cacheWriteTokens": 12500,
+    "cacheWrite5mTokens": 0, "cacheWrite1hTokens": 12500,
+    "webSearchRequests": 0,
+    "models": ["claude-opus-5-5", "claude-haiku-5-5"],
+    "byModel": {
+      "claude-opus-5-5": { "calls": 3, "inputTokens": 97000, "outputTokens": 21000, "cacheReadTokens": 41000, "cacheWrite5mTokens": 0, "cacheWrite1hTokens": 12500, "webSearchRequests": 0 },
+      "claude-haiku-5-5": { "calls": 1, "inputTokens": 1200, "outputTokens": 400, "cacheReadTokens": 0, "cacheWrite5mTokens": 0, "cacheWrite1hTokens": 0, "webSearchRequests": 0 }
+    },
+    "costEstimateUsd": 0.94, "pricingVersion": "2026-10-06"
+  }
+  ```
+  - `inputTokens`는 캐시되지 않은 입력만, `cacheWriteTokens` = `cacheWrite5mTokens` + `cacheWrite1hTokens`. `costEstimateUsd`는 `src/server/llm/pricing.ts`(`PRICING_VERSION`)로 계산한 기록 시점 추정값이며, 가격표에 없는 모델이면 null(09 11.2).
+  - TS 타입 `JobUsage`·`JobResult`는 `json-types.ts`(12.1)에 둔다. 두 필드 모두 jsonb 키 추가라 마이그레이션이 필요 없다.
 - 보존: 작업 행은 지우지 않는다(버전·보고서가 `job_id`로 참조). 용량은 11장.
 
 ### 5.25 `review_log_exports`
@@ -1571,7 +1592,7 @@ export const episodes = pgTable('episodes', { /* 5.9 컬럼 */ }, (t) => [
 | FR-403 구간 좌표 | `document_versions.content`, `episode_versions.segments`/`body` | `copyright_findings`(`span_*`, `segment_*`, `section`, `unlocated`, `occurrences`) |
 | FR-410 입력 필터 규칙 | (사전 `lexicon.ko.json`은 코드 파일) | `copyright_findings.details` |
 | FR-411 입력 필터 실행·저장 | `project_settings_revisions`, `copyright_reports`(같은 rev 결과 재사용) | `copyright_reports`(`project_input`), 버전 3종·`plan_revisions`의 `input_filter_result`, `jobs`(`input_filter`) |
-| FR-412 입력 필터 UX | `copyright_reports`(최신 `project_input`) | — |
+| FR-412 입력 필터 UX | `copyright_reports`(최신 `project_input`), `projects.input_filter_dismissed_report_id` | `projects.input_filter_dismissed_report_id`(P-09 숨기기, D-156) |
 | FR-413 고정 규칙 | — (코드 상수) | — |
 | FR-420 고유명사 후보 | `dictionary_entries`, `document_versions` | — |
 | FR-421 웹 검색·판정 | `proper_noun_search_cache` | `proper_noun_search_cache`, `copyright_findings`(`proper_noun`) |
