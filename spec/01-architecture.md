@@ -366,7 +366,8 @@ nowrite/
 │   │   ├── episode/
 │   │   ├── story-state/
 │   │   ├── copyright/
-│   │   └── plan-revision/
+│   │   ├── plan-revision/
+│   │   └── usage/                      # 사용량·운영 화면(11 5.10)
 │   ├── hooks/
 │   │   └── use-project-events.ts       # EventSource 구독 → TanStack Query 무효화
 │   ├── lib/                            # 브라우저·서버 공용 순수 코드
@@ -377,6 +378,7 @@ nowrite/
 │   │   ├── diff.worker.ts              # diff 계산 Web Worker(D-155)
 │   │   ├── query/                      # TanStack Query 키·조회 설정(11 10.2)
 │   │   ├── ui/labels.ts                # 상태 코드값 → 한국어 라벨(11 6장)
+│   │   ├── privacy/notice.ts           # 외부 전송 고지 문구·privacyNoticeVersion(12-nfr 9.2, 11 5.2·5.3.1)
 │   │   ├── result.ts                   # Result<T, E> 타입과 ok/err 헬퍼
 │   │   └── api-client.ts               # 클라이언트용 fetch 래퍼(에러 JSON → ApiError)
 │   ├── db/
