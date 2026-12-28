@@ -202,9 +202,11 @@ sequenceDiagram
 
 | 큐 이름 | 담당 작업 | 동시성 기본값(환경 변수) |
 |---|---|---|
-| `generation` | `document_generation`, `beat_generation`, `episode_generation`(분량 재조정 포함), `plan_revision` | 2(`WORKER_CONCURRENCY_GENERATION`) |
-| `check` | `copyright_check`, `consistency_check`, `input_filter` | 4(`WORKER_CONCURRENCY_CHECK`) |
-| `maintenance` | `episode_summary`, `state_extraction`, `text_index`(shingle 색인), `embedding_index`(임베딩 색인), `review_log_export` | 2(`WORKER_CONCURRENCY_MAINTENANCE`) |
+| `generation` | J1~J4: `document_generation`, `beat_generation`, `episode_generation`(분량 재조정 포함), `plan_revision` | 2(`WORKER_CONCURRENCY_GENERATION`) |
+| `check` | J5~J7: `copyright_check`, `consistency_check`, `input_filter` | 4(`WORKER_CONCURRENCY_CHECK`) |
+| `maintenance` | J8~J12: `episode_summary`, `state_extraction`, `text_index`(J10, shingle 색인), `embedding_index`(J11, 임베딩 색인), `review_log_export` | 2(`WORKER_CONCURRENCY_MAINTENANCE`) |
+
+- 작업 번호(J1~J12)는 09 1.1 표와 같다. `maintenance` 큐의 `text_index`·`embedding_index`는 승인 내용 해시가 바뀔 때(TD-11, TE-17) 등록되며 LLM을 쓰지 않는다(09 1.11, 07 14.2 확인, T-010).
 
 ---
 
@@ -731,7 +733,16 @@ export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
 - 스키마 변경은 `src/db/schema/*.ts` 수정 → `pnpm db:generate` → 생성된 SQL 검토 → 커밋. 생성된 마이그레이션 SQL을 손으로 고칠 때는 PR 설명에 이유를 적는다.
 - 운영 데이터가 있는 상태에서의 파괴적 변경(컬럼 삭제·이름 변경)은 "추가 → 이전 → 삭제" 2단계 마이그레이션으로 나눈다.
 - 모든 도메인 테이블은 `id`(uuid PK), `owner_id`(uuid, NOT NULL, `users.id` FK), `created_at`(timestamptz, 기본 `now()`)을 가진다. 변경 가능한 테이블은 `updated_at`도 가진다(D-05).
-- 증빙·이력 테이블(`document_versions`, `episode_versions`, `copyright_reports`, `copyright_findings`, `approvals`, `plan_revisions`)은 UPDATE·DELETE를 하지 않는다(append-only). 리포지토리에 수정·삭제 함수를 만들지 않는다.
+- 테이블마다 행 수명 분류를 따른다. 분류·테이블 목록의 원본은 07 1.3이고, 아래는 그 요약이다(D-94, T-010).
+  | 분류 | 의미 | 강제 방법 | 테이블 |
+  |---|---|---|---|
+  | append-only | INSERT만. UPDATE·DELETE 불가 | 리포지토리에 수정·삭제 함수 없음 + DB 트리거 `forbid_update_delete`(07 9.1) | `document_versions`, `episode_beats_versions`, `episode_versions`, `consistency_check_results`, `episode_summaries`, `story_states`, `approvals`, `copyright_reports`, `copyright_findings`, `copyright_settings_history`, `project_settings_revisions` |
+  | 제한 갱신 | 정해진 컬럼만 UPDATE, DELETE 불가 | 트리거 `plan_revisions_guard`(07 9.2). 리포지토리 update 함수가 바꾸는 컬럼은 05 AC-350-1 | `plan_revisions` |
+  | 상태 행 | UPDATE 가능, DELETE 불가(D-51) | 트리거 `forbid_delete` | `projects`, `documents` |
+  | 상태 행(조건부 삭제) | UPDATE 가능, `status = pending`일 때만 DELETE(TE-20, 03 FR-107) | 트리거 `episodes_delete_guard` | `episodes` |
+  | 운영 행 | UPDATE·DELETE 가능 | 없음 | `users`, `sessions`, `jobs`, `review_log_exports` |
+  | 파생 색인·캐시 | 원본에서 다시 만들 수 있음. 교체 시 DELETE | 없음 | `dictionary_entries`, `document_chunks`, `episode_chunks`, `text_index_sources`, `text_shingles`, `proper_noun_search_cache` |
+- append-only·제한 갱신 테이블의 리포지토리에는 삭제 함수를 만들지 않고, append-only 테이블에는 수정 함수도 만들지 않는다.
 - 모든 조회 쿼리는 `owner_id = :ownerId` 조건을 포함한다(리포지토리 함수의 첫 인자가 `ownerId`).
 
 ### 7.8 린트·포맷 설정
@@ -758,15 +769,18 @@ export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
 - **커밋 금지 대상**: `.env`(`.env.example`만 커밋), 모델 캐시(`.model-cache/`), 빌드 산출물(`.next/`, `dist/`).
 
 ### 7.10 CI 파이프라인(`.github/workflows/ci.yml`)
-PR과 `main` push마다 아래 순서로 실행하고, 하나라도 실패하면 머지할 수 없다.
-1. `pnpm install --frozen-lockfile`
-2. `pnpm format:check`
-3. `pnpm lint` 와 `pnpm lint:deps`
-4. `pnpm typecheck`
-5. `pnpm test`
-6. `pnpm test:integration` — 서비스 컨테이너 `pgvector/pgvector:pg17`, `redis:7.4-alpine`
-7. `pnpm build`
-8. `pnpm test:e2e` — `LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`
+PR과 `main` push마다 아래 순서로 실행하고, 하나라도 실패하면 머지할 수 없다. 단계·명령의 원본은 14 9.3이다(T-010).
+1. 설치: `pnpm install --frozen-lockfile`
+2. 포맷: `pnpm format:check`
+3. 린트: `pnpm lint` 와 `pnpm lint:deps` — ESLint 규칙에 `vitest/no-disabled-tests`·`vitest/no-focused-tests`·`playwright/no-skipped-test` 오류
+4. 타입: `pnpm typecheck`
+5. 비밀값·의존성: `gitleaks detect` 와 `pnpm audit --prod --audit-level high` — NFR-404·408(12-nfr 5.7), DoD-14
+6. 프롬프트 통제: `tsx scripts/check-prompt-version.ts` — 10 10.3-1
+7. 단위: `pnpm test -- --coverage` — 14 9.4 임계값 미달 시 실패
+8. 통합: `pnpm test:integration -- --shard=${i}/4 --coverage` — 서비스 컨테이너 `pgvector/pgvector:pg17`, `redis:7.4-alpine`. 4개 잡 병렬
+9. 빌드: `pnpm build` — 번들 비밀값 검사 포함(NFR-404)
+10. E2E: `pnpm test:e2e` — `LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`, axe 포함
+11. 추적·커버리지 합산: `tsx scripts/check-traceability.ts` · `tsx scripts/report-transition-coverage.ts` · `tsx scripts/merge-coverage.ts` — 7·8·10 산출물 필요(`needs`)
 
 ---
 
@@ -779,6 +793,7 @@ PR과 `main` push마다 아래 순서로 실행하고, 하나라도 실패하면
 services:
   postgres:
     image: pgvector/pgvector:pg17
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "log_statement=ddl"]
     environment:
       POSTGRES_USER: nowrite
       POSTGRES_PASSWORD: nowrite
@@ -810,15 +825,34 @@ volumes:
   redisdata:
 ```
 
-`docker/postgres/init.sql`:
+`docker/postgres/init.sql`(15 2.2, D-189):
 ```sql
+-- docker/postgres/init.sql (POSTGRES_USER=nowrite 슈퍼유저로 최초 1회 실행)
+CREATE ROLE nowrite_owner LOGIN PASSWORD 'nowrite_owner';   -- DDL·마이그레이션 전용(D-174)
+CREATE ROLE nowrite_app   LOGIN PASSWORD 'nowrite_app';     -- 웹·워커 DML 전용(D-174)
+ALTER DATABASE nowrite OWNER TO nowrite_owner;
+CREATE DATABASE nowrite_test OWNER nowrite_owner;
+\c nowrite
 CREATE EXTENSION IF NOT EXISTS vector;
-CREATE DATABASE nowrite_test;
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+ALTER SCHEMA public OWNER TO nowrite_owner;
+GRANT USAGE ON SCHEMA public TO nowrite_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO nowrite_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO nowrite_app;
 \c nowrite_test
 CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+ALTER SCHEMA public OWNER TO nowrite_owner;
+GRANT USAGE ON SCHEMA public TO nowrite_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO nowrite_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO nowrite_app;
 ```
 
 - Redis `maxmemory-policy noeviction`은 BullMQ 요구 사항이다(다른 정책이면 큐 데이터가 지워질 수 있다).
+- DB 계정은 둘로 나눈다(D-174, 12-nfr 6.3). 마이그레이션·DDL은 owner 계정 `nowrite_owner`(`DATABASE_MIGRATION_URL`), 웹·워커는 DML만 가진 앱 계정 `nowrite_app`(`DATABASE_URL`)으로 접속한다. `nowrite` 슈퍼유저는 `init.sql` 실행과 healthcheck에만 쓴다. 로컬 접속 문자열은 9장·15 2.2 표 값이다.
+- Postgres는 `shared_preload_libraries=pg_stat_statements`(느린 쿼리 확인, D-171)와 `log_statement=ddl`(트리거 무력화 탐지, 12-nfr 6.3)로 띄운다.
+- 확인: `psql "$DATABASE_URL" -c "CREATE TABLE x(id int)"`가 `permission denied`로 실패해야 한다(앱 계정 DDL 불가, 15 2.2).
+- `init.sql`은 볼륨이 비어 있을 때 최초 1회만 실행된다. 계정 분리 전에 만든 `pgdata` 볼륨은 `docker compose down -v`로 지운 뒤 다시 띄운다.
 
 ### 8.2 최초 실행 절차
 1. Node.js 24(`nvm use`), pnpm 10(`corepack enable`) 준비
@@ -834,7 +868,11 @@ CREATE EXTENSION IF NOT EXISTS vector;
 ### 8.3 운영 배포(MVP 기준선)
 - 단일 호스트에서 `Dockerfile`의 `web`, `worker` 두 타깃 이미지 + Postgres + Redis를 Docker Compose로 띄우는 구성을 기준선으로 한다. 배포 시 `pnpm db:migrate`를 웹 컨테이너 시작 전 1회 실행한다.
 - TLS 종료(리버스 프록시)는 SSE 버퍼링을 끈다(nginx 예: `proxy_buffering off; proxy_read_timeout 3600s;`).
-- 백업·모니터링·성능 목표는 Step 13에서 정한다.
+- DB 계정을 분리한다(12-nfr 6.3, D-174): 웹·워커 컨테이너의 `DATABASE_URL`은 앱 계정 `nowrite_app`, 배포 시 `pnpm db:migrate`는 `DATABASE_MIGRATION_URL`(owner 계정 `nowrite_owner`)로 실행한다. 웹·워커에는 `DATABASE_MIGRATION_URL`을 주지 않는다.
+- Postgres는 `log_statement = 'ddl'`, `log_line_prefix = '%m [%p] %u@%d '`로 띄우고 로그를 30일 보존한다(12-nfr 6.3). `shared_preload_libraries=pg_stat_statements`와 `pg_stat_statements` 확장을 켠다(12-nfr 2.1, D-171).
+- Postgres·Redis는 Docker 내부 네트워크에만 두고 호스트 포트를 열지 않는다. 개발용 `docker-compose.yml`의 `ports`는 운영 Compose 파일에 두지 않고, Redis는 `requirepass`를 설정한다(12-nfr 9.3, NFR-803).
+- web·worker·postgres·redis 전부에 `restart: unless-stopped`를 설정한다(12-nfr 4.4).
+- 백업·모니터링·알림·성능 목표의 원본은 12-nfr(4.3 백업, 8장 관측·알림, 2장 성능)이다.
 
 ---
 
