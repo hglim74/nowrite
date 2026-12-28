@@ -36,4 +36,4 @@ branch: chore/T-002-local-infra
 - decisions.md D-171·D-174·D-189
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-28 시작 / PR #(미정) / (미정)

@@ -52,5 +52,8 @@ next-env.d.ts
 .claude-*-logs/
 plan.md
 
+# 로컬 포트 충돌 우회용 compose 덮어쓰기(D-222)
+/docker-compose.override.yml
+
 # 루프 스크립트 메타 파일(D-195)
 task/*/[0-9]*_[0-9]*_*.md
