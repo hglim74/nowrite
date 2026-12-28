@@ -229,3 +229,4 @@
 - D-225: T-001이 머지 전(D-213)이라 `chore/T-002-local-infra`는 `chore/T-001-repo-init` HEAD에서 만들고, T-002 커밋에는 T-002 경로(작업 파일 open→in-progress 이동 포함)만 넣는다. 루프가 만든 T-001 close 이동 미커밋 변경은 T-001 흐름 몫이라 건드리지 않는다.
 - D-226: `docker-compose.yml`은 01 8.1·15 2.2 값을 그대로 쓰되 Prettier(`format:check`) 규칙에 맞춰 문자열 따옴표가 작은따옴표로, postgres `command`가 두 줄로 바뀐다. `docker compose config` 정규화 결과는 큰따옴표 원문과 같아 의미 차이가 없으므로 명세 차이로 보지 않는다(DoW-4 해당 없음).
 - D-227: T-002 완료 조건 검증에서 `SHOW shared_preload_libraries`는 비슈퍼유저 `nowrite_owner`로는 `pg_read_all_settings` 권한이 없어 볼 수 없으므로, 컨테이너 슈퍼유저(`psql -U "$POSTGRES_USER"`)로 확인한다. owner에 권한을 더 주지 않는다.
+- D-228: snap Docker는 `/tmp`와 홈의 숨김 디렉터리(`~/.cache` 등)를 읽지 못한다(snap 격리). compose를 돌릴 임시 클론은 홈의 숨김이 아닌 경로(예: `~/nowrite-t002-clone`)에 두고 확인 후 지운다.
