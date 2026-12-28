@@ -28,10 +28,10 @@ branch: chore/T-001-repo-init
 
 ## 완료 조건
 - [ ] `node -v` → `v24.*`, `pnpm -v` → `10.*`, `docker compose version` → `v2.*`
-- [ ] `pnpm install`이 성공하고 `pnpm-lock.yaml`이 생성됨
-- [ ] `pnpm typecheck && pnpm lint && pnpm format:check`가 종료 코드 0
-- [ ] lint 위반 파일을 커밋하면 lint-staged가 커밋을 거부함
-- [ ] `pnpm build`가 종료 코드 0
+- [x] `pnpm install`이 성공하고 `pnpm-lock.yaml`이 생성됨
+- [x] `pnpm typecheck && pnpm lint && pnpm format:check`가 종료 코드 0
+- [x] lint 위반 파일을 커밋하면 lint-staged가 커밋을 거부함
+- [x] `pnpm build`가 종료 코드 0
 - [ ] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
@@ -43,3 +43,7 @@ branch: chore/T-001-repo-init
 - 2026-12-28 시작 / PR #(미정) / (미정)
 - 2026-12-28 도구 체인 확인(Step 1): `node -v` → `v24.24.0`(nvm 0.42.0, `nvm alias default 24`, 시스템 Node v26.7.0은 유지), `pnpm -v` → `10.34.10`(corepack), `docker compose version` → 미설치
 - 사용자 조치 필요: Docker Engine + Compose v2 설치(sudo 권한 없음, D-212). 설치 후 `docker compose version`이 `v2.*`인지 확인한다
+- 2026-12-28 새 클론 통합 검증(Step 10): `git clone -b chore/T-001-repo-init` 후 `pnpm install --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm format:check && pnpm build` 종료 코드 0. 첫 시도에서 `.next/types`가 없어 `layout.tsx`의 `LayoutProps`가 TS2304로 실패해 props 타입을 직접 적도록 고쳤다(D-218 정정). 원 저장소 `pnpm build` 종료 코드 0, `git diff --stat master -- spec` 결과 없음
+- 2026-12-28 lint-staged 거부 확인(Step 9): `export const x: any = 1;` 커밋이 `@typescript-eslint/no-explicit-any`로 거부됨
+- DoW 점검: 1 브랜치 `chore/T-001-repo-init`는 만들었으나 GitHub 원격이 없어 PR·squash merge 미완(D-213) / 2 `master..HEAD` 커밋 4개 모두 `Refs: T-001` / 3·6 새 테스트 없음(테스트 설정은 T-007) / 4 명세와의 차이는 `build` 임시값(D-206)뿐이고 T-006 작업 파일로 인계 / 5 새 환경 변수 없음
+- 남은 조치: (1) Docker Engine + Compose v2 설치 후 완료 조건 1 확인 (2) GitHub 원격 생성·push·PR·squash merge 여부를 사용자가 승인하면 같은 PR에서 `git mv task/in-progress/T-001-repo-init.md task/close/`
