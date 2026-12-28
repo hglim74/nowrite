@@ -41,6 +41,11 @@
 | 커밋 훅 | husky + lint-staged | husky 9.x | 커밋 전 변경 파일만 lint·format |
 | 로컬 인프라 | Docker Compose | v2 | Postgres·Redis 컨테이너(8장) |
 | CI | GitHub Actions | — | 7.10 파이프라인 |
+| 텍스트 에디터 | CodeMirror 6(`@codemirror/state`·`view`·`commands`·`lang-markdown`·`search`) + `@uiw/react-codemirror` | CodeMirror 6.x, `@uiw/react-codemirror` 4.x | 문서·회차 에디터(11 8.1, D-153) |
+| 마크다운 미리보기 | `react-markdown` + `remark-gfm` | react-markdown 10.x, remark-gfm 4.x | raw HTML 렌더링 끔(11 8.1, D-153) |
+| 드래그 순서 변경 | `@dnd-kit/core` + `@dnd-kit/sortable` | 착수 시점 최신 안정판 | 비트 카드 순서 변경, 키보드 센서(11 5.6·12.1) |
+| 토스트 | `sonner` | 착수 시점 최신 안정판 | shadcn/ui 토스트(11 3.1) |
+| 아이콘 | `lucide-react` | 착수 시점 최신 안정판 | shadcn/ui 기본 동봉, 상태 배지 아이콘(11 6장) |
 
 ### 1.2 버전 정책
 1. **착수 시 고정**: 첫 `pnpm install` 시점에 위 표의 "기준 버전(최소)" 이상인 최신 안정판을 설치하고, `package.json`에는 `^`/`~` 없이 **정확한 버전**으로 적는다(`.npmrc`에 `save-exact=true`). `pnpm-lock.yaml`은 반드시 커밋한다.
@@ -293,7 +298,7 @@ flowchart TD
 
 ## 4. 디렉터리 구조
 
-아래 트리를 그대로 만들면 된다. `…`는 같은 패턴의 파일이 더 있다는 뜻이다. API 경로 세부는 Step 9, 화면 세부는 Step 12가 확정한다.
+아래 트리를 그대로 만들면 된다. `…`는 같은 패턴의 파일이 더 있다는 뜻이다. API 경로 세부는 08 2장, 화면 라우트 세부는 11 2.1, 스키마 파일 배치는 07 12.1이 원본이다(11 14.2·07 14.2 인계 반영, T-010).
 
 ```text
 nowrite/
@@ -316,6 +321,8 @@ nowrite/
 ├── src/
 │   ├── app/
 │   │   ├── layout.tsx                  # 루트 레이아웃(한국어 lang="ko")
+│   │   ├── page.tsx                    # 루트 `/` → /projects 리다이렉트(11 2.1)
+│   │   ├── not-found.tsx               # 없는 프로젝트·회차·보고서·조정(11 4.3)
 │   │   ├── globals.css                 # Tailwind 진입
 │   │   ├── (auth)/
 │   │   │   └── login/page.tsx          # 로그인
@@ -373,11 +380,18 @@ nowrite/
 │   ├── db/
 │   │   ├── client.ts                   # Drizzle + node-postgres Pool, Tx 타입
 │   │   ├── schema/                     # 파일별 테이블 배치는 07 12.1이 원본
-│   │   │   ├── index.ts                # 모든 스키마 re-export
-│   │   │   ├── auth.ts · projects.ts · documents.ts · episodes.ts · story-state.ts
-│   │   │   ├── copyright.ts · approvals.ts · plan-revisions.ts · jobs.ts
-│   │   │   ├── json-types.ts           # JSONB 컬럼 TS 타입(타입만)
-│   │   │   └── enums.ts                # pgEnum 정의(02 9.1 상태 코드값과 1:1, 07 4.3)
+│   │   │   ├── enums.ts                # pgEnum 정의(02 9.1 상태 코드값과 1:1, 07 4.3)
+│   │   │   ├── json-types.ts           # JSONB 컬럼 TS 타입(타입만, 런타임 코드 없음, 07 12.1)
+│   │   │   ├── auth.ts                 # users, sessions
+│   │   │   ├── projects.ts             # projects, project_settings_revisions
+│   │   │   ├── documents.ts            # documents, document_versions, document_chunks
+│   │   │   ├── episodes.ts             # episodes, episode_beats_versions, episode_versions, episode_chunks, consistency_check_results
+│   │   │   ├── story-state.ts          # episode_summaries, story_states, dictionary_entries
+│   │   │   ├── copyright.ts            # copyright_reports, copyright_findings, copyright_settings_history, text_index_sources, text_shingles, proper_noun_search_cache, review_log_exports
+│   │   │   ├── approvals.ts            # approvals
+│   │   │   ├── plan-revisions.ts       # plan_revisions
+│   │   │   ├── jobs.ts                 # jobs
+│   │   │   └── index.ts                # 모든 스키마 re-export
 │   │   └── migrations/                 # drizzle-kit generate 결과(SQL, 커밋 대상)
 │   └── server/
 │       ├── config/

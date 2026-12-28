@@ -237,3 +237,4 @@
 - D-233: 01 9장에 환경 변수 14개를 더하지만 `env.ts`·`.env.example`은 아직 없어(T-003 담당) DoW-5는 "해당 없음"으로 표시한다. T-003은 01 9장을 원본으로 구현한다.
 - D-235: 01 9장의 `DATABASE_URL`·`TEST_DATABASE_URL` 예시값을 15 2.2 로컬 기본값(`nowrite_app` 계정)으로 맞추고, `DATABASE_MIGRATION_URL`은 "마이그레이션·통합 테스트 시 필수, 스크립트·테스트 전용(웹·워커 미사용)"으로 적는다(12-nfr 6.3·15 2.2·D-189). 12-nfr 11장 변수의 사용 프로세스는 12-nfr 3.4·3.6·8.3의 감지 주체에서 가져왔다.
 - D-236: 01 6.2는 LLM 클라이언트·웹 검색 인터페이스를 09 12.1·12.2 코드 블록 그대로 옮기고(09가 원본), 임베딩·표절은 09 12.3이 01을 그대로 쓰므로 유지한다. 바뀐 `cache` TTL·`LlmUsage` 필드에 맞춰 01 6.3 LLM 행의 `cache: true` 표현과 7.5 LLM 로그 필드(`cacheWrite5mTokens`·`cacheWrite1hTokens`·`webSearchRequests`)도 함께 고친다.
+- D-237: 01 4장은 07 12.1 스키마 파일 배치를 파일당 한 줄(주석에 테이블 목록)로 풀어 적고, 11 2.1의 루트 `app/page.tsx`(리다이렉트)·`not-found.tsx`(11 4.3)도 트리에 더한다. UI 의존성 7종은 1.1 표에 행으로 넣되 버전은 11 8.1에 적힌 값(CodeMirror 6.x·`@uiw/react-codemirror` 4.x·react-markdown 10.x·remark-gfm 4.x)만 옮기고, 출처에 버전이 없는 `@dnd-kit`·`sonner`·`lucide-react`는 "착수 시점 최신 안정판"(1.2)으로 둔다.
