@@ -36,5 +36,5 @@ branch: feat/T-006-worker-skeleton
 - decisions.md D-134·D-175
 
 ## 작업 기록
-- 2026-12-29 시작 / PR 대기 / 머지 커밋 해시
+- 2026-12-29 시작 / PR #7 / squash 해시는 T-008 작업 기록(D-330)
 - 2026-12-29 실제 Redis(6380, D-277) 검증: 완료 조건 ①~④ 통과. dev 로그는 pino-pretty 형식이라 `event: "worker.started"` 줄로 셌다.
