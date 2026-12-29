@@ -1,7 +1,17 @@
-// 최소 설정(D-246). integration 프로젝트, tests/helpers, 커버리지는 T-007에서 확장한다.
+// Vitest 설정(14 2.1). unit 프로젝트는 I/O 금지(no-io), integration 프로젝트는 fork별 복제 DB(14 2.2)를 쓴다.
+// 두 프로젝트 모두 공급자를 테스트 파일 실행 전에 fake로 강제한다.
 import { fileURLToPath } from 'node:url';
 
 import { defineConfig } from 'vitest/config';
+
+// 공급자 값은 셸 환경 변수만 보고 없으면 fake/none을 쓴다(D-300). `.env`의 개발용 값은 쓰지 않는다.
+// assert-fake globalSetup이 이 값을 검사하므로 `LLM_PROVIDER=anthropic pnpm test`는 즉시 실패한다.
+const providerEnv = () => ({
+  LLM_PROVIDER: process.env.LLM_PROVIDER ?? 'fake',
+  WEB_SEARCH_PROVIDER: process.env.WEB_SEARCH_PROVIDER ?? 'fake',
+  EMBEDDING_PROVIDER: process.env.EMBEDDING_PROVIDER ?? 'fake',
+  PLAGIARISM_PROVIDER: process.env.PLAGIARISM_PROVIDER ?? 'none',
+});
 
 export default defineConfig({
   resolve: {
@@ -15,16 +25,39 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          include: ['tests/unit/**/*.test.ts'],
+          include: ['tests/unit/**/*.test.ts', 'tests/prompts/**/*.test.ts'],
           environment: 'node',
-          // env.ts는 import 시 process.env를 검증하므로 최소 유효값을 둔다(D-258).
+          pool: 'threads',
+          globalSetup: ['tests/helpers/assert-fake.ts'],
+          setupFiles: ['tests/helpers/no-io.ts'],
+          // env.ts는 import 시 process.env를 검증하므로 최소 유효값을 둔다(D-258). 접속은 no-io가 막는다.
           env: {
             APP_BASE_URL: 'http://localhost:3000',
             DATABASE_URL: 'postgres://nowrite_app:nowrite_app@localhost:5432/nowrite_test',
             REDIS_URL: 'redis://localhost:6379/0',
-            LLM_PROVIDER: 'fake',
-            WEB_SEARCH_PROVIDER: 'fake',
-            EMBEDDING_PROVIDER: 'fake',
+            ...providerEnv(),
+          },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'integration',
+          include: ['tests/integration/**/*.test.ts'],
+          environment: 'node',
+          // fork마다 VITEST_POOL_ID(1..4)로 nowrite_test_<id>를 쓴다(D-305). WORKER_DB_COUNT와 같아야 한다.
+          pool: 'forks',
+          maxWorkers: 4,
+          // assert-fake가 먼저 실패해야 DB를 건드리지 않는다.
+          globalSetup: ['tests/helpers/assert-fake.ts', 'tests/helpers/integration-global.ts'],
+          // DATABASE_URL·REDIS_URL은 setupFile이 fork별로 채운다.
+          setupFiles: ['tests/helpers/integration-setup.ts'],
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
+          env: {
+            NODE_ENV: 'test',
+            APP_BASE_URL: 'http://localhost:3000',
+            ...providerEnv(),
           },
         },
       },
