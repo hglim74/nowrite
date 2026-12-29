@@ -17,6 +17,8 @@ export default defineConfig([
     'task/**',
     '.claude-*-logs/**',
     '.model-cache/**',
+    'coverage/**',
+    'reports/**',
   ]),
   // next 설정의 files에 .cjs가 없어 import 플러그인이 빠지므로 .dependency-cruiser.cjs도 검사하도록 더한다(D-324).
   ...nextVitals.map((config) =>
