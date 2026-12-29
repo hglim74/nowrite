@@ -860,13 +860,13 @@ ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT USAGE, SE
 ### 8.2 최초 실행 절차
 1. Node.js 24(`nvm use`), pnpm 10(`corepack enable`) 준비
 2. `pnpm install`
-3. `cp .env.example .env` 후 `ANTHROPIC_API_KEY` 입력
+3. `cp .env.example .env`(공급자 `fake`, 키 없이 시작 가능). 실제 호출은 `.env`에서 `LLM_PROVIDER=anthropic`·`WEB_SEARCH_PROVIDER=claude`로 바꾸고 `ANTHROPIC_API_KEY` 입력(D-251)
 4. `docker compose up -d` → 두 서비스가 `healthy`인지 `docker compose ps`로 확인
 5. `pnpm db:migrate`
 6. `pnpm owner:create owner` → 비밀번호(12자 이상) 입력
 7. 터미널 1: `pnpm dev`, 터미널 2: `pnpm dev:worker`
 8. `http://localhost:3000/login` 접속 → 로그인 → 프로젝트 생성
-9. (선택) API 키 없이 UI만 확인할 때는 `.env`에 `LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`
+9. (선택) API 키 없이 UI만 확인할 때는 `.env.example` 기본값이 `fake`이므로 별도 조치 없음. 임베딩 모델 다운로드도 피하려면 `EMBEDDING_PROVIDER=fake`
 
 ### 8.3 운영 배포(MVP 기준선)
 - 단일 호스트에서 `Dockerfile`의 `web`, `worker` 두 타깃 이미지 + Postgres + Redis를 Docker Compose로 띄우는 구성을 기준선으로 한다. 배포 시 `pnpm db:migrate`를 웹 컨테이너 시작 전 1회 실행한다.
@@ -883,6 +883,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT USAGE, SE
 
 `src/server/config/env.ts`가 프로세스 시작 시 zod로 전부 검증하고, 필수 값이 없거나 형식이 틀리면 어떤 값이 문제인지 출력한 뒤 종료 코드 1로 끝낸다. `.env.example`에 아래 전부를 적는다(비밀값은 빈 값).
 
+- 빈 문자열은 값 없음으로 본다. 기본값이 있으면 기본값을 쓰고, 필수 값이면 누락 오류다(D-249). 오류 출력에는 변수 이름과 사유만 쓰고 값은 쓰지 않는다(NFR-404).
+- `.env.example`은 `LLM_PROVIDER=fake`·`WEB_SEARCH_PROVIDER=fake`로 두어 `cp .env.example .env` 직후 키 없이 검증을 통과한다(15 2.1 단계 6). 아래 표의 기본값은 `.env`에 키가 없을 때 스키마가 쓰는 값이다(D-251).
+
 | 이름 | 필수 | 사용 프로세스 | 용도 | 예시값 / 기본값 |
 |---|---|---|---|---|
 | `NODE_ENV` | 필수 | 웹·워커 | 실행 모드(`development`/`test`/`production`). `production`이면 쿠키 `Secure` | `development` |
@@ -892,7 +895,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT USAGE, SE
 | `TEST_DATABASE_URL` | 통합·E2E 테스트 시 필수 | 테스트 | 테스트 전용 DB(테스트마다 테이블 초기화). 앱 계정 `nowrite_app`으로 접속(14 2.2-3, D-179) | `postgres://nowrite_app:nowrite_app@localhost:5432/nowrite_test`(15 2.2) |
 | `DATABASE_POOL_MAX` | 선택 | 웹·워커 | 프로세스별 커넥션 풀 최대 수 | 기본 `10` |
 | `REDIS_URL` | 필수 | 웹·워커 | Redis 연결 문자열(큐·이벤트 스트림·로그인 제한) | `redis://localhost:6379/0` |
-| `ANTHROPIC_API_KEY` | `LLM_PROVIDER=anthropic`일 때 필수 | 워커 | Claude API 키 | `sk-ant-...`(예시 형식, 실제 값은 커밋 금지) |
+| `ANTHROPIC_API_KEY` | `LLM_PROVIDER=anthropic` 또는 `WEB_SEARCH_PROVIDER=claude`일 때 필수(D-250) | 워커 | Claude API 키 | `sk-ant-...`(예시 형식, 실제 값은 커밋 금지) |
 | `LLM_PROVIDER` | 선택 | 워커 | LLM 구현 선택 `anthropic` \| `fake` | 기본 `anthropic` |
 | `LLM_MODEL_GENERATION` | 선택 | 워커 | 문서·비트·본문 생성, 분량 재조정, 회차 조정안 모델(D-16) | 기본 `claude-opus-5-5` |
 | `LLM_MODEL_REVIEW` | 선택 | 워커 | 저작권 LLM 심사·일관성 검사·웹 검색 호출 모델(D-16) | 기본 `claude-sonnet-5-5` |
