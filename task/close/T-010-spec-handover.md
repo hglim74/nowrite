@@ -65,7 +65,7 @@ Step 9~15 문서가 앞 문서(00·01·02·05~10)에 고쳐 달라고 넘긴 개
 - decisions.md D-190
 
 ## 작업 기록
-- 2026-12-28 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-28 시작 / PR #3 / squash 해시는 T-008 작업 기록(D-330)
 - 2026-12-29 검증
   - 부록 B grep 23개(#23은 10·11 두 파일) PASS 24 / FAIL 0. 사전 존재 7개 중 `embedding_index`·`PLAN_REVISION_PREREQUISITE`·`genreTemplate`·`textWarnChars`·`` `INTERNAL` ``은 기준선보다 늘었고, `json-types.ts`(01 4장 `src/db/schema/` 트리, "07 12.1" 주석)·`diff.worker.ts`(01 4장 `src/lib/`, D-155)는 위치를 확인했다(D-230).
   - 회귀(Node 24): `pnpm format:check`·`lint`·`typecheck`·`build` 모두 종료 코드 0
