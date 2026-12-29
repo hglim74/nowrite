@@ -29,4 +29,5 @@ M1에서 테이블 25개와 트리거를 마이그레이션해야 한다. 마이
 - decisions.md D-04·D-25·D-174
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-29 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-29 Step 1: `drizzle-kit@0.31.11`을 정확한 버전으로 devDependency에 설치했다. `drizzle-kit --version`이 `drizzle-orm: v0.45.4`를 함께 보고했고 peer 경고는 없었다. esbuild 빌드 스크립트 무시 경고는 D-254와 같이 둔다.
