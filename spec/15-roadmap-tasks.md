@@ -55,6 +55,7 @@
 
 ### 2.1 빈 저장소에서의 셋업 절차(M0 완료 시 `docs/setup.md`가 되는 런북)
 현재 저장소에는 `spec/`, `task/`, `decisions.md`, `spec-plan.md`만 있다(spec-plan "코드베이스 분석 결과"). 아래 순서대로 하면 개발 환경이 선다. 각 단계 오른쪽의 "확인"이 실패하면 다음 단계로 가지 않는다.
+클론하는 개발자용 절차와 문제 해결은 `docs/setup.md`(T-011)이며, 이미 저장소에 반영된 2~4단계는 `git clone`·`pnpm install`·정적 검사(`pnpm typecheck && pnpm lint && pnpm format:check`)로 대응한다(D-334).
 
 | 단계 | 명령·작업 | 확인 | 담당 작업 |
 |---|---|---|---|
@@ -67,7 +68,7 @@
 | 7 | `pnpm db:migrate`(초기 마이그레이션: 확장 확인만) | 종료 코드 0, 두 번째 실행도 0(멱등) | T-005 |
 | 8 | `pnpm dev` | `curl -s localhost:3000/api/health` → `200`, 본문 `db: true`, `redis: true` | T-004 |
 | 9 | `pnpm dev:worker` | 로그에 `worker.started`가 큐 3개(`generation`·`check`·`maintenance`)에 대해 1줄씩, Redis 키 `nowrite:worker:heartbeat` TTL ≤ 45초 | T-006 |
-| 10 | `pnpm test && pnpm test:integration && pnpm test:e2e` | 세 명령 모두 종료 코드 0(각 1개 이상 예제 테스트) | T-007 |
+| 10 | `pnpm test && pnpm test:integration`, E2E 선행으로 `pnpm exec playwright install --with-deps chromium`·`pnpm build`(14 7.1) 후 `pnpm test:e2e` | 세 명령 모두 종료 코드 0(각 1개 이상 예제 테스트) | T-007 |
 | 11 | GitHub에 `main` 기본 브랜치 + 브랜치 보호(PR 필수, 필수 상태 검사는 CI 집계 잡 `ci`, 14 9.3), `.github/workflows/ci.yml` push | 임의 PR에서 CI 녹색, `pnpm lint` 위반을 넣은 PR은 빨강 | T-008 |
 | 12 | (M1 이후) `pnpm owner:create owner` → 비밀번호 12자 이상 입력 → `http://localhost:3000/login` 로그인 | 로그인 후 `/projects`로 이동 | T-106·T-107 |
 

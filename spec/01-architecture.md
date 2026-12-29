@@ -317,6 +317,7 @@ nowrite/
 │   └── postgres/
 │       └── init.sql                    # CREATE EXTENSION vector; CREATE DATABASE nowrite_test;
 ├── docs/                               # (선택) 운영 메모. 명세는 spec/에만 둔다
+│   └── setup.md                        # 개발 환경 런북(15 2.1, T-011)
 ├── spec/                               # 명세 문서(이 문서 포함)
 ├── task/                               # 작업 단위(backlog/open/in-progress/close), 형식은 Step 16
 ├── scripts/
@@ -890,6 +891,8 @@ ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT USAGE, SE
 7. 터미널 1: `pnpm dev`, 터미널 2: `pnpm dev:worker`
 8. `http://localhost:3000/login` 접속 → 로그인 → 프로젝트 생성
 9. (선택) API 키 없이 UI만 확인할 때는 `.env.example` 기본값이 `fake`이므로 별도 조치 없음. 임베딩 모델 다운로드도 피하려면 `EMBEDDING_PROVIDER=fake`
+
+자세한 절차(단계별 확인 명령)와 문제 해결은 `docs/setup.md`를 본다.
 
 ### 8.3 운영 배포(MVP 기준선)
 - 단일 호스트에서 `Dockerfile`의 `web`, `worker` 두 타깃 이미지 + Postgres + Redis를 Docker Compose로 띄우는 구성을 기준선으로 한다. 배포 시 `pnpm db:migrate`를 웹 컨테이너 시작 전 1회 실행한다.
