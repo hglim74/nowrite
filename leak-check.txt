@@ -1,0 +1,2 @@
+# T-008 완료 조건 ④ 확인용 가짜 키(무효 값, 버려지는 브랜치)
+ANTHROPIC_API_KEY=sk-ant-api03-Qd7FL28V2dE3fzQHv05jBLNkpKL2QTRwczHUrBld5BXB449rzDjvVyzoxFEWhFuqFbbvZBea5mtTbSqYCGHM0jbadrPgiAA
