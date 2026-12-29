@@ -40,7 +40,7 @@ branch: chore/T-001-repo-init
 - decisions.md D-27·D-191
 
 ## 작업 기록
-- 2026-12-28 시작 / PR #(미정) / (미정)
+- 2026-12-28 시작 / PR #1 / squash 해시는 T-008 작업 기록(D-330)
 - 2026-12-28 도구 체인 확인(Step 1): `node -v` → `v24.24.0`(nvm 0.42.0, `nvm alias default 24`, 시스템 Node v26.7.0은 유지), `pnpm -v` → `10.34.10`(corepack), `docker compose version` → 미설치
 - 사용자 조치 필요: Docker Engine + Compose v2 설치(sudo 권한 없음, D-212). 설치 후 `docker compose version`이 `v2.*`인지 확인한다
 - 2026-12-28 새 클론 통합 검증(Step 10): `git clone -b chore/T-001-repo-init` 후 `pnpm install --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm format:check && pnpm build` 종료 코드 0. 첫 시도에서 `.next/types`가 없어 `layout.tsx`의 `LayoutProps`가 TS2304로 실패해 props 타입을 직접 적도록 고쳤다(D-218 정정). 원 저장소 `pnpm build` 종료 코드 0, `git diff --stat master -- spec` 결과 없음
