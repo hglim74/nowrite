@@ -1,0 +1,14 @@
+# 명세·작업 기록은 사람이 관리하는 문서라 표 정렬을 바꾸지 않는다(D-208)
+spec/**
+task/**
+decisions.md
+spec-plan.md
+plan.md
+CLAUDE.md
+.claude-*-logs/
+
+# 생성물·캐시
+pnpm-lock.yaml
+.next/
+dist/
+.model-cache/

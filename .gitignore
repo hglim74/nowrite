@@ -1,0 +1,56 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+/dist/
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files(01 4장: .env.example만 커밋)
+.env*
+!.env.example
+
+# 로컬 임베딩 모델 캐시(01 7.9)
+/.model-cache/
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# next dev가 다시 만드는 에이전트 안내 파일(D-216)
+/AGENTS.md
+
+# 실행 로그·계획 메모(커밋 제외)
+.claude-*-logs/
+plan.md
+
+# 루프 스크립트 메타 파일(D-195)
+task/*/[0-9]*_[0-9]*_*.md
