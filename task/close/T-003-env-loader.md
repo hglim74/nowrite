@@ -35,7 +35,7 @@ branch: feat/T-003-env-loader
 - spec/12-nfr.md 11장
 
 ## 작업 기록
-- 2026-12-29 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-29 시작 / PR #4 / squash 해시는 T-008 작업 기록(D-330)
 - 2026-12-29 완료 조건 확인(Step 6)
   - ① `tests/unit/config/env.test.ts` `NFR-404 T-003①`: 필수 4개 누락·빈 문자열·형식 오류에서 이름 출력 + `exit(1)`, 값(센티널) 출력 0회. PASS
   - ② `NFR-404 T-003②`: (20,20)·(50,20) 실패(path `COPYRIGHT_TEXT_WARN_CHARS`), (19,20) 성공. PASS
