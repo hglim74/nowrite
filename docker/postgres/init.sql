@@ -1,5 +1,5 @@
 -- docker/postgres/init.sql (POSTGRES_USER=nowrite 슈퍼유저로 최초 1회 실행)
-CREATE ROLE nowrite_owner LOGIN PASSWORD 'nowrite_owner';   -- DDL·마이그레이션 전용(D-174)
+CREATE ROLE nowrite_owner LOGIN CREATEDB PASSWORD 'nowrite_owner';   -- DDL·마이그레이션 전용(D-174), CREATEDB는 테스트 템플릿 DB 생성용(14 2.2-3, D-303)
 CREATE ROLE nowrite_app   LOGIN PASSWORD 'nowrite_app';     -- 웹·워커 DML 전용(D-174)
 ALTER DATABASE nowrite OWNER TO nowrite_owner;
 CREATE DATABASE nowrite_test OWNER nowrite_owner;
