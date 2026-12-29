@@ -1,10 +1,9 @@
 // 환경 변수 검증(01 9장, 01 7.4-④). import 시 1회 검증하고, 실패하면 변수 이름과 사유만 출력한 뒤 종료 코드 1로 끝낸다.
-import { existsSync, readFileSync } from 'node:fs';
-import { parseEnv as parseDotEnv } from 'node:util';
-
 import { z } from 'zod';
 
 import { err, ok, type Result } from '@/lib/result';
+
+import { loadDotEnvFile } from './dotenv';
 
 export const NODE_ENVS = ['development', 'test', 'production'] as const;
 export const LLM_PROVIDERS = ['anthropic', 'fake'] as const;
@@ -156,15 +155,6 @@ export function loadEnv(
   io.exit(1);
   // exit가 반환하는 테스트 대역에 대비한다.
   throw new Error('[env] 환경 변수 검증 실패');
-}
-
-// tsx·워커는 .env를 자동으로 읽지 않으므로 없는 키만 채운다(D-248).
-export function loadDotEnvFile(path = '.env'): void {
-  if (process.env.VITEST !== undefined || !existsSync(/*turbopackIgnore: true*/ path)) return;
-  const parsed = parseDotEnv(readFileSync(/*turbopackIgnore: true*/ path, 'utf8'));
-  for (const [key, value] of Object.entries(parsed)) {
-    if (value !== undefined && process.env[key] === undefined) process.env[key] = value;
-  }
 }
 
 loadDotEnvFile();
