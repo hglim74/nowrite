@@ -68,7 +68,7 @@
 | 8 | `pnpm dev` | `curl -s localhost:3000/api/health` → `200`, 본문 `db: true`, `redis: true` | T-004 |
 | 9 | `pnpm dev:worker` | 로그에 `worker.started`가 큐 3개(`generation`·`check`·`maintenance`)에 대해 1줄씩, Redis 키 `nowrite:worker:heartbeat` TTL ≤ 45초 | T-006 |
 | 10 | `pnpm test && pnpm test:integration && pnpm test:e2e` | 세 명령 모두 종료 코드 0(각 1개 이상 예제 테스트) | T-007 |
-| 11 | GitHub에 `main` 기본 브랜치 + 브랜치 보호(PR 필수, CI 필수), `.github/workflows/ci.yml` push | 임의 PR에서 CI 녹색, `pnpm lint` 위반을 넣은 PR은 빨강 | T-008 |
+| 11 | GitHub에 `main` 기본 브랜치 + 브랜치 보호(PR 필수, 필수 상태 검사는 CI 집계 잡 `ci`, 14 9.3), `.github/workflows/ci.yml` push | 임의 PR에서 CI 녹색, `pnpm lint` 위반을 넣은 PR은 빨강 | T-008 |
 | 12 | (M1 이후) `pnpm owner:create owner` → 비밀번호 12자 이상 입력 → `http://localhost:3000/login` 로그인 | 로그인 후 `/projects`로 이동 | T-106·T-107 |
 
 - API 키 없이 확인할 때는 `.env`에 `LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`(01 8.2-9).
