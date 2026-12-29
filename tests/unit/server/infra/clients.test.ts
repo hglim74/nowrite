@@ -3,6 +3,40 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RedisLike } from '@/server/infra/redis';
 import { withTimeout } from '@/server/infra/timeout';
 
+// no-io가 실제 생성자를 막으므로 생성 시점·옵션만 기록하는 가짜 클래스로 바꾼다(D-301).
+const clients = vi.hoisted(() => ({
+  pools: [] as unknown[],
+  redis: [] as { options: unknown }[],
+}));
+
+vi.mock('pg', () => {
+  class Pool {
+    constructor() {
+      clients.pools.push(this);
+    }
+    on() {
+      return this;
+    }
+  }
+  return { Pool, default: { Pool } };
+});
+
+vi.mock('ioredis', () => {
+  class Redis {
+    status = 'wait';
+    constructor(
+      _url: string,
+      readonly options: unknown,
+    ) {
+      clients.redis.push(this);
+    }
+    on() {
+      return this;
+    }
+  }
+  return { Redis, default: Redis };
+});
+
 const never = () => new Promise<never>(() => undefined);
 
 const fakeRedis = (overrides: Partial<RedisLike> = {}): RedisLike => ({
@@ -52,21 +86,27 @@ describe('pingRedis', () => {
 });
 
 describe('지연 연결', () => {
-  it('A-04 db·redis 모듈 import와 클라이언트 생성만으로는 접속하지 않음', async () => {
-    const { pool } = await import('@/db/client');
+  it('A-04 db·redis 모듈 import만으로는 클라이언트를 만들지 않고, 처음 요청할 때 1번만 만듦', async () => {
+    const { getDb, getPool } = await import('@/db/client');
     const { createRedis, getRedis } = await import('@/server/infra/redis');
+    expect(clients.pools).toHaveLength(0);
+    expect(clients.redis).toHaveLength(0);
 
-    expect(pool.totalCount).toBe(0);
-    expect(getRedis().status).toBe('wait');
+    expect(getPool()).toBe(getPool());
+    expect(getDb()).toBe(getDb());
+    expect(clients.pools).toHaveLength(1);
     expect(getRedis()).toBe(getRedis());
-    const bullmq = createRedis('bullmq');
-    expect(bullmq.status).toBe('wait');
-    expect(bullmq.options.maxRetriesPerRequest).toBeNull();
-    expect(getRedis().options).toMatchObject({
+    expect(clients.redis).toHaveLength(1);
+    expect(clients.redis[0]?.options).toMatchObject({
       lazyConnect: true,
       enableOfflineQueue: false,
       maxRetriesPerRequest: 1,
     });
-    bullmq.disconnect();
+
+    createRedis('bullmq');
+    expect(clients.redis[1]?.options).toMatchObject({
+      lazyConnect: true,
+      maxRetriesPerRequest: null,
+    });
   });
 });
