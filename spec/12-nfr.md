@@ -396,6 +396,11 @@ pino JSON 한 줄(01 7.5). 공통 필수 필드와 이벤트별 필드는 다음
 | `integrity.chain_verified` / `integrity.chain_mismatch` | info / error | 6.2 |
 | `cost.job_exceeded` / `budget.threshold` | error / warn | 3.4·3.6 |
 | `worker.heartbeat_missing` | error | 8.2(웹이 감지) |
+| `worker.started` | info | 워커 시작 시 큐마다 1줄(`queue`, `concurrency`) |
+| `worker.stopping` / `worker.stopped` | info | SIGTERM·SIGINT 수신 / 정상 종료 완료(`signal`, stopped에 `durationMs`, 01 5.3) |
+| `worker.shutdown_timeout` | warn | 30초 안에 `worker.close()`가 끝나지 않아 연결을 끊음(남은 `queues`, 4.2 stall 경로) |
+| `worker.heartbeat_failed` | warn | 하트비트 쓰기 실패(다음 15초 주기에 다시 씀, 8.2) |
+| `worker.error` | warn / error | BullMQ Worker·Queue 오류 / 워커 시작·종료 실패(종료 코드 1) |
 | `backup.succeeded` / `backup.failed` | info / error | 4.3 |
 | `process.memory_high` | warn | 2.3 |
 
