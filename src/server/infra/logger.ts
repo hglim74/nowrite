@@ -39,6 +39,7 @@ export const LOG_EVENTS = [
   'process.memory_high',
   'infra.redis_error',
   'infra.db_error',
+  'infra.event_published',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 
