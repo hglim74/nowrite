@@ -34,4 +34,4 @@ branch: feat/T-101-enums-common-types
 - spec/13-edge-cases-acceptance.md 3.1, 5.3 DoD-11·DoD-12
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-29 시작 / PR #번호 / 머지 커밋 해시
