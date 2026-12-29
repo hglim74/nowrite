@@ -328,9 +328,9 @@ nowrite/
 ├── src/
 │   ├── app/
 │   │   ├── layout.tsx                  # 루트 레이아웃(한국어 lang="ko")
-│   │   ├── page.tsx                    # 루트 `/` → /projects 리다이렉트(11 2.1)
+│   │   ├── page.tsx                    # T-210 전까지 UI 기반 확인 화면(shadcn Button), 이후 `/` → /projects 리다이렉트(11 2.1, D-354)
 │   │   ├── not-found.tsx               # 없는 프로젝트·회차·보고서·조정(11 4.3)
-│   │   ├── globals.css                 # Tailwind 진입
+│   │   ├── globals.css                 # Tailwind 진입, shadcn 테마 토큰·한국어 시스템 글꼴 스택(D-350·D-357)
 │   │   ├── (auth)/
 │   │   │   └── login/page.tsx          # 로그인
 │   │   ├── (app)/
@@ -365,6 +365,8 @@ nowrite/
 │   │           └── jobs/[jobId]/route.ts
 │   ├── components/
 │   │   ├── ui/                         # shadcn/ui 복사본(button.tsx, dialog.tsx, …)
+│   │   ├── providers/
+│   │   │   └── query-provider.tsx      # 'use client' QueryClientProvider(클라이언트당 QueryClient 1개, D-352)
 │   │   ├── common/                     # status-badge.tsx, version-diff.tsx, job-progress.tsx, …
 │   │   ├── project/
 │   │   ├── document/
@@ -382,10 +384,12 @@ nowrite/
 │   │   ├── diff.ts                     # 두 버전 diff(jsdiff 래퍼, D-79)
 │   │   ├── diff.worker.ts              # diff 계산 Web Worker(D-155)
 │   │   ├── query/                      # TanStack Query 키·조회 설정(11 10.2)
+│   │   │   └── client.ts               # makeQueryClient(): 쿼리 공통 기본값(D-159·D-352)
 │   │   ├── ui/labels.ts                # 상태 코드값 → 한국어 라벨(11 6장)
 │   │   ├── privacy/notice.ts           # 외부 전송 고지 문구·privacyNoticeVersion(12-nfr 9.2, 11 5.2·5.3.1)
 │   │   ├── result.ts                   # Result<T, E> 타입과 ok/err 헬퍼
-│   │   └── api-client.ts               # 클라이언트용 fetch 래퍼(에러 JSON → ApiError)
+│   │   ├── utils.ts                    # cn()(clsx + tailwind-merge, shadcn/ui 기본 위치)
+│   │   └── api-client.ts               # 클라이언트용 fetch 래퍼(에러 JSON → ApiError, fetch 실패·시간 초과 → NetworkError, D-351)
 │   ├── db/
 │   │   ├── client.ts                   # Drizzle + node-postgres Pool, Tx 타입
 │   │   ├── schema/                     # 파일별 테이블 배치는 07 12.1이 원본
@@ -502,6 +506,7 @@ nowrite/
 ├── .prettierrc.json
 ├── .dependency-cruiser.cjs             # 3.3 의존 규칙(pnpm lint:deps)
 ├── .gitleaks.toml                      # gitleaks 기본 규칙 확장(7.10-5)
+├── components.json                     # shadcn/ui CLI 설정(new-york, Tailwind 4 CSS 변수, D-349)
 ├── docker-compose.yml
 ├── Dockerfile                          # 대상(target) web / worker 2개
 ├── drizzle.config.ts

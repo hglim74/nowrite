@@ -905,6 +905,7 @@ flowchart LR
 | `reportId` | D-10·E-16에 항상 전송: 모달이 보여 준 `latestReport.id`(D-109) |
 | `baseSettingsRev` | P-04에 항상 전송: 시트를 연 시점의 `settingsRev` |
 | 에러 변환 | 응답 JSON `error`를 `ApiError` 클래스로 바꿔 throw(`code`, `message`, `details`, `requestId`, `status`) |
+| 네트워크·비정상 응답 | fetch 거부는 `NetworkError`(`kind: 'offline'`), 30초 초과는 `NetworkError`(`kind: 'timeout'`)로 throw한다. 에러 JSON 형식이 아닌 비 2xx 응답과 JSON이 아닌 2xx 응답은 클라이언트 전용 코드 `UNEXPECTED_RESPONSE`의 `ApiError`로 바꾸고 `requestId`는 `X-Request-Id` 헤더 값을 쓴다(D-351·D-359) |
 | 요청 헤더 | `Content-Type: application/json`, 쿠키 세션(동일 출처라 별도 설정 불필요). Origin은 브라우저가 붙인다(08 1.3 CSRF) |
 
 ---
