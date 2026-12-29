@@ -256,7 +256,7 @@ export const WritingGate = z.object({
 
 **A-03 `GET /api/auth/session`** — 200 `{ user: { id, loginId }, expiresAt }` / 401 `UNAUTHENTICATED`.
 
-**A-04 `GET /api/health`** — 200 `{ status: "ok" | "degraded", db: "ok", redis: "ok", worker: "ok" | "missing", workerHeartbeatAt: iso | null, version }` / 503 `{ status: "degraded", db, redis, worker, workerHeartbeatAt }`. 인증·Origin 검사 없음.
+**A-04 `GET /api/health`** — 200 `{ status: "ok" | "degraded", db: true, redis: true, worker: "ok" | "missing", workerHeartbeatAt: iso | null, version }`(워커 하트비트가 없으면 `worker: "missing"`·`status: "degraded"`) / DB·Redis 중 하나라도 연결 불가면 503 `SERVICE_UNAVAILABLE` 에러 봉투(1.5), `details: { db: boolean, redis: boolean }`(6.1, D-260). 인증·Origin 검사 없음.
 - `worker`는 Redis 하트비트 키 `nowrite:worker:heartbeat`(TTL 45초, 12-nfr 8.2) 유무다. 워커 하트비트 없음은 `status: "degraded"`지만 HTTP 200을 유지하고, DB·Redis 오류만 503이다. 프로젝트 레이아웃이 60초마다 호출해 `worker = "missing"`이면 워커 응답 없음 배너를 띄운다(NFR-701).
 
 **A-05 `GET /api/usage/summary`** (NFR-206, 12-nfr 3.6, D-167)
@@ -1051,8 +1051,8 @@ src/app/api/
         ├── copyright-reports/{route,verify-chain}/…, copyright-settings/route.ts, approvals/route.ts, jobs/route.ts
         └── review-log/{summary,exports}/…, review-log/exports/[exportId]/{route,download}/…
 src/server/domain/*/schemas.ts                     # 요청·응답 zod (클라이언트 공유)
-src/server/events/{schemas.ts,publisher.ts}        # 5장 이벤트 스키마·XADD 래퍼
-src/server/http/{with-route.ts,idempotency.ts,pagination.ts}
+src/server/events/{schemas.ts,publisher.ts}        # 5장 이벤트 스키마·XADD 래퍼(T-110, 원시 XADD/XREAD는 server/infra/events.ts, D-263)
+src/server/http/{route.ts,errors.ts,idempotency.ts,pagination.ts}   # withRoute()·에러→응답 변환(01 4장, D-263)
 src/server/errors/codes.ts                         # 6.1 표
 ```
 
@@ -1061,6 +1061,7 @@ src/server/errors/codes.ts                         # 6.1 표
 // src/app/api/projects/[projectId]/documents/[docType]/approve/route.ts
 export const POST = withRoute(
   {
+    route: '/api/projects/[projectId]/documents/[docType]/approve',   // 요청 로그 route 필드(D-262)
     params: z.strictObject({ projectId: z.uuid(), docType: DocumentType }),
     body: ApproveDocumentBody,          // { reason?, reportId? }
     idempotent: false,
