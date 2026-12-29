@@ -29,4 +29,4 @@ branch: docs/T-011-setup-guide
 - spec/13-edge-cases-acceptance.md 5장 DoD-18
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-29 시작 / PR #번호 / 머지 커밋 해시
