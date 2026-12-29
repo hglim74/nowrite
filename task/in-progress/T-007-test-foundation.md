@@ -37,4 +37,4 @@ branch: test/T-007-test-foundation
 - decisions.md D-178~D-181·D-183
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-29 시작 / PR #번호 / 머지 커밋 해시
