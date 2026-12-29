@@ -22,9 +22,9 @@ branch: feat/T-009-ui-foundation
   - Playwright 설정 자체는 T-007
 
 ## 완료 조건
-- [ ] `pnpm build` 통과
-- [ ] Playwright 스모크 테스트 1개: `/`에 shadcn `Button`이 렌더됨
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] `pnpm build` 통과
+- [x] Playwright 스모크 테스트 1개: `/`에 shadcn `Button`이 렌더됨
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 2.3 T-009
