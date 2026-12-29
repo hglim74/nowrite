@@ -44,7 +44,9 @@ export interface RedisLike {
 }
 
 // enableOfflineQueue: false라 lazyConnect 상태(wait)에서 보낸 첫 명령은 실패하므로 먼저 연결한다.
-export async function ensureRedisConnected(client: RedisLike): Promise<void> {
+export async function ensureRedisConnected(
+  client: Pick<RedisLike, 'status' | 'connect'>,
+): Promise<void> {
   if (client.status === 'wait') await client.connect();
 }
 

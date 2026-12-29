@@ -1,11 +1,12 @@
-// A-04 헬스체크(08 3.1, D-260·D-265). 하트비트 키는 읽기만 하고 기록은 T-006, 누락 로그·알림은 T-605가 맡는다.
+// A-04 헬스체크(08 3.1, D-260·D-265). 하트비트 키는 읽기만 하고 기록은 heartbeat.ts(T-006), 누락 로그·알림은 T-605가 맡는다.
 import { z } from 'zod';
 
 import { pingDb } from '@/db/client';
 
+import { heartbeatAtSchema, WORKER_HEARTBEAT_KEY } from './heartbeat';
 import { ensureRedisConnected, getRedis, pingRedis } from './redis';
 
-export const WORKER_HEARTBEAT_KEY = 'nowrite:worker:heartbeat';
+export { WORKER_HEARTBEAT_KEY };
 
 const CHECK_TIMEOUT_MS = 1000;
 
@@ -26,8 +27,8 @@ export interface HealthDeps {
   readHeartbeat: () => Promise<string | null>;
 }
 
-// 12-nfr 8.2 값 `{"at":…, "version":…, "queues":…}` 중 `at`만 쓴다.
-const heartbeatSchema = z.object({ at: z.iso.datetime({ offset: true }) });
+// 12-nfr 8.2 값 `{"at":…, "version":…, "queues":…}` 중 `at`만 쓴다. 나머지 형식이 달라도 at만 맞으면 ok다(D-275).
+const heartbeatSchema = z.object({ at: heartbeatAtSchema });
 
 function parseHeartbeatAt(raw: string | null): string | null {
   if (raw === null) return null;
