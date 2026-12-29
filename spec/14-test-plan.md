@@ -511,7 +511,7 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 
 ### 9.2 전이·에러 코드 커버리지 리포트(DoD-05)
 - 도메인 서비스가 전이를 커밋할 때와 가드가 실패할 때 `NODE_ENV=test`에서만 `reports/raw/transitions-<worker>.ndjson`에 `{ transition, guardCode }`를 남긴다(운영은 no-op).
-- `scripts/report-transition-coverage.ts`가 unit·integration·e2e 실행 결과를 합쳐 02의 TD-00~15, TE-00~20(02 5.2 표에 정의된 행), TP-00~05와 02 9.2 에러 코드 22개 + 03~06·08 추가 코드(08 6.1·6.3 전체)를 대조한다. **미실행 전이·코드가 1개라도 있으면 CI 실패.**
+- `scripts/report-transition-coverage.ts`가 unit·integration·e2e 실행 결과를 합쳐 02의 TD-00~15, TE-00~20(02 5.2 표에 정의된 행), TP-00~05와 02 9.2 에러 코드 23개 + 03~06·08 추가 코드(08 6.1·6.3 전체)를 대조한다. **미실행 전이·코드가 1개라도 있으면 CI 실패.**
 
 ### 9.3 CI 파이프라인(01 7.10 확장)
 01 7.10 순서를 유지하고 아래를 끼워 넣는다.

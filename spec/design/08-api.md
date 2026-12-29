@@ -844,7 +844,7 @@ export const Resync = z.object({ reason: z.enum(['stream_trimmed', 'invalid_last
 | `INTERNAL_ERROR` | 500 | (그 외) | 예상 못 한 오류 | — | 전부 |
 | `SERVICE_UNAVAILABLE` | 503 | (헬스체크 전용) | DB·Redis 연결 불가 | `{ db, redis }` | A-04 |
 
-- 02 9.2의 22개 코드는 모두 위 표에 포함된다. 이 문서가 추가한 코드: `INVALID_CREDENTIALS`, `EPISODE_SUMMARY_NOT_FOUND`, `DICTIONARY_ENTRY_NOT_FOUND`, `JOB_NOT_FOUND`, `VERSION_CONFLICT`, `JOB_NOT_CANCELABLE`, `EXPORT_NOT_READY`, `EXPORT_TOO_LARGE`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`, `SERVICE_UNAVAILABLE`(D-116). T-010 개정으로 `PAYLOAD_TOO_LARGE`(D-172)·`INPUT_FILTER_REPORT_INVALID`(D-156, D-241)를 더했다.
+- 02 9.2의 23개 코드는 모두 위 표에 포함된다. 이 문서가 추가한 코드: `INVALID_CREDENTIALS`, `EPISODE_SUMMARY_NOT_FOUND`, `DICTIONARY_ENTRY_NOT_FOUND`, `JOB_NOT_FOUND`, `VERSION_CONFLICT`, `JOB_NOT_CANCELABLE`, `EXPORT_NOT_READY`, `EXPORT_TOO_LARGE`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`, `SERVICE_UNAVAILABLE`(D-116). T-010 개정으로 `PAYLOAD_TOO_LARGE`(D-172)·`INPUT_FILTER_REPORT_INVALID`(D-156, D-241)를 더했다.
 - 코드 상수는 `src/server/errors/codes.ts`에 `as const` 객체로 두고 HTTP 상태를 함께 정의한다. 이 표와 상수는 1:1이어야 하며 Step 15가 스냅샷 테스트로 확인한다.
 
 ### 6.2 화면 문구 기본값
@@ -877,6 +877,8 @@ HTTP 응답이 아니라 작업 실패 사유로만 나타난다. 재시도 여�
 | `JOB_CANCELED` | 전부 | 사용자 취소(`status = canceled`) | J-03 |
 | `TARGET_STATE_CHANGED` | 전부 | 결과 저장 시 대상 상태가 기대와 다름(방어) | 02 8장 |
 | `INTERNAL` | 전부 | 분류되지 않은 예외(payload 검증 실패 등 프로그래머 오류), 비재시도. 문구 "알 수 없는 오류가 발생했습니다."(09 5.8) | D-133 |
+
+- 코드 상수는 6.1과 같은 `src/server/errors/codes.ts`에 `JOB_ERROR_CODES`(코드 → `{ message }`, HTTP 상태 없음)와 `JobErrorCode` 타입으로 둔다. `message`는 09 5.8 사용자 문구이고, `CHECK_INCOMPLETE`의 `{item}`은 `formatJobErrorMessage(code, { item })`가 채운다(D-367·D-368·D-380). 이 표와 상수는 1:1이며 단위 테스트가 표를 읽어 비교한다(D-369).
 
 ---
 
@@ -1128,4 +1130,4 @@ for (const d of staleDocs) await events.publish(projectId, 'entity.updated', { e
 | 모든 엔드포인트에 메서드, 경로, 요청/응답 예시, 에러 코드가 있다 | 충족 | 2장 표(메서드·경로·성공 코드) + 3장 엔드포인트별 요청 zod·응답 형식·에러 목록. 대표 예시 JSON은 A-01, P-01, D-03, D-10, R-01(05 FR-304), R-05(05 FR-331), 1.5 에러 예시 |
 | 상태를 바꾸는 엔드포인트마다 Step 3의 가드 조건과 대응 에러 코드가 명시되어 있다 | 충족 | 3장 각 엔드포인트의 "가드(순서)"와 4장 대응표. 02 사용자 전이 TD-01·05·06·07·11·12, TE-01·05·06·07·08·14·15·16·17, TP-00·03·04·05와 취소 복구(TD-04/10, TE-03/10/13, TP-02) 전부 포함. 시스템 전이는 4장 끝에 SSE로만 알림을 명시 |
 | SSE 이벤트 페이로드 스키마가 모두 정의되어 있다 | 충족 | 5.3 zod: `job.started`, `job.progress`, `job.succeeded`, `job.failed`, `entity.updated`, `resync` 6종 + 봉투(5.2)·단계 코드(5.4)·재연결 규칙(5.5) |
-| (추가) 02 9.2 에러 코드 22개가 카탈로그에 모두 있다 | 충족 | 6.1 표에 22개 전부 + FR 문서 코드(`PROJECT_ARCHIVED` 등) + 신규 11개 |
+| (추가) 02 9.2 에러 코드 23개가 카탈로그에 모두 있다 | 충족 | 6.1 표에 23개 전부 + FR 문서 코드(`PROJECT_ARCHIVED` 등) + 신규 11개 |

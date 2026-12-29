@@ -948,7 +948,7 @@ shingle 색인에 들어간 출처 버전 목록(06 FR-440). 파생 색인. 코�
 | `parent_job_id` | uuid | Y | null | FK `jobs(id)` RESTRICT. 예 `state_extraction` → `episode_summary` |
 | `payload` | jsonb | N | — | `src/server/jobs/payloads.ts` 스키마. 근거 버전 맵·`settingsSnapshot`·`avoidReportId`·`planRevisionId` 등 등록 시 고정값 |
 | `attempts_made` | integer | N | 0 | BullMQ 시도 횟수 미러 |
-| `progress` | jsonb | Y | null | 마지막 진행 `{ stage, done, total, percent, outputChars }` |
+| `progress` | jsonb | Y | null | 마지막 진행 `{ stage, done?, total?, percent, outputChars?, item? }`(`percent`는 계산할 수 없는 단계면 null, `item`은 저작권 검사 항목 코드, 08 5.4·09 6.1, D-379) |
 | `result` | jsonb | Y | null | 성공 결과 `{ versionId?, reportId?, warning?, genreTemplateVersion?, promptVersion?, notes: string[] }`. `notes`는 LLM 출력 AI 메모(최대 5개, 호출 순 병합, 없으면 `[]`, 10 1.4.3·D-137) |
 | `error` | jsonb | Y | null | `{ code, message, item?, cause? }`(예 `CONTEXT_TOO_LARGE`, `CHECK_INCOMPLETE`, 06 FR-402 `item`·`cause`) |
 | `usage` | jsonb | Y | null | 작업 단위 LLM 사용량(09 11.2, D-126). 아래 형식. 성공·실패·취소·타임아웃 모두 저장 |
@@ -1364,7 +1364,7 @@ CREATE TRIGGER approvals_gate_check BEFORE INSERT ON approvals FOR EACH ROW EXEC
 | `src/db/schema/approvals.ts` | `approvals` |
 | `src/db/schema/plan-revisions.ts` | `plan_revisions` |
 | `src/db/schema/jobs.ts` | `jobs` |
-| `src/db/schema/index.ts` | 전부 re-export |
+| `src/db/schema/index.ts` | `json-types.ts`를 뺀 전부 re-export(`json-types.ts`는 타입만 있어 `import type`으로 직접 참조, D-371) |
 
 모듈 소유(`01-architecture` 3.2)에 더해: `dictionary_entries`는 `story-state`(설정 사전 조회 `searchTerms`), `consistency_check_results`·`episode_chunks`는 `episode`, `project_settings_revisions`는 `project`, `text_index_sources`·`proper_noun_search_cache`·`review_log_exports`·`copyright_settings_history`는 `copyright` 모듈이 소유한다. `document_chunks`·`episode_chunks`의 INSERT·DELETE는 `embedding_index` 핸들러가 각 모듈 공개 API로 한다.
 
