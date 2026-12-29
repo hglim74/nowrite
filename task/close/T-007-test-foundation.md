@@ -37,6 +37,6 @@ branch: test/T-007-test-foundation
 - decisions.md D-178~D-181·D-183
 
 ## 작업 기록
-- 2026-12-29 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-29 시작 / PR #8 / squash 해시는 T-008 작업 기록(D-330)
 - 2026-12-29 명세 갱신: 14 2.1·2.2·7.1, 01 4장·8.1, 15 2.2 (D-300~D-314)
 - 2026-12-29 전체 검증(`REDIS_URL=redis://localhost:6380/0`, D-277): 완료 조건 ①~③ 통과, `vitest.llm.config.ts` 실행 종료 코드 0(테스트 0개), `.env`·`.next/`·`dist/`·`test-results/`는 무시 목록에 있음.
