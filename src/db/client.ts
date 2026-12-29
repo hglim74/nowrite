@@ -1,4 +1,4 @@
-// DB 커넥션 풀과 Drizzle 인스턴스(01 5.1·7.8). Pool은 첫 쿼리 때 접속하므로 import만으로는 연결하지 않는다.
+// DB 커넥션 풀과 Drizzle 인스턴스(01 5.1·7.8). Pool은 처음 요청할 때 만들고(D-302), 첫 쿼리 때 접속한다.
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
@@ -27,9 +27,16 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 const globalForDb = globalThis as typeof globalThis & { __nowritePool?: Pool; __nowriteDb?: Db };
 
 // dev HMR에서 중복 생성을 막으려고 globalThis에 캐시한다.
-export const pool: Pool = (globalForDb.__nowritePool ??= createPool());
-export const db: Db = (globalForDb.__nowriteDb ??= createDb(pool));
+export function getPool(): Pool {
+  globalForDb.__nowritePool ??= createPool();
+  return globalForDb.__nowritePool;
+}
+
+export function getDb(): Db {
+  globalForDb.__nowriteDb ??= createDb(getPool());
+  return globalForDb.__nowriteDb;
+}
 
 export function pingDb(timeoutMs = 1000): Promise<boolean> {
-  return withTimeout(db.execute(sql`select 1`), timeoutMs);
+  return withTimeout(getDb().execute(sql`select 1`), timeoutMs);
 }
