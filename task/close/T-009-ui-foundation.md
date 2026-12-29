@@ -32,4 +32,4 @@ branch: feat/T-009-ui-foundation
 - decisions.md D-31·D-152·D-159
 
 ## 작업 기록
-- 2026-12-29 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-29 시작 / PR #15 / 머지 커밋 해시는 머지 후 decisions.md에 기록(D-348 방식)
