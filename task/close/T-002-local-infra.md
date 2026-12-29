@@ -36,7 +36,7 @@ branch: chore/T-002-local-infra
 - decisions.md D-171·D-174·D-189
 
 ## 작업 기록
-- 2026-12-28 시작 / PR #(미정) / (미정)
+- 2026-12-28 시작 / PR #2 / squash 해시는 T-008 작업 기록(D-330)
 - 2026-12-28 도구 확인: snap Docker `/snap/bin/docker`(Engine 29.10.0, Compose v5.7.2)를 `export PATH=/snap/bin:$PATH`로 사용(D-224). 호스트 `psql`이 없어 `docker compose exec -T postgres psql "<URL>"`로 검증(D-223)
 - 2026-12-28 포트 충돌: 다른 프로젝트 `hermes_redis`가 호스트 6379를 점유해, 커밋하지 않는 `docker-compose.override.yml`로 redis만 `6380:6379`로 띄움. 커밋된 `docker-compose.yml`은 명세대로 `6379:6379`(D-222)
 - 2026-12-28 빈 볼륨 재기동 검증(`docker compose down -v && docker compose up -d`): `/docker-entrypoint-initdb.d/init.sql` 실행 로그 확인, 오류 없음
