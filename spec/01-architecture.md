@@ -399,7 +399,9 @@ nowrite/
 │   │   └── migrations/                 # drizzle-kit generate 결과(SQL, 커밋 대상)
 │   └── server/
 │       ├── config/
-│       │   └── env.ts                  # zod로 환경 변수 검증, 실패 시 프로세스 종료
+│       │   ├── env.ts                  # zod로 환경 변수 검증, 실패 시 프로세스 종료
+│       │   ├── dotenv.ts               # .env의 없는 키만 process.env에 채움(부작용 없는 헬퍼, D-248·D-282)
+│       │   └── migration-env.ts        # drizzle.config.ts용 DATABASE_MIGRATION_URL 검증(상대 import만, D-279)
 │       ├── infra/
 │       │   ├── redis.ts                # ioredis 연결 팩토리(BullMQ용, blocking용 분리)
 │       │   ├── logger.ts               # pino 인스턴스, redact 설정
