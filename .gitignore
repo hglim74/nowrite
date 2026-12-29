@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+# JUnit 보고(14 9.3 산출물)
+/reports/
 # Playwright 산출물(14 7.1)
 /test-results/
 /playwright-report/

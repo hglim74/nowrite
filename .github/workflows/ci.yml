@@ -1,0 +1,193 @@
+# CI 파이프라인(14 9.3, 01 7.10). 브랜치 보호 필수 검사는 집계 잡 `ci` 하나만 건다(D-315).
+# 6단계(프롬프트 통제)는 T-202, 11단계(추적·커버리지 합산)는 T-607에서 추가한다.
+# 외부 액션은 커밋 SHA로 고정하고 버전은 주석으로 적는다(NFR-408).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# `.env.example` 로컬 기본 접속값과 fake 공급자(D-317). API 키는 두지 않는다(14 9.3).
+env:
+  CI: true
+  APP_BASE_URL: http://localhost:3000
+  DATABASE_URL: postgres://nowrite_app:nowrite_app@localhost:5432/nowrite
+  DATABASE_MIGRATION_URL: postgres://nowrite_owner:nowrite_owner@localhost:5432/nowrite
+  TEST_DATABASE_URL: postgres://nowrite_app:nowrite_app@localhost:5432/nowrite_test
+  REDIS_URL: redis://localhost:6379/0
+  LLM_PROVIDER: fake
+  WEB_SEARCH_PROVIDER: fake
+  EMBEDDING_PROVIDER: fake
+  PLAGIARISM_PROVIDER: none
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+jobs:
+  # 1~5단계: 설치·포맷·린트·타입·비밀값·의존성
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # gitleaks가 전체 이력을 검사한다(D-320).
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install (1)
+        run: pnpm install --frozen-lockfile
+      - name: Format (2)
+        run: pnpm format:check
+      - name: Lint (3)
+        run: pnpm lint
+      - name: Lint layer rules (3)
+        run: pnpm lint:deps
+      - name: Typecheck (4)
+        run: pnpm typecheck
+      - name: Install gitleaks (5)
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Secret scan (5)
+        run: gitleaks detect --source . --redact --verbose
+      - name: Dependency audit (5)
+        run: pnpm audit --prod --audit-level high
+      # 6단계 프롬프트 통제(`tsx scripts/check-prompt-version.ts`)는 T-202에서 추가한다.
+
+  # 7단계: 단위
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # pnpm 10은 `--`를 그대로 넘기므로 붙이지 않는다(D-326). 9.4 임계값은 T-607에서 켠다(D-318).
+      - name: Unit tests (7)
+        run: >-
+          pnpm test --coverage
+          --reporter=default --reporter=junit --outputFile.junit=reports/unit.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: unit-results
+          path: |
+            coverage/
+            reports/
+          retention-days: 14
+
+  # 8단계: 통합(4 샤드 병렬). postgres `command`·init.sql 마운트 때문에 compose로 띄운다(D-316).
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start postgres and redis
+        run: docker compose up -d --wait postgres redis
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 통합 테스트 파일이 샤드 수보다 적으면 빈 샤드가 생긴다(D-319).
+      - name: Integration tests (8)
+        run: >-
+          pnpm test:integration --shard=${{ matrix.shard }}/4 --coverage --passWithNoTests
+          --reporter=default --reporter=junit
+          --outputFile.junit=reports/integration-${{ matrix.shard }}.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: integration-results-${{ matrix.shard }}
+          path: |
+            coverage/
+            reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # 9·10단계: 빌드 산출물을 같은 잡의 E2E가 그대로 쓴다(D-306).
+  build-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start postgres and redis
+        run: docker compose up -d --wait postgres redis
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 번들 비밀값 검사(14 9.3-9 비고)는 T-606에서 추가한다(D-320).
+      - name: Build (9)
+        run: pnpm build
+      - name: Read Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Install Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Install Chromium system deps
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+      - name: E2E tests (10)
+        run: pnpm test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # 브랜치 보호 필수 검사(D-315). 앞 잡 중 하나라도 실패·취소·건너뜀이면 실패한다.
+  # 11단계(추적·커버리지 합산)는 T-607에서 7·8·10 산출물을 받아 추가한다.
+  ci:
+    if: ${{ always() }}
+    needs: [static, unit, integration, build-e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check required jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              echo "::error::필수 잡이 통과하지 않았습니다: $result"
+              exit 1
+            fi
+          done

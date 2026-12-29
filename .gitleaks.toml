@@ -1,0 +1,8 @@
+# gitleaks 설정(NFR-404, 01 7.10-5, D-320)
+# 기본 규칙(anthropic-api-key 등)을 그대로 쓴다. 로컬 개발용 고정 비밀번호
+# (.env.example, docker-compose.yml, docker/postgres/init.sql)는 기본 규칙에
+# 걸리지 않아 allowlist를 두지 않는다. 걸리게 되면 그 경로만 [allowlist] paths에 넣는다.
+title = "nowrite gitleaks config"
+
+[extend]
+useDefault = true

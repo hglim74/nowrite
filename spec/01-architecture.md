@@ -282,7 +282,7 @@ flowchart TD
     HANDLERS --> QUEUE & INFRA
 ```
 
-규칙 목록(dependency-cruiser 규칙 이름과 1:1):
+규칙 목록(dependency-cruiser 규칙 이름과 1:1. 한 규칙을 여러 항목으로 나눌 때는 같은 이름을 반복한다):
 1. `no-cross-module-internals`: 다른 도메인 모듈은 그 모듈의 `index.ts`로만 import한다. `@/server/domain/document/repository` 같은 내부 파일 import 금지. 유일한 예외는 `schemas.ts`(Route Handler·클라이언트 폼이 직접 import, 7.4).
 2. `domain-no-llm`: `src/server/domain/**`는 `src/server/llm/**`, `src/server/adapters/**`, `src/server/jobs/handlers/**`, `src/server/jobs/context/**`를 import하지 않는다. 도메인이 LLM 작업을 시키려면 `@/server/jobs/queue`의 `enqueue`만 쓴다.
 3. `no-circular`: 순환 의존 금지. `copyright`는 `document`/`episode`를 모른다. 검사 대상은 호출자가 `CopyrightTarget { targetType: 'document' | 'episode' | 'project_input', targetId, versionId, text }`로 넘긴다.
@@ -290,6 +290,10 @@ flowchart TD
 5. `client-no-server`: `'use client'` 파일과 `src/components/**`는 `src/server/**`를 import하지 않는다. `src/server/**`의 모든 진입 파일은 첫 줄에 `import 'server-only'`를 둔다(워커 번들에서는 tsup 설정으로 `server-only`를 빈 모듈로 대체).
 6. `lib-pure`: `src/lib/**`는 `src/**`의 다른 폴더를 import하지 않는다.
 7. `llm-no-domain`: `src/server/llm/**`는 도메인 모듈을 import하지 않는다(프롬프트에 넣을 데이터는 핸들러/맥락 조립기가 인자로 넘긴다).
+8. `domain-layer-direction`(보조 규칙): 도메인 모듈 사이 import는 위 그림의 화살표(예: `document` → `approval`·`copyright`·`project`)만 허용한다. 규칙 3의 순환 검사만으로는 `copyright` → `document` 같은 역방향 단일 import를 막지 못해 둔다.
+
+- 규칙 5의 `'use client'` 파일은 dependency-cruiser가 지시문을 읽지 못하므로 `src/server/**` 진입 파일의 `import 'server-only'`가 Next 빌드에서 막는 것으로 갈음한다. `src/components/**`는 dependency-cruiser가 직접 검사한다.
+- 규칙 회귀 시험: 위반 예제 `tests/fixtures/depcruise/src/**`를 같은 `.dependency-cruiser.cjs`로 검사해 규칙별 위반 (from → to)을 비교한다(`tests/unit/config/dependency-cruiser.test.ts`). 예제 폴더는 `lint:deps` 대상(`src worker`) 밖이다.
 
 ### 3.4 트랜잭션 경계
 - 한 유스케이스는 도메인 서비스 함수 1개 = DB 트랜잭션 1개를 기본으로 한다. 서비스는 `db.transaction(async (tx) => ...)` 안에서 같은 `tx`를 다른 모듈 공개 API에 인자로 넘긴다(공개 API는 선택 인자 `tx?: Tx`를 받는다).
@@ -474,11 +478,14 @@ nowrite/
 │               └── index.ts
 ├── tests/
 │   ├── unit/                           # 순수 함수·상태 머신·판정 로직 (*.test.ts)
+│   │   └── config/
+│   │       └── dependency-cruiser.test.ts  # 3.3 규칙별 위반 예제 검출 회귀
 │   ├── integration/                    # 실제 Postgres·Redis + 가짜 LLM (*.test.ts)
 │   ├── e2e/                            # Playwright (*.spec.ts)
 │   │   ├── global-setup.ts             # 템플릿 DB → nowrite_e2e 복제(14 7.1)
 │   │   └── fixtures.ts                 # test·expect re-export, network-guard localhost-only auto fixture
 │   ├── fixtures/                       # LLM 고정 응답 JSON, 샘플 문서·회차 텍스트
+│   │   └── depcruise/src/              # 3.3 의존 규칙 위반·허용 import 예제(lint:deps 대상 밖)
 │   └── helpers/                        # 테스트 공통 장치(14 2장), 팩토리 함수
 │       ├── assert-fake.ts              # fake가 아닌 공급자면 테스트 전 실패(globalSetup, D-300)
 │       ├── network-guard.ts            # net 연결 차단(deny-all / localhost-only, D-301)
@@ -492,7 +499,8 @@ nowrite/
 ├── .npmrc                              # save-exact=true
 ├── .nvmrc                              # 24
 ├── .prettierrc.json
-├── .dependency-cruiser.cjs
+├── .dependency-cruiser.cjs             # 3.3 의존 규칙(pnpm lint:deps)
+├── .gitleaks.toml                      # gitleaks 기본 규칙 확장(7.10-5)
 ├── docker-compose.yml
 ├── Dockerfile                          # 대상(target) web / worker 2개
 ├── drizzle.config.ts
@@ -768,6 +776,7 @@ export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
   - `no-console: error`(`scripts/**` 제외 — 로그는 pino 사용)
   - `import/order`: builtin → external → `@/` 내부 → 상대 경로, 그룹 사이 빈 줄
   - `@typescript-eslint/consistent-type-imports: error`
+  - 테스트 건너뜀·집중 금지(14 1.1-5): `tests/**/*.test.ts`에 `vitest/no-disabled-tests`·`vitest/no-focused-tests`, `tests/e2e/**/*.spec.ts`에 `playwright/no-skipped-test`·`playwright/no-focused-test`(모두 `error`)
 - Prettier(`.prettierrc.json`):
   ```json
   { "printWidth": 100, "singleQuote": true, "semi": true, "trailingComma": "all", "arrowParens": "always", "endOfLine": "lf" }
@@ -786,16 +795,16 @@ export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
 - **커밋 금지 대상**: `.env`(`.env.example`만 커밋), 모델 캐시(`.model-cache/`), 빌드 산출물(`.next/`, `dist/`).
 
 ### 7.10 CI 파이프라인(`.github/workflows/ci.yml`)
-PR과 `main` push마다 아래 순서로 실행하고, 하나라도 실패하면 머지할 수 없다. 단계·명령의 원본은 14 9.3이다(T-010).
+PR과 `main` push마다 아래 순서로 실행하고, 하나라도 실패하면 머지할 수 없다. 단계·명령의 원본은 14 9.3이다(T-010). 잡 구성과 집계 잡 `ci`(`main` 브랜치 보호의 유일한 필수 상태 검사)도 14 9.3을 따른다.
 1. 설치: `pnpm install --frozen-lockfile`
 2. 포맷: `pnpm format:check`
-3. 린트: `pnpm lint` 와 `pnpm lint:deps` — ESLint 규칙에 `vitest/no-disabled-tests`·`vitest/no-focused-tests`·`playwright/no-skipped-test` 오류
+3. 린트: `pnpm lint` 와 `pnpm lint:deps` — ESLint 규칙에 `vitest/no-disabled-tests`·`vitest/no-focused-tests`·`playwright/no-skipped-test`·`playwright/no-focused-test` 오류
 4. 타입: `pnpm typecheck`
-5. 비밀값·의존성: `gitleaks detect` 와 `pnpm audit --prod --audit-level high` — NFR-404·408(12-nfr 5.7), DoD-14
+5. 비밀값·의존성: `gitleaks detect --source . --redact`(전체 이력) 와 `pnpm audit --prod --audit-level high` — NFR-404·408(12-nfr 5.7), DoD-14
 6. 프롬프트 통제: `tsx scripts/check-prompt-version.ts` — 10 10.3-1
-7. 단위: `pnpm test -- --coverage` — 14 9.4 임계값 미달 시 실패
-8. 통합: `pnpm test:integration -- --shard=${i}/4 --coverage` — 서비스 컨테이너 `pgvector/pgvector:pg17`, `redis:7.4-alpine`. 4개 잡 병렬
-9. 빌드: `pnpm build` — 번들 비밀값 검사 포함(NFR-404)
+7. 단위: `pnpm test --coverage` — 14 9.4 임계값 미달 시 실패(T-607 전까지는 보고만, 15 0.1-6)
+8. 통합: `pnpm test:integration --shard=${i}/4 --coverage --passWithNoTests` — `docker compose up -d --wait postgres redis`(`pgvector/pgvector:pg17`, `redis:7.4-alpine`. 서비스 컨테이너는 postgres `command`·`init.sql` 마운트를 지원하지 않음). 4개 잡 병렬
+9. 빌드: `pnpm build` — 번들 비밀값 검사 포함(NFR-404, T-606에서 추가)
 10. E2E: `pnpm test:e2e` — `LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`, axe 포함
 11. 추적·커버리지 합산: `tsx scripts/check-traceability.ts` · `tsx scripts/report-transition-coverage.ts` · `tsx scripts/merge-coverage.ts` — 7·8·10 산출물 필요(`needs`)
 

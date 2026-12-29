@@ -520,18 +520,22 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 |---|---|---|---|
 | 1 | 설치 | `pnpm install --frozen-lockfile` | |
 | 2 | 포맷 | `pnpm format:check` | |
-| 3 | 린트 | `pnpm lint` · `pnpm lint:deps` | ESLint 규칙에 `vitest/no-disabled-tests`·`vitest/no-focused-tests`·`playwright/no-skipped-test` 오류 |
+| 3 | 린트 | `pnpm lint` · `pnpm lint:deps` | ESLint 규칙에 `vitest/no-disabled-tests`·`vitest/no-focused-tests`·`playwright/no-skipped-test`·`playwright/no-focused-test` 오류. 3.3 규칙 회귀는 `tests/unit/config/dependency-cruiser.test.ts`(01 3.3) |
 | 4 | 타입 | `pnpm typecheck` | |
-| 5 | 비밀값·의존성 | `gitleaks detect` · `pnpm audit --prod --audit-level high` | NFR-404·408, DoD-14 |
+| 5 | 비밀값·의존성 | `gitleaks detect --source . --redact` · `pnpm audit --prod --audit-level high` | NFR-404·408, DoD-14. gitleaks는 버전·sha256 고정 릴리스 바이너리로 전체 이력(`fetch-depth: 0`)을 검사하고 `.gitleaks.toml`은 기본 규칙 확장 |
 | 6 | 프롬프트 통제 | `tsx scripts/check-prompt-version.ts` | 10 10.3-1 |
-| 7 | 단위 | `pnpm test -- --coverage` | 9.4 임계값 미달 시 실패 |
-| 8 | 통합 | `pnpm test:integration -- --shard=${i}/4 --coverage` | 서비스 컨테이너 `pgvector/pgvector:pg17`, `redis:7.4-alpine`. 4개 잡 병렬 |
-| 9 | 빌드 | `pnpm build` | 번들 비밀값 검사 포함(NFR-404) |
+| 7 | 단위 | `pnpm test --coverage` | 9.4 임계값 미달 시 실패(T-607 전까지는 보고만, 15 0.1-6) |
+| 8 | 통합 | `pnpm test:integration --shard=${i}/4 --coverage --passWithNoTests` | `docker compose up -d --wait postgres redis`(`pgvector/pgvector:pg17`, `redis:7.4-alpine`, 로컬과 같은 `docker-compose.yml`). 4개 잡 병렬. 파일이 샤드보다 적으면 빈 샤드 허용 |
+| 9 | 빌드 | `pnpm build` | 번들 비밀값 검사 포함(NFR-404, T-606에서 추가) |
 | 10 | E2E | `pnpm test:e2e` | fake 공급자 3종, axe 포함 |
 | 11 | 추적·커버리지 합산 | `tsx scripts/check-traceability.ts` · `tsx scripts/report-transition-coverage.ts` · `tsx scripts/merge-coverage.ts` | 7·8·10 산출물 필요(`needs`) |
 - CI 환경 변수에 `ANTHROPIC_API_KEY`·`VOYAGE_API_KEY`를 두지 않는다. 테스트 부트스트랩(`tests/helpers/assert-fake.ts`)이 `LLM_PROVIDER`·`WEB_SEARCH_PROVIDER`·`EMBEDDING_PROVIDER`가 `fake`가 아니면 즉시 실패시키고, 네트워크 차단 훅이 `localhost` 외 연결을 거부한다.
 - 산출물 보관 14일: JUnit XML, 커버리지 HTML, `reports/traceability.*`, 전이 커버리지, Playwright trace(실패 시).
 - 예상 소요: 전체 ≤ 25분(통합 4 샤드·E2E 병렬 잡).
+- 잡 구성: `static`(1~6, 6단계는 T-202에서 추가)·`unit`(7)·`integration`(8, 샤드 4개)·`build-e2e`(9·10, 빌드 산출물을 같은 잡의 E2E가 사용)·`ci`(집계). `ci`는 `needs`로 앞 잡을 모두 기다리고(`if: always()`) 하나라도 `success`가 아니면 실패한다. `main` 브랜치 보호의 필수 상태 검사는 `ci` 하나만 걸어 단계가 늘어도 보호 설정을 바꾸지 않는다. 11단계는 `ci` 앞 잡으로 추가한다.
+- 통합·E2E는 GitHub 서비스 컨테이너를 쓰지 않는다. 서비스 컨테이너는 postgres `command`(`shared_preload_libraries=pg_stat_statements`)와 `docker/postgres/init.sql` 마운트를 지원하지 않기 때문이다.
+- pnpm 10은 `pnpm <script> -- <인자>`의 `--`를 vitest에 그대로 넘겨 인자가 무시되므로 `--` 없이 쓴다. JUnit은 `--reporter=default --reporter=junit --outputFile.junit=reports/<이름>.xml`로 `reports/`에 쓴다.
+- 워크플로 `env`에 `.env.example`의 로컬 기본 접속값과 공급자 `fake`(LLM·웹 검색·임베딩)·`none`(표절)을 적는다. 외부 액션은 커밋 SHA로 고정하고 버전은 주석으로 적는다(NFR-408).
 
 ### 9.4 커버리지 목표(Vitest v8, unit + integration 합산)
 | 범위 | 라인 | 분기 | 근거 |
@@ -544,7 +548,7 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 | 전이·에러 코드(9.2) | 100% 실행 | — | DoD-05 |
 | GWT·EC·AC·R-EX-CR(9.1) | 100% 연결 | — | DoD-01~03 |
 - React 화면 코드는 라인 커버리지 대신 E2E 시나리오 목록(7장)과 axe 결과로 관리한다.
-- 임계값은 `vitest.config.ts`의 `coverage.thresholds`(경로별 glob)로 강제하고, 낮추는 변경은 PR 설명에 사유를 적고 decisions.md에 기록한다.
+- 임계값은 `vitest.config.ts`의 `coverage.thresholds`(경로별 glob)로 강제하고(T-607부터. 그 전에는 `test.coverage`로 보고·아티팩트만 만든다, 15 0.1-6), 낮추는 변경은 PR 설명에 사유를 적고 decisions.md에 기록한다.
 
 ### 9.5 flaky·결함 관리
 - 단위·통합 `retry: 0`. E2E `retries: 1`이며, 재시도로 통과한 테스트는 리포트에 flaky로 표시되고 CI 요약에 경고를 남긴다. flaky로 표시된 테스트는 2영업일 안에 원인을 고치거나 결정적으로 바꾼다. **출시 판정용 최종 실행(DoD-02)은 flaky 0건**이어야 한다.

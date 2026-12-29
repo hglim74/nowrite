@@ -20,6 +20,13 @@ export default defineConfig({
     },
   },
   test: {
+    // 커버리지 보고만 한다(14 9.3-7). 9.4 임계값은 DoW-6에 따라 T-607에서 `thresholds`로 켠다(D-318).
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'json', 'html'],
+      include: ['src/**'],
+      reportsDirectory: 'coverage',
+    },
     projects: [
       {
         extends: true,
