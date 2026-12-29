@@ -1,5 +1,6 @@
-// HTTP 에러 코드 카탈로그(08 6.1). 명세 표와 1:1이며 tests/unit/server/errors.test.ts가 스냅샷으로 확인한다.
-// message는 08 6.2 기본 문구, 없으면 상태별 기본 문구다. FR별 문구는 도메인이 throw 시 넘긴다(D-266).
+// 에러 코드 카탈로그(08 6.1·6.3). 명세 표와 1:1이며 tests/unit/server/errors.test.ts가 스냅샷으로 확인한다.
+// HTTP 코드 message는 08 6.2 기본 문구, 없으면 상태별 기본 문구다. FR별 문구는 도메인이 throw 시 넘긴다(D-266).
+// 작업 오류 코드 message는 09 5.8 사용자 문구다(D-367·D-368).
 
 const DEFAULT_MESSAGES = {
   400: '입력값이 올바르지 않습니다.',
@@ -91,3 +92,44 @@ export type ErrorCode = keyof typeof ERROR_CODES;
 export type ErrorCodeWithStatus<S extends ErrorStatus> = {
   [C in ErrorCode]: (typeof ERROR_CODES)[C]['status'] extends S ? C : never;
 }[ErrorCode];
+
+// 작업 오류 코드(08 6.3). HTTP 응답이 아니라 jobs.error.code·SSE job.failed로만 나타난다.
+// 순서는 08 6.3 표, 문구는 09 5.8 "사용자 문구" 열(LOCKED_RANGE_MODIFIED는 05 FR-341)이다.
+export const JOB_ERROR_CODES = {
+  CONTEXT_TOO_LARGE: {
+    message: '생성 맥락이 너무 큽니다. 비트 수나 등장인물을 줄여 다시 시도하세요.',
+  },
+  OUTPUT_SCHEMA_INVALID: {
+    message: 'AI 응답 형식이 올바르지 않아 저장하지 못했습니다. 다시 시도하세요.',
+  },
+  LOCKED_RANGE_MODIFIED: {
+    message: '확정 회차 범위의 구성을 유지하지 못했습니다. 다시 시도하거나 직접 편집하세요.',
+  },
+  CHECK_INCOMPLETE: { message: '검사를 끝내지 못했습니다({item}). 다시 검사하세요.' },
+  STORY_STATE_TOO_LARGE: { message: '상태 기록이 너무 커졌습니다. 관리자 확인이 필요합니다.' },
+  EXPORT_TOO_LARGE: { message: '기간 필터로 나눠 내보내세요.' },
+  LLM_UNAVAILABLE: { message: 'AI 서비스에 연결하지 못했습니다. 잠시 뒤 다시 시도하세요.' },
+  LLM_REFUSED: { message: 'AI가 이 요청을 처리하지 않았습니다. 지시를 바꿔 다시 시도하세요.' },
+  JOB_TIMEOUT: { message: '작업 시간이 초과되었습니다. 다시 시도하세요.' },
+  JOB_CANCELED: { message: '작업을 취소했습니다.' },
+  TARGET_STATE_CHANGED: { message: '작업 중 대상이 바뀌어 결과를 저장하지 않았습니다.' },
+  INTERNAL: { message: '알 수 없는 오류가 발생했습니다.' },
+} as const satisfies Record<string, { message: string }>;
+
+export type JobErrorCode = keyof typeof JOB_ERROR_CODES;
+
+export interface JobErrorMessageParams {
+  // CHECK_INCOMPLETE의 실패 항목 이름(09 5.8)
+  item?: string;
+}
+
+// 작업 오류 문구의 {item} 자리표시자를 채운다. item이 없으면 괄호째 지운다.
+export function formatJobErrorMessage(
+  code: JobErrorCode,
+  params: JobErrorMessageParams = {},
+): string {
+  const template: string = JOB_ERROR_CODES[code].message;
+  const { item } = params;
+  if (item === undefined || item === '') return template.replace('({item})', '');
+  return template.replace('{item}', item);
+}

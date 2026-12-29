@@ -6,8 +6,10 @@ import {
   DomainError,
   ERROR_CODES,
   ForbiddenError,
+  formatJobErrorMessage,
   GateError,
   GoneError,
+  JOB_ERROR_CODES,
   NotFoundError,
   PayloadTooLargeError,
   RateLimitError,
@@ -16,6 +18,8 @@ import {
   ValidationError,
 } from '@/server/errors';
 import { formatFieldPath, fromZodError, toErrorResponse } from '@/server/http/errors';
+
+import { extractCodes, parseMarkdownTable, readSpecSection } from '../../helpers/spec-table';
 
 const REQUEST_ID = '0194d6a0-0000-7000-8000-000000000000';
 
@@ -98,6 +102,112 @@ describe('에러 코드 카탈로그(08 6.1)', () => {
 
   it('EC-SYS-13 INTERNAL_ERROR 기본 문구', () => {
     expect(ERROR_CODES.INTERNAL_ERROR.message).toBe('요청을 처리하지 못했습니다. 다시 시도하세요.');
+  });
+});
+
+// 명세 표의 `코드`·`HTTP` 열을 [코드, 상태] 쌍으로 읽는다(D-369).
+const readCodeStatusRows = (relPath: string, heading: string): [string, number][] =>
+  parseMarkdownTable(readSpecSection(relPath, heading)).map(([code = '', status = '']) => [
+    extractCodes(code)[0] ?? '',
+    Number(status),
+  ]);
+
+// 08 6.1 클래스 열 → 해당 클래스로 만든 에러. (그 외)는 toErrorResponse의 기본 경로다.
+const ERROR_BY_CLASS: Record<string, (code: string) => { code: string; status: number }> = {
+  '`ValidationError`': (code) => new ValidationError(code as never),
+  '`UnauthenticatedError`': (code) => new UnauthenticatedError(code as never),
+  '`ForbiddenError`': (code) => new ForbiddenError(code as never),
+  '`NotFoundError`': (code) => new NotFoundError(code as never),
+  '`ConflictError`': (code) => new ConflictError(code as never),
+  '`GoneError`': (code) => new GoneError(code as never),
+  '`PayloadTooLargeError`': (code) => new PayloadTooLargeError(code as never),
+  '`GateError`': (code) => new GateError(code as never),
+  '`RateLimitError`': (code) => new RateLimitError(code as never),
+  '(헬스체크 전용)': () => new ServiceUnavailableError(),
+  '(그 외)': () => {
+    const { status, body } = toErrorResponse(new Error('unexpected'), REQUEST_ID);
+    return { code: body.error.code, status };
+  },
+};
+
+describe('T-101 DoD-11 에러 코드 ↔ 08 6.1·6.3 명세 표', () => {
+  it('T-101 DoD-11 ERROR_CODES는 08 6.1 표와 코드·HTTP 상태·순서가 1:1이다', () => {
+    const spec = readCodeStatusRows('spec/design/08-api.md', '### 6.1');
+    const code = Object.entries(ERROR_CODES).map(([name, { status }]) => [name, status]);
+    expect(spec).toHaveLength(56);
+    expect(code).toEqual(spec);
+  });
+
+  it('T-101 DoD-11 08 6.1 클래스 열과 DomainError 하위 클래스 상태가 일치한다', () => {
+    const rows = parseMarkdownTable(readSpecSection('spec/design/08-api.md', '### 6.1'));
+    for (const [codeCell = '', status = '', className = ''] of rows) {
+      const code = extractCodes(codeCell)[0] ?? '';
+      const make = ERROR_BY_CLASS[className];
+      expect(make, `${code}: 알 수 없는 클래스 ${className}`).toBeDefined();
+      const error = make?.(code);
+      expect(error?.code, code).toBe(code);
+      expect(error?.status, code).toBe(Number(status));
+    }
+  });
+
+  it('T-101 DoD-11 JOB_ERROR_CODES는 08 6.3 표와 코드·순서가 1:1이다', () => {
+    const spec = parseMarkdownTable(readSpecSection('spec/design/08-api.md', '### 6.3')).map(
+      ([code = '']) => extractCodes(code)[0],
+    );
+    expect(spec).toHaveLength(12);
+    expect(Object.keys(JOB_ERROR_CODES)).toEqual(spec);
+  });
+
+  // 본문의 "22개"는 PLAN_REVISION_NOT_LATEST(D-78) 추가 전 수치이고 표는 23행이다(D-381).
+  it('T-101 DoD-11 02 9.2 표의 코드 전부가 ERROR_CODES에 같은 HTTP 상태로 있다', () => {
+    const spec = readCodeStatusRows('spec/02-state-machines.md', '### 9.2');
+    expect(spec).toHaveLength(23);
+    const statusByCode = new Map(Object.entries(ERROR_CODES).map(([c, { status }]) => [c, status]));
+    for (const [code, status] of spec) {
+      expect(statusByCode.get(code), code).toBe(status);
+    }
+  });
+
+  it('T-101 DoD-11 JOB_ERROR_CODES 12개 문구 스냅샷(09 5.8)', () => {
+    expect(Object.entries(JOB_ERROR_CODES).map(([code, { message }]) => `${code} ${message}`))
+      .toMatchInlineSnapshot(`
+      [
+        "CONTEXT_TOO_LARGE 생성 맥락이 너무 큽니다. 비트 수나 등장인물을 줄여 다시 시도하세요.",
+        "OUTPUT_SCHEMA_INVALID AI 응답 형식이 올바르지 않아 저장하지 못했습니다. 다시 시도하세요.",
+        "LOCKED_RANGE_MODIFIED 확정 회차 범위의 구성을 유지하지 못했습니다. 다시 시도하거나 직접 편집하세요.",
+        "CHECK_INCOMPLETE 검사를 끝내지 못했습니다({item}). 다시 검사하세요.",
+        "STORY_STATE_TOO_LARGE 상태 기록이 너무 커졌습니다. 관리자 확인이 필요합니다.",
+        "EXPORT_TOO_LARGE 기간 필터로 나눠 내보내세요.",
+        "LLM_UNAVAILABLE AI 서비스에 연결하지 못했습니다. 잠시 뒤 다시 시도하세요.",
+        "LLM_REFUSED AI가 이 요청을 처리하지 않았습니다. 지시를 바꿔 다시 시도하세요.",
+        "JOB_TIMEOUT 작업 시간이 초과되었습니다. 다시 시도하세요.",
+        "JOB_CANCELED 작업을 취소했습니다.",
+        "TARGET_STATE_CHANGED 작업 중 대상이 바뀌어 결과를 저장하지 않았습니다.",
+        "INTERNAL 알 수 없는 오류가 발생했습니다.",
+      ]
+    `);
+  });
+
+  it('T-101 DoD-11 모든 HTTP 에러 코드 message가 비어 있지 않은 한국어다', () => {
+    for (const [code, { message }] of Object.entries(ERROR_CODES)) {
+      expect(message, code).toMatch(/[가-힣]/);
+    }
+  });
+
+  it('T-101 CHECK_INCOMPLETE formatJobErrorMessage는 {item}을 채우고, 없으면 괄호째 지운다', () => {
+    expect(formatJobErrorMessage('CHECK_INCOMPLETE', { item: '웹 검색' })).toBe(
+      '검사를 끝내지 못했습니다(웹 검색). 다시 검사하세요.',
+    );
+    expect(formatJobErrorMessage('CHECK_INCOMPLETE')).toBe(
+      '검사를 끝내지 못했습니다. 다시 검사하세요.',
+    );
+  });
+
+  it('T-101 JOB_TIMEOUT 자리표시자가 없는 코드는 원문을 그대로 돌려준다', () => {
+    expect(formatJobErrorMessage('JOB_TIMEOUT', { item: '무시됨' })).toBe(
+      JOB_ERROR_CODES.JOB_TIMEOUT.message,
+    );
+    expect(formatJobErrorMessage('INTERNAL')).toBe('알 수 없는 오류가 발생했습니다.');
   });
 });
 
