@@ -345,3 +345,4 @@
 ### 최종 사용자 결정 (입력 경로: 터미널)
 - 제시된 '선택지 1 (권장)' 방안을 채택하여 진행해줘.
 - D-330: T-008 Step 9 결과. 공개 저장소 `hglim74/nowrite`(기본 브랜치 `main`, squash merge만 허용·머지 후 브랜치 삭제)를 만들고 선행 작업을 PR #1(T-001)→#2(T-002)→#3(T-010)→#4(T-003)→#5(T-004)→#6(T-005)→#7(T-006)→#8(T-007) 순으로 squash merge했다(DoW-1 CI 예외, D-322). 원격 `main`(cf5df4a)에 8개 작업 파일이 `task/close/`에 있고 `.env`·`.model-cache/`·`.next/`·`dist/`는 없다. push 뒤 원격 클론 전체 이력(`--log-opts=--all`) gitleaks 검사도 0건이다. 로컬 `main`은 옛 `master`(명세 커밋) 위치에 남아 있어 `origin/main`으로 옮기고 추적을 걸었다. `ci/T-008-ci-pipeline`의 main 위 rebase는 Step 10에서 한다.
+- D-331: T-008 Step 10 결과. PR #9 CI 전 잡 녹색, 버려지는 PR #10(lint)·#11(`lint:deps`)·#12(가짜 `sk-ant-` 키)은 각각 `Lint (3)`·`Lint layer rules (3)`·`Secret scan (5)`에서 실패해 집계 `ci`가 빨강이었고 닫은 뒤 브랜치를 지웠다. `main`에 ruleset `main-protection`(PR 필수·승인 0명·squash만, 필수 검사 `ci` strict, force push·삭제 금지, 우회 없음)을 걸었다. 작업 파일 `close/` 이동은 PR #9에 넣어 squash merge하며, squash 해시는 작업 파일 안에 적을 수 없어(머지 전에는 미정) `main` 이력과 Step 11 기록에 남긴다.
