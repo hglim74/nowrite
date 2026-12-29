@@ -405,6 +405,7 @@ nowrite/
 │       ├── infra/
 │       │   ├── redis.ts                # ioredis 연결 팩토리(BullMQ용, blocking용 분리)
 │       │   ├── logger.ts               # pino 인스턴스, redact 설정
+│       │   ├── heartbeat.ts            # 워커 하트비트 키·주기·TTL·기록(12-nfr 8.2)
 │       │   └── events.ts               # publishEvent(XADD), readEvents(XREAD)
 │       ├── http/
 │       │   ├── route.ts                # withRoute(): 세션·zod·에러→HTTP 매핑·requestId
@@ -431,6 +432,7 @@ nowrite/
 │       │   ├── queue.ts                # 큐 이름·enqueue()·jobs 행 생성(도메인이 import 가능한 유일한 파일)
 │       │   ├── payloads.ts             # 작업 종류별 zod 페이로드 스키마
 │       │   ├── registry.ts             # 작업 종류 → 핸들러 매핑
+│       │   ├── runtime.ts              # 큐별 Worker 생성·하트비트·정상 종료(01 5.3)
 │       │   ├── reconciler.ts           # queued 행 재등록(60초 주기)
 │       │   ├── context/                # 생성 맥락 조립(Step 10)
 │       │   │   ├── document-context.ts
