@@ -12,6 +12,10 @@
 
 # testing
 /coverage
+# Playwright 산출물(14 7.1)
+/test-results/
+/playwright-report/
+/blob-report/
 
 # next.js
 /.next/
