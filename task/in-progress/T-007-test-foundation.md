@@ -26,10 +26,10 @@ branch: test/T-007-test-foundation
   - 추적성 검사·커버리지 강제는 T-607
 
 ## 완료 조건
-- [ ] `pnpm test && pnpm test:integration && pnpm test:e2e`가 모두 종료 코드 0
-- [ ] 단위 테스트에서 `new pg.Pool()`을 호출하면 예외
-- [ ] `LLM_PROVIDER=anthropic`으로 테스트를 실행하면 즉시 실패
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] `pnpm test && pnpm test:integration && pnpm test:e2e`가 모두 종료 코드 0 — 2026-12-29 한 줄 실행 종료 코드 0: unit 14파일·118개, integration 1파일·7개, E2E(Chromium) 2개
+- [x] 단위 테스트에서 `new pg.Pool()`을 호출하면 예외 — `no-io.test.ts` `T-007② D-179 단위 테스트에서 new pg.Pool() → [no-io] 예외` 통과(Client·Redis·Cluster·net.connect 포함 4개)
+- [x] `LLM_PROVIDER=anthropic`으로 테스트를 실행하면 즉시 실패 — `pnpm test`·`test:integration`·`test:e2e` 모두 globalSetup의 `[assert-fake] fake가 아닌 공급자: LLM_PROVIDER=anthropic`으로 테스트 파일 실행 전 종료 코드 1
+- [x] 0.1 공통 완료 조건(DoW) 6개 — format:check·lint·typecheck·test·build 통과, 새 테스트 이름에 추적 ID 있음, skip·only 없음, 명세 동기화(D-300~D-314), 새 환경 변수 없음(Redis 접두는 헬퍼, D-180), 커버리지 임계값은 T-607 전이라 경고만. PR·머지는 PR 단계에서
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 2.1 단계 10, 2.3 T-007
@@ -39,3 +39,4 @@ branch: test/T-007-test-foundation
 ## 작업 기록
 - 2026-12-29 시작 / PR #번호 / 머지 커밋 해시
 - 2026-12-29 명세 갱신: 14 2.1·2.2·7.1, 01 4장·8.1, 15 2.2 (D-300~D-314)
+- 2026-12-29 전체 검증(`REDIS_URL=redis://localhost:6380/0`, D-277): 완료 조건 ①~③ 통과, `vitest.llm.config.ts` 실행 종료 코드 0(테스트 0개), `.env`·`.next/`·`dist/`·`test-results/`는 무시 목록에 있음.
