@@ -34,4 +34,4 @@ branch: feat/T-004-infra-http-skeleton
 - spec/12-nfr.md 7.1
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-29 시작 / PR #번호 / 머지 커밋 해시
