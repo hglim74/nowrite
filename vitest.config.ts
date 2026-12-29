@@ -24,7 +24,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'json', 'html'],
-      include: ['src/**'],
+      include: ['src/**/*.{ts,tsx}'],
       reportsDirectory: 'coverage',
     },
     projects: [
