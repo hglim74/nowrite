@@ -2,7 +2,7 @@
 
 > 이 문서는 기획안 6장의 7개 주요 화면과 보조 화면(로그인·총 회차 조정)의 라우트, 레이아웃(텍스트 와이어프레임), 구성 컴포넌트, 호출 API, 표시 데이터, 로딩·빈·오류·권한(게이트 닫힘) 상태, 버튼 활성 규칙, 비동기 작업 진행 표시, 클라이언트 상태 관리 방식을 확정한다. 프론트엔드 개발은 이 문서만 보고 화면 단위로 착수할 수 있어야 한다.
 > 상태·가드는 `02-state-machines`(Step 3), 화면 기능 규칙은 `03-fr-project-documents`(Step 4)·`04-fr-episodes`(Step 5)·`05-fr-plan-revision`(Step 6)·`06-fr-copyright`(Step 7), 엔드포인트·SSE 계약은 `08-api`(Step 9)를 따른다. 엔드포인트는 08의 ID(`P-01`, `D-10`, `E-16`, `R-05`, `C-08`, `J-03`, `S-01` …)로 적는다.
-> 이 문서에서 새로 정한 기본값은 `decisions.md` D-150~D-163에 기록했다.
+> 이 문서에서 새로 정한 기본값은 `decisions.md` D-150~D-163에 기록했다. 12-nfr 11장 인계(`/usage` 화면·월 예산·워커 배너·데이터 처리 섹션·외부 전송 고지·로그아웃 시 임시본 삭제)는 T-010에서 반영했다(D-243).
 
 ---
 
@@ -58,8 +58,10 @@
 | S7-D | `/projects/{projectId}/reviews/{reportId}` | `…/reviews/[reportId]/page.tsx` | 보고서 상세 | 7 | C-02 | 〃 |
 | S8 | `/projects/{projectId}/plan-revisions` | `…/plan-revisions/page.tsx` | 총 회차 조정 이력 | (보조) | R-03 | 〃 |
 | S8-D | `/projects/{projectId}/plan-revisions/{revisionId}` | `…/plan-revisions/[revisionId]/page.tsx` | 조정 전후 비교·검토 | (보조) | R-04 | 〃 |
+| U | `/usage?tab=usage\|ops&from=&to=&range=` | `(app)/usage/page.tsx` | 사용량·운영(5.10) | (보조, 12-nfr 3.6·8.4) | A-05(사용량 탭) / A-06(운영 탭) | 없음 |
 | — | 루트 `/` | `app/page.tsx` | `/projects`로 리다이렉트 | — | — | — |
 
+- `/usage`는 프로젝트에 속하지 않는 전역 화면이다. 상단 내비 "사용량" 링크(S1 머리글·2.3 `ProjectHeader`)로 연다(12-nfr 3.6, D-167).
 - 06 FR-480의 가칭 경로 `/review-log`는 `01-architecture` 트리의 `reviews`로 확정한다(D-150). API 경로(`/api/projects/{id}/review-log/…`)는 08 그대로다.
 - 모달·시트는 별도 라우트를 두지 않고 URL 검색 파라미터로 연다: 프로젝트 설정 `?panel=settings`, 총 회차 조정 요청 `?planRevision=new&newTotal=`, diff `?compare=<leftVersionId>,<rightVersionId>`. 새로 고침·뒤로 가기에서 같은 모달이 다시 열린다.
 - 세션이 없으면 `(app)/layout.tsx`의 `requireOwner`가 `/login?next=<원래 경로>`로 리다이렉트한다(`01-architecture` 4장).
@@ -86,12 +88,14 @@ flowchart LR
     S2 -->|"조정 배너"| S8D["조정 비교·검토"]
     S8["조정 이력"] --> S8D
     S8D -->|"④ 재구성하기"| S3
+    S1 -->|"사용량"| U["사용량·운영"]
+    S2 -->|"머리글 비용 요약"| U
 ```
 
 ### 2.3 프로젝트 공통 레이아웃(`[projectId]/layout.tsx`)
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────┐
-│ NoWrite ▸ 귀환한 검성의 복수 (무협)                     [프로젝트 설정] [⋯ 보관]   │  ← ProjectHeader
+│ NoWrite ▸ 귀환한 검성의 복수 (무협)            [사용량] [프로젝트 설정] [⋯ 보관]   │  ← ProjectHeader
 │ [문서 보드] [회차 12/100] [상태 기록] [검토 기록] [총 회차 조정]        ● 실시간 연결 │  ← ProjectNav + 연결 표시
 ├────────────────────────────────────────────────────────────────────────────────────┤
 │ ⚠ (배너 영역: 2.4 우선순위로 최대 3개, 넘으면 "알림 n개 더" 펼침)                   │  ← BannerStack
@@ -102,6 +106,7 @@ flowchart LR
 - 레이아웃은 `ProjectEventsProvider`(9.1)로 SSE(S-01)를 탭당 1개 연다. 프로젝트 하위 화면 사이를 이동해도 연결은 유지된다.
 - "회차 12/100"은 진행 중 회차 번호(`lockedCount + 1`, 마지막 회차 확정 후에는 "회차 완결")/총 회차다.
 - 연결 표시: 연결됨 "● 실시간 연결"(초록), 재연결 중 "◐ 다시 연결 중"(노랑), 30초 이상 끊김 "○ 실시간 연결 끊김 · 10초마다 확인 중"(회색, 9.4-6).
+- 워커 확인: 레이아웃이 60초마다(SSE 재연결 시에도) A-04 `/api/health`를 조회해 `worker = "missing"`이면 배너 2를 띄운다(12-nfr 8.2, NFR-701). 503이면 워커 판단을 보류하고 다음 확인을 기다린다(DB·Redis 오류는 다른 요청의 4.3 처리로 드러난다).
 - "⋯" 메뉴: "보관"(활성 작업이 있으면 비활성 + 이유 "진행 중인 작업 n개가 끝난 뒤 보관할 수 있습니다"), 보관 프로젝트면 "보관 해제".
 
 ### 2.4 배너 우선순위
@@ -110,17 +115,20 @@ flowchart LR
 | 순위 | 배너 | 조건 | 문구(원본 FR) | S2 | S3 | S4 | S5 | S6 | S7 | S8 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 보관 | `project.archivedAt ≠ null` | "보관된 프로젝트 — 읽기 전용" + [보관 해제](03 FR-108) | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| 2 | 실시간 끊김 | SSE 30초 이상 미연결 | "실시간 연결이 끊겨 10초마다 상태를 확인합니다." + [다시 연결] | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| 3 | 회차 조정 반영 중 | ④ 또는 ⑤ `stale_reason = plan_revision` | 05 FR-340 문구 + [④ 재구성하기]/[⑤ 재구성하기] | ○ | ○ | ○ | ○ | — | — | ○ |
-| 4 | 조정안 진행 | `activePlanRevision ≠ null` | `generating`: "총 회차 조정안을 만드는 중입니다" + [취소] / `proposed`: "총 회차 조정안 검토 대기(100화 → 120화)" + [검토하기](03 FR-150, 05 FR-330) | ○ | — | ○ | — | — | — | ○ |
-| 5 | 집필 게이트 | 03 FR-151 3종 | 열림/닫힘/일시 정지 문구 | ○ | — | ○ | ○(닫힘일 때만) | — | — | — |
-| 6 | 상태 기록 | `storyState.pendingFor ≠ null` 또는 `failed ≠ null` | "12화 요약·상태 기록 갱신 중…" / "12화 요약 생성에 실패했습니다(오류 요약). 13화를 시작하려면 다시 실행하세요" + [요약 다시 실행](04 FR-254) | — | — | ○ | ○ | ○ | — | — |
-| 7 | 회차 작업 중 문서 승인 불가 | 어떤 회차가 `generating`/`checking` | "12화 작업이 끝난 뒤 문서를 승인할 수 있습니다"(04 FR-223) | ○ | ○ | — | — | — | — | ○ |
-| 8 | 입력 필터 경고 | `inputFilter.verdict = warn` ∧ 숨기지 않음 | 06 FR-412 보드 배너 + [프로젝트 설정에서 수정] [이 결과 숨기기] | ○ | — | — | — | — | — | — |
-| 9 | 떡밥 지연 | `overdueForeshadowingCount ≥ 1` | "떡밥 지연 n건" 링크 → S6 떡밥 탭(04 FR-261) | — | — | ○ | — | — | — | — |
+| 2 | 작업 처리기 응답 없음 | A-04 `worker = "missing"`(2.3 워커 확인) | "작업 처리기가 응답하지 않습니다. 생성·검사가 진행되지 않습니다."(12-nfr 8.2, NFR-701) | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| 3 | 실시간 끊김 | SSE 30초 이상 미연결 | "실시간 연결이 끊겨 10초마다 상태를 확인합니다." + [다시 연결] | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| 4 | 회차 조정 반영 중 | ④ 또는 ⑤ `stale_reason = plan_revision` | 05 FR-340 문구 + [④ 재구성하기]/[⑤ 재구성하기] | ○ | ○ | ○ | ○ | — | — | ○ |
+| 5 | 조정안 진행 | `activePlanRevision ≠ null` | `generating`: "총 회차 조정안을 만드는 중입니다" + [취소] / `proposed`: "총 회차 조정안 검토 대기(100화 → 120화)" + [검토하기](03 FR-150, 05 FR-330) | ○ | — | ○ | — | — | — | ○ |
+| 6 | 집필 게이트 | 03 FR-151 3종 | 열림/닫힘/일시 정지 문구 | ○ | — | ○ | ○(닫힘일 때만) | — | — | — |
+| 7 | 상태 기록 | `storyState.pendingFor ≠ null` 또는 `failed ≠ null` | "12화 요약·상태 기록 갱신 중…" / "12화 요약 생성에 실패했습니다(오류 요약). 13화를 시작하려면 다시 실행하세요" + [요약 다시 실행](04 FR-254) | — | — | ○ | ○ | ○ | — | — |
+| 8 | 회차 작업 중 문서 승인 불가 | 어떤 회차가 `generating`/`checking` | "12화 작업이 끝난 뒤 문서를 승인할 수 있습니다"(04 FR-223) | ○ | ○ | — | — | — | — | ○ |
+| 9 | 입력 필터 경고 | `inputFilter.verdict = warn` ∧ 숨기지 않음 | 06 FR-412 보드 배너 + [프로젝트 설정에서 수정] [이 결과 숨기기] | ○ | — | — | — | — | — | — |
+| 10 | 떡밥 지연 | `overdueForeshadowingCount ≥ 1` | "떡밥 지연 n건" 링크 → S6 떡밥 탭(04 FR-261) | — | — | ○ | — | — | — | — |
+| 11 | 월 예산 | `LLM_MONTHLY_BUDGET_USD > 0` ∧ 이번 달(KST 1일 00:00부터) 추정 비용 ≥ 예산의 80% | "이번 달 추정 비용이 예산의 80%($160.00)에 도달했습니다"(12-nfr 3.6). 100% 도달 후에는 같은 형식으로 비율·금액만 바꾼다. 작업 등록은 막지 않는다(D-168). 링크 → `/usage` | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 
-- 배너 색: 1·2 회색, 3·4·5(닫힘·일시 정지)·6(진행)·7 파랑 계열 정보, 6(실패)·8·9 주황 경고, 5(열림) 초록. 각 배너는 아이콘 + 문구 + 버튼이며 `role="status"`(실패·경고는 `role="alert"`).
+- 배너 색: 1·3 회색, 4·5·6(닫힘·일시 정지)·7(진행)·8 파랑 계열 정보, 2·7(실패)·9·10·11 주황 경고, 6(열림) 초록. 각 배너는 아이콘 + 문구 + 버튼이며 `role="status"`(실패·경고는 `role="alert"`).
 - 입력 필터 배너 숨기기는 서버에 저장해야 하지만(06 FR-412) 08에 엔드포인트가 없다. 이 문서는 `PUT /api/projects/{projectId}/input-filter/dismissal { reportId }`(P-09, 200 `{ project }`)와 `Project.inputFilter.dismissed: boolean`(최신 보고서 ID = 숨긴 보고서 ID)을 전제로 하고 08·07 개정으로 인계한다(D-156). 개정 전에는 [이 결과 숨기기] 버튼을 숨기고 배너는 항상 표시한다.
+- 월 예산 배너(11)의 값은 `(app)/layout.tsx` 서버 컴포넌트가 이번 달 `jobs.usage` 합계(A-05와 같은 집계)와 `LLM_MONTHLY_BUDGET_USD`로 계산해 넘긴다(08에 별도 필드 없음, D-243). 이 배너는 프로젝트 밖 화면(S1·U)에도 같은 `BannerStack`으로 맨 위에 표시한다. 웹훅 알림(80%·100% 각 1회)은 reconciler 담당이다(12-nfr 8.3, 09 5장).
 
 ---
 
@@ -159,7 +167,7 @@ flowchart LR
 | 404(패널 안 부가 조회, 예: E-20 요약 없음) | 클라이언트 | 패널 안 "아직 {요약}이 없습니다." 빈 상태로 표시(오류로 보지 않음) |
 | 5xx·네트워크 오류(첫 조회) | 서버/클라이언트 | `error.tsx`: "화면을 불러오지 못했습니다. (요청 ID: 0194…)" + [다시 시도](`reset()`) |
 | 5xx·네트워크 오류(재조회) | 클라이언트 | 기존 데이터 유지 + 상단 경고 줄 "최신 상태를 불러오지 못했습니다 · 다시 시도" |
-| 503(헬스체크) | — | UI에서 직접 호출하지 않음 |
+| 503(헬스체크 A-04) | 프로젝트 레이아웃(2.3) | 오류 화면을 띄우지 않고 워커 배너 판단만 보류(다음 60초 확인) |
 
 - GET 자동 재시도: 네트워크 오류·5xx만 최대 2회(1초·3초 간격). 4xx는 재시도하지 않는다(10.3).
 - 오류 화면에는 응답의 `requestId`를 복사 버튼과 함께 보여 준다(지원 문의용).
@@ -196,7 +204,7 @@ flowchart LR
 **목적**: 소유자의 프로젝트를 카드로 보고 열거나 새로 만든다(03 FR-104).
 
 ```
-┌ NoWrite                                                         [로그아웃] ┐
+┌ NoWrite                                                [사용량] [로그아웃] ┐
 │ 내 프로젝트                                          [+ 새 프로젝트]       │
 │ [진행 중 (2)] [보관됨 (1)]                                                │
 │ ┌─────────────────────────┐ ┌─────────────────────────┐                  │
@@ -214,7 +222,8 @@ flowchart LR
 | 컴포넌트 | `ProjectListTabs`, `ProjectCard`(`components/project/project-card.tsx`), `GateLabelBadge`, `LoadMoreButton` |
 | API | P-02(`archived=false\|true`, `limit=50`, `cursor`), A-02(로그아웃) |
 | 표시 데이터 | `ProjectCard`: `title`, `genreTemplate` 라벨(6.7), `totalEpisodes`, `lockedCount`, "승인 {approvedDocumentCount}/6", `gateLabel`(`writable` "집필 가능" 초록 ✓ / `planning` "기획 중" 회색 ◔ / `paused` "집필 일시 정지" 주황 ⏸), `activeJobCount ≥ 1`이면 "작업 n개", `updatedAt` 상대 시간 |
-| 상호작용 | 카드 전체가 링크(→ S2). 탭 전환은 `?tab=` 변경. "더 보기"는 `useInfiniteQuery` 다음 커서. 갱신은 창 포커스 + 30초 간격 재조회(D-114) |
+| 상호작용 | 카드 전체가 링크(→ S2). 탭 전환은 `?tab=` 변경. "더 보기"는 `useInfiniteQuery` 다음 커서. 갱신은 창 포커스 + 30초 간격 재조회(D-114). 머리글 [사용량] → U(5.10). 맨 위에 월 예산 배너(2.4 순위 11)만 표시 |
+| 로그아웃 | [로그아웃] → A-02(204) 후 클라이언트가 `localStorage`의 `nowrite:draft:*`와 `sessionStorage['nowrite:wizard']`를 지우고 `/login`으로 이동한다(12-nfr 9.3). 401 세션 만료 때는 복원용으로 임시본을 유지한다(4.3·9.6) |
 
 | 화면 상태 | 정의 |
 |---|---|
@@ -245,6 +254,7 @@ flowchart LR
 | 컴포넌트 | `WizardStepper`, `GenreTemplateCards`(4장, 장르 설명 2~3문장·대표 관습 3개·추천 키워드 10개는 `src/server/llm/genre-templates/`의 공개 메타를 서버 컴포넌트가 props로 전달, D-92), `ChipInput`(Enter·쉼표로 추가, × 삭제, 대소문자 무시 중복 제거), `NumberField`(천 단위 쉼표 표시·전송 시 제거), `AllowedRangeHint`(D-57 계산식 `src/lib/text/length-range.ts` 공용 함수), `CharCounterTextarea`("n/2,000"), `InputFilterHint`(06 FR-412 인라인 경고), `WizardSummaryTable` |
 | API | P-07(입력 필터 미리보기: 키워드·금지 요소 칩 추가 시, 제목·메모는 입력 정지 500ms 후 호출. 4,000자 상한), P-01(`Idempotency-Key` 포함) |
 | 검증 | 클라이언트는 서버와 같은 zod 스키마 `CreateProjectBody`(`src/server/domain/project/schemas.ts`를 클라이언트 번들에 포함 가능한 순수 모듈로 둠)로 단계별 필드를 검증한다. "다음" 활성 조건은 03 FR-101 표 그대로 |
+| 외부 전송 고지 | 1단계 하단에 `PrivacyNotice variant="summary"`로 요약 문구 "생성·검사를 위해 작품 설정과 원고가 Anthropic Claude API로 전송됩니다. 고유명사 충돌 검사는 이름만 웹 검색에 사용합니다. 자세한 내용은 설정 > 데이터 처리에서 확인하세요."를 표시한다(12-nfr 9.2 ①, 문구는 `src/lib/privacy/notice.ts`). 동의 기록은 저장하지 않는다(표시만) |
 | 임시 저장 | 단계 이동마다 `sessionStorage['nowrite:wizard']`에 입력값 저장, 새로 고침 시 복원, 201 성공 시 삭제(03 FR-101) |
 | 제출 | 6단계 "프로젝트 만들기": 입력 필터 발견 ≥ 1이면 전송 확인 모달(06 FR-412) → P-01 → 201이면 `router.replace('/projects/{id}')`. 400이면 첫 오류 필드의 단계로 이동해 필드 메시지 표시 |
 
@@ -260,7 +270,7 @@ flowchart LR
 
 ```
 ┌ (공통 레이아웃 2.3 + 배너 2.4) ──────────────────────────────────────────────────┐
-│ 귀환한 검성의 복수 · 무협                        승인 4/6 [■■■■□□]              │
+│ 귀환한 검성의 복수 · 무협   이번 달 $12.40 · 이 프로젝트 $3.10   승인 4/6 [■■■■□□] │
 │                                                                                  │
 │ ┌① 작품 기획서────────┐  ┌② 세계관 설정────────┐  ┌③ 인물 설정─────────┐      │
 │ │ ✓ 승인됨             │→ │ ✓ 승인됨             │→ │ ⟳ 재검토 필요       │      │
@@ -278,9 +288,9 @@ flowchart LR
 ```
 | 구분 | 내용 |
 |---|---|
-| 컴포넌트 | `BoardSummary`(제목·장르·`ApprovalProgress`), `DocumentBoard`(CSS grid 3×2 + SVG 의존 화살표 `DependencyArrows`), `DocumentCard`(`components/document/document-card.tsx`), `StatusBadge`, `VerdictBadge`, `JobProgress`(compact), `StaleNotice`(한 줄), `NextActionButton`, `ProjectSettingsSheet`(5.3.1), `PlanRevisionRequestDialog`(5.9.1, 배너에서 열림) |
+| 컴포넌트 | `BoardSummary`(제목·장르·`UsageSummaryChip`·`ApprovalProgress`), `DocumentBoard`(CSS grid 3×2 + SVG 의존 화살표 `DependencyArrows`), `DocumentCard`(`components/document/document-card.tsx`), `StatusBadge`, `VerdictBadge`, `JobProgress`(compact), `StaleNotice`(한 줄), `NextActionButton`, `ProjectSettingsSheet`(5.3.1), `PlanRevisionRequestDialog`(5.9.1, 배너에서 열림) |
 | API | P-03(`project.documents` 6개·`writingGate`·`activePlanRevision`·`storyState`·`inputFilter`), J-03(카드 "취소"), D-03(카드 "AI 생성": `{ mode: "generate" }`), D-08(카드 "검토 요청"), P-04·P-05·P-06·C-04·C-05(설정 시트), P-09(입력 필터 숨기기, D-156), E-17(배너 "요약 다시 실행") |
-| 표시 데이터 | 카드: 원문자 번호·이름(6.8), `status` 배지(6.1), "v{currentVersionNo} · 승인본 v{approvedVersionNo}"(승인본 없으면 "v{n}", 버전 없으면 "버전 없음"), `verdict` 배지(6.3), 구조 경고 수(`DocumentSummary`에 없으므로 D-02를 카드마다 부르지 않고 08 개정으로 `structureWarningCount` 추가 인계, D-157. 개정 전에는 표시 생략), `activeJob`(9.2 compact), `stale` 사유 한 줄(6.4), `updatedAt` 상대 시간, `nextAction` 버튼 |
+| 표시 데이터 | 머리글 비용 요약 `UsageSummaryChip`: "이번 달 ${usage.monthUsd} · 이 프로젝트 ${usage.totalUsd}"(12-nfr 3.6 표기, P-03 `project.usage`, 소수 둘째 자리), 클릭 → U(5.10). 카드: 원문자 번호·이름(6.8), `status` 배지(6.1), "v{currentVersionNo} · 승인본 v{approvedVersionNo}"(승인본 없으면 "v{n}", 버전 없으면 "버전 없음"), `verdict` 배지(6.3), 구조 경고 수(`DocumentSummary`에 없으므로 D-02를 카드마다 부르지 않고 08 개정으로 `structureWarningCount` 추가 인계, D-157. 개정 전에는 표시 생략), `activeJob`(9.2 compact), `stale` 사유 한 줄(6.4), `updatedAt` 상대 시간, `nextAction` 버튼 |
 | 다음 행동 | 서버 `nextAction` 값을 버튼으로 바꾼다: `generate` "AI 생성"(02 6.3/03 FR-150 첫 조건 순서를 서버가 이미 적용), `continue_edit` "이어서 편집", `submit` "검토 요청", `wait_check` "진행 중…"(비활성) + [취소], `review` "검토·승인"(→ S3), `resolve_block` "수정하기"(→ S3), `resolve_stale` "재검토"(→ S3), `none` "열기"(→ S3). 의존 미승인으로 생성 불가이면 `disabledReasons`가 없으므로 `dependencies[].status`로 "② 승인 후 가능"(비활성, 미승인 직접 의존 문서 번호 나열)을 만든다(03 FR-150 2행) |
 | 해소 순서 안내 | `stale`·비승인 카드 중 `dependencies`가 모두 `approved`이면 "지금 처리할 수 있음"(파랑 점), 아니면 "{위상 순서상 첫 미승인 의존 문서} 해소 후 처리할 수 있습니다"(03 FR-142) |
 | 실시간 | `entity.updated(document|project)`·`job.*` 수신 → `['project', pid]` 무효화, 2초 이내 반영(AC-150-2) |
@@ -290,10 +300,10 @@ flowchart LR
 | 로딩 | 요약 줄 + 카드 6개 스켈레톤(같은 그리드) |
 | 빈 | 카드는 항상 6개(AC-105-2)라 목록 빈 상태 없음. 생성 직후(6종 모두 버전 없음)에는 ① 카드에 강조 테두리와 "여기서 시작하세요 — ① 작품 기획서를 AI로 생성합니다" 안내 |
 | 오류 | 404 → `not-found`, 그 외 4.3 |
-| 권한(게이트 닫힘) | ① 보관: 모든 카드 버튼 숨김(“열기”만), 설정 시트 읽기 전용, 배너 1. ② 게이트 닫힘: 배너 5(03 FR-151 문구), 카드는 각자 상태대로. ③ 의존 미승인: 카드 버튼 "② 승인 후 가능"(비활성). ④ 활성 작업: 카드 "진행 중…" + [취소]. ⑤ 회차 작업 실행 중: 배너 7, `in_review` 카드의 "검토·승인"은 열 수 있으나 에디터에서 승인 버튼이 비활성 |
+| 권한(게이트 닫힘) | ① 보관: 모든 카드 버튼 숨김(“열기”만), 설정 시트 읽기 전용, 배너 1. ② 게이트 닫힘: 배너 6(03 FR-151 문구), 카드는 각자 상태대로. ③ 의존 미승인: 카드 버튼 "② 승인 후 가능"(비활성). ④ 활성 작업: 카드 "진행 중…" + [취소]. ⑤ 회차 작업 실행 중: 배너 8, `in_review` 카드의 "검토·승인"은 열 수 있으나 에디터에서 승인 버튼이 비활성 |
 
 #### 5.3.1 프로젝트 설정 시트(`?panel=settings`)
-오른쪽 시트(너비 480px, 768px 미만 전체 화면). 섹션 5개.
+오른쪽 시트(너비 480px, 768px 미만 전체 화면). 섹션 6개.
 
 | 섹션 | 필드·동작 | API | 규칙 |
 |---|---|---|---|
@@ -302,6 +312,7 @@ flowchart LR
 | 분량 | 1회 분량 min·max, 허용 오차 + 허용 범위 실시간 표시 | P-04 | "다음 본문 생성부터 적용됩니다" 안내 |
 | 총 회차 | 숫자 입력 | P-04 | `documents[④].currentVersionNo = null ∧ documents[⑤].currentVersionNo = null ∧ ④⑤ activeJob = null`일 때만 입력 가능. 아니면 입력 비활성 + "④ 전체 구성이 작성된 뒤에는 총 회차 조정 기능으로 변경하세요." + [총 회차 조정](→ 5.9.1)(03 FR-107) |
 | 저작권 검사 | 경고 기준·차단 기준, [전역 기본값(20/50)으로 되돌리기], 차단 기준을 기본값보다 올리면 06 FR-442 경고 문구 | C-04, C-05 | 별도 [저장] 버튼(엔드포인트가 다름). 변경 이력 링크 → S7 설정 변경 이력 탭 |
+| 데이터 처리 | 외부 전송 범위 전문(12-nfr 9.1 표: 수신자·보내는 데이터·작업·보내지 않는 데이터)과 고지 버전 `privacyNoticeVersion`. `EMBEDDING_PROVIDER=voyage`이면 Voyage 행을 더한다(서버 컴포넌트가 설정값을 props로 전달) | — | 읽기 전용, 저장 없음(12-nfr 9.2 ②③). 문구는 `src/lib/privacy/notice.ts`의 `PrivacyNotice variant="full"`. 보관 프로젝트에서도 표시 |
 
 - 저장: 섹션 1~4는 한 개의 [설정 저장] 버튼으로 **바뀐 필드만** P-04에 보내고 `baseSettingsRev = project.settingsRev`를 항상 넣는다(08 1.8, D-109). 응답 `staleDocuments`가 있으면 토스트 "① 작품 기획서가 재검토 필요 상태가 되었습니다".
 - 시트 상태: 로딩 — 시트 안 스켈레톤 / 빈 — 해당 없음 / 오류 — 409 `VERSION_CONFLICT` "다른 곳에서 설정이 바뀌었습니다. 최신 값을 불러온 뒤 다시 저장하세요" + [최신 값 불러오기], 422 `TOTAL_EPISODES_CHANGE_NOT_ALLOWED` 필드 아래 문구 / 권한 — 보관 프로젝트면 모든 입력 `readOnly`, 저장 버튼 숨김.
@@ -377,7 +388,7 @@ flowchart LR
 | 로딩 | 요약 바 + 표 10행 스켈레톤 |
 | 빈 | 회차 행은 생성 시 1~N화가 만들어지므로(D-33) 전체 빈 상태 없음. 필터 "확정" 결과 0행: "아직 확정한 회차가 없습니다." + [진행 중 회차로 이동](`focusNumber`) |
 | 오류 | 존재하지 않는 `page`(> `totalPages`) → 마지막 페이지로 `router.replace`. 그 외 4.3 |
-| 권한(게이트 닫힘) | ① 보관: 다음 행동은 "읽기"·"—"만, 배너 1. ② 게이트 닫힘: 배너 5, 진행 중 행 "집필 일시 정지"(비활성, AC-201-3). 목록 조회는 계속 가능(02 4.2). ③ 상태 기록 미완료: 배너 6, 다음 회차 "이전 회차 상태 기록 갱신 대기". ④ 순차 진행: 진행 중 회차 뒤 `pending` 행은 "—" |
+| 권한(게이트 닫힘) | ① 보관: 다음 행동은 "읽기"·"—"만, 배너 1. ② 게이트 닫힘: 배너 6, 진행 중 행 "집필 일시 정지"(비활성, AC-201-3). 목록 조회는 계속 가능(02 4.2). ③ 상태 기록 미완료: 배너 7, 다음 회차 "이전 회차 상태 기록 갱신 대기". ④ 순차 진행: 진행 중 회차 뒤 `pending` 행은 "—" |
 
 ### 5.6 ⑤ 회차 에디터 `/projects/{projectId}/episodes/{n}`
 **목적**: 회차 1개의 비트 작성·승인, 본문 생성·편집·재생성, 자동 검사 확인, 확정을 한 화면에서 한다(04 FR-202~254·270·271, 06 FR-472).
@@ -444,7 +455,7 @@ flowchart LR
 | 로딩 | 시점 선택기 + 표 10행 스켈레톤. 시점 변경 중에는 기존 표 유지 + 진행 막대 |
 | 빈 | 확정 회차 0: 시점 선택기 비활성("연재 시작 전(0화)"만), 안내 "아직 확정한 회차가 없어 ③④ 승인본 기준 시작 상태만 보여 줍니다." 인물 0명: "③ 인물 설정이 승인되면 인물이 표시됩니다." 떡밥 0개: "④ 전체 구성의 떡밥 목록이 비어 있습니다." 공개 정보 0개: "아직 공개된 정보가 없습니다." 설정 사전 0개: "②③이 승인되면 설정 사전이 만들어집니다." 검색 결과 0개: "‘{q}’와 일치하는 항목이 없습니다." |
 | 오류 | `asOf` > `latestAsOf`(404 `STORY_STATE_NOT_FOUND`) → `asOf` 파라미터를 지우고 최신 시점으로 `router.replace` + 토스트 "{n}화 시점 기록이 없어 최신 시점을 보여 줍니다". 검색어 51자는 입력 단계에서 막음(`maxLength=50`). 그 외 4.3 |
-| 권한(게이트 닫힘) | 조회 전용 화면이라 게이트·보관과 무관하게 모든 탭을 볼 수 있다. 상태 기록 갱신 중(배너 6)이면 시점 선택기 옆 "13화 기록 반영 대기" 표시 |
+| 권한(게이트 닫힘) | 조회 전용 화면이라 게이트·보관과 무관하게 모든 탭을 볼 수 있다. 상태 기록 갱신 중(배너 7)이면 시점 선택기 옆 "13화 기록 반영 대기" 표시 |
 
 ### 5.8 ⑦ 검토 기록 `/projects/{projectId}/reviews`
 **목적**: 프로젝트의 저작권 검사 보고서·승인 이력·기준값 변경 이력을 조회·검증·내보내기 한다(06 FR-480·481·471·491).
@@ -524,6 +535,37 @@ flowchart LR
 - API: R-04(`allowedActions`·`disabledReasons`), R-05(`selectedOptionId`·`reason`), R-06, R-07, D-06(④⑤ 버전 원문), J-03(`generating` 취소).
 - `generating`: 진행 표시(9.2, 단계 `preparing`→`generating`→`validating`→`saving`) + [취소]. `failed`: `failure.message` + [다시 요청]. 결과 버전이 없으면 diff 탭 "재구성 대기 — ④를 다시 승인하면 비교할 수 있습니다" + [④ 에디터 열기].
 - 상태: 로딩 — 헤더·막대 스켈레톤 / 빈 — 떡밥 0건 "영향 받는 떡밥이 없습니다", 옵션 0개(되돌리기) "되돌리기 조정은 압축안이 없습니다 — 조정 #12를 되돌립니다" / 오류 — 404 → `not-found`, 422 `PLAN_REVISION_OUTDATED`·`PLAN_REVISION_PREREQUISITE` 시 [거절하고 다시 요청] 버튼 함께 표시(05 FR-331) / 권한 — 7.5 승인 버튼 규칙, 보관이면 버튼 숨김.
+
+### 5.10 사용량·운영 `/usage?tab=usage|ops`
+**목적**: LLM 사용량·추정 비용과 운영 지표를 한 화면에서 본다(NFR-206·207·703, 12-nfr 3.6·8.4, D-167). 전역 화면이라 프로젝트 레이아웃·SSE가 없다.
+
+```
+┌ NoWrite ▸ 사용량                                       [사용량] [로그아웃] ┐
+│ ⚠ (월 예산 배너, 2.4 순위 11)                                              │
+│ [사용량] [운영]                                                            │
+│ 기간 ◉이번 달 ○지난달 ○직전 30일 ○사용자 지정 [2026-12-01]~[2026-12-29]    │
+│ ┌추정 비용 $48.20┐┌입력 1.2M┐┌출력 310K┐┌캐시 읽기 2.9M┐┌캐시 쓰기 640K┐┌웹 검색 85회┐ │
+│ 캐시 읽기 비율 68% · 회차 1편 비용 p50 $0.41 / p90 $0.63                   │
+│ (일별 막대 차트)                                                           │
+│ [프로젝트별] [작업 종류별] [모델별]  표                                    │
+│ 추정 비용입니다 · 가격표 20261228                                          │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+| 구분 | 내용 |
+|---|---|
+| 컴포넌트 | `UsageTabs`, `UsagePeriodPicker`, `UsageTotalsCards`, `UsageDailyChart`, `UsageBreakdownTable`(`groupBy` 전환), `OpsMetricsTable`, `OpsRangeSelect`(`components/usage/`) |
+| API | 사용량 탭: A-05를 같은 `from`·`to`로 `groupBy = day`(차트)·`project`·`jobType`·`model`(표) 호출. 운영 탭: A-06(`range = 7d` 기본, 24h·30d 선택) |
+| 사용량 탭 표시 | 12-nfr 3.6 "`/usage` 화면 내용" 그대로: 기간 선택(이번 달 기본, 지난달, 직전 30일, 사용자 지정, KST 날짜), 합계 카드(추정 비용, 입력·출력·캐시 읽기·캐시 쓰기 토큰, 웹 검색 횟수 = `totals`), 표 3종(프로젝트별·작업 종류별·모델별 `rows[]`), 일별 막대 차트, 캐시 읽기 비율(`cacheReadRatio`), 회차 1편 비용 p50/p90(`episodeCost`, NFR-201), 가격표 버전(`pricingVersions[]`)과 "추정 비용" 고지. `unpricedJobs ≥ 1`이면 고지 옆에 가격 미확인 작업 건수를 표시 |
+| 운영 탭 표시 | 12-nfr 8.4 지표 14개 표(지표·값·관련 NFR). 불합격 지표는 빨강, 표본 20건 미만은 회색 "보류"(12-nfr 0.3). 6·7번(큐 상태·마지막 하트비트)은 A-04와 같은 하트비트 값 |
+| 프롬프트 변경 확인 | 배포 전 인젝션 회귀 `pnpm test:llm-injection`은 PR 단계 검사(10 10.3-6, 12-nfr 5.6)라 화면에 결과를 두지 않는다. 배포 후 7일 비교(12-nfr 8.5)는 운영 탭 지표를 원천으로 하되, A-06에 프롬프트 버전 필터가 없어 버전별 분리는 12-nfr 8.5 운영 절차를 따른다 |
+| 상호작용 | 탭·기간·`range`는 URL 검색 파라미터. `from > to`는 클라이언트에서 막고 필드 오류 "시작일이 종료일보다 늦습니다" 표시 |
+
+| 화면 상태 | 정의 |
+|---|---|
+| 로딩 | 합계 카드 6개·차트·표 스켈레톤(운영 탭은 표 스켈레톤) |
+| 빈 | 기간 안 작업 0건: 합계 카드 0 표시 + 차트·표 자리에 "이 기간에 사용 기록이 없습니다". 운영 탭 지표는 "보류" |
+| 오류 | 400 `VALIDATION_ERROR` → 기간 필드 오류, 그 외 4.3 |
+| 권한(게이트 닫힘) | 게이트·보관 개념 없음. 세션 만료 → 로그인(4.3) |
 
 ---
 
@@ -746,7 +788,7 @@ flowchart LR
 | 순서 | 서버는 `entity.updated`를 `job.succeeded`보다 먼저 보낸다(08 5.3). 클라이언트는 각 이벤트를 받는 즉시 처리하고 무효화는 16ms 안의 같은 키를 한 번으로 묶는다 |
 | `resync` | 그 프로젝트의 쿼리 전부 무효화: 키 2번째 값이 `pid`인 쿼리(`['project', pid]`, `['episodes', pid, …]` 등) + `['plan-revision', …]`·`['copyright-report', …]` 접두 키. `['version', …]`(불변 원문)은 제외 |
 | 오류·재연결 | 브라우저 자동 재연결(`retry: 3000`). `error` 3회 연속 → A-03 호출: 401이면 로그인 이동(4.3), 아니면 `close()` 후 3→6→12→30초(상한) 백오프로 새 연결. `open` 성공 시 J-02(`active=true`)와 현재 화면 쿼리 1회 재조회 |
-| 대체 폴링 | 30초 이상 미연결 동안 활성 작업이 있는 화면은 10초 간격 J-01 폴링, 배너 2 표시(08 5.5-6) |
+| 대체 폴링 | 30초 이상 미연결 동안 활성 작업이 있는 화면은 10초 간격 J-01 폴링, 배너 3 표시(08 5.5-6) |
 | 연결 상태 공유 | `useProjectEventsStatus()` → `'connected' \| 'reconnecting' \| 'offline'`(2.3 연결 표시, 7.1-2) |
 
 ### 9.2 진행 표시(`JobProgress`, `components/common/job-progress.tsx`)
@@ -780,7 +822,7 @@ flowchart LR
 - 다른 탭이 시작한 작업의 완료도 알린다(같은 프로젝트 SSE이므로). 단 `status = canceled` 토스트는 취소를 요청한 탭만 띄운다(탭 메모리의 `cancelRequestedJobIds`).
 
 ### 9.5 입력 필터 진행
-프로젝트 생성·설정 변경 후 `input_filter` 작업은 보드에 진행 표시를 하지 않는다(진행 비차단, D-56). 완료 시 `entity.updated(project)`로 `inputFilter`가 갱신되어 배너 8이 나타난다.
+프로젝트 생성·설정 변경 후 `input_filter` 작업은 보드에 진행 표시를 하지 않는다(진행 비차단, D-56). 완료 시 `entity.updated(project)`로 `inputFilter`가 갱신되어 배너 9가 나타난다.
 
 ### 9.6 편집 중 새 버전 도착·충돌
 | 상황 | 동작 |
@@ -788,7 +830,7 @@ flowchart LR
 | 에디터가 저장된 상태(변경 없음)에서 `entity.updated`로 새 버전 | 재조회 결과로 편집 내용 자동 교체, 토스트 "새 버전 v6을 불러왔습니다" |
 | 저장하지 않은 변경이 있는 상태에서 새 버전 | 편집 내용을 바꾸지 않고 상단 경고 줄 "다른 곳에서 새 버전 v6이 저장되었습니다" + [비교](내 편집 ↔ v6 diff, 클라이언트 텍스트끼리 비교) [내 편집 버리고 최신 불러오기]. 이 상태에서 저장하면 서버가 `baseVersionId` 불일치로 409 `VERSION_CONFLICT`를 주므로 저장 버튼 이유 "최신 버전을 확인한 뒤 저장하세요" |
 | 저장 응답 409 `VERSION_CONFLICT` | 충돌 모달: 내 편집 ↔ `details.currentVersionNo` 버전 diff, [내 편집을 최신 버전 위에 다시 적용](편집 내용 유지 + `baseVersionId`를 최신으로 바꿔 다시 저장 가능 상태) [최신 내용 불러오기](편집 폐기, 임시본은 남김) |
-| 임시 저장(localStorage) | 키 `nowrite:draft:doc:{pid}:{docType}`, `nowrite:draft:beats:{pid}:{n}`, `nowrite:draft:body:{pid}:{n}`. 값 `{ baseVersionId, content \| beats \| segments, savedAt }`. 변경이 있을 때 5초마다 저장, 저장 성공 시 삭제, 7일 지난 임시본은 앱 시작 시 삭제. 다시 열 때 임시본이 있으면 "저장하지 않은 편집 내용이 있습니다(14:05 임시 저장). 복원할까요?" [복원] [버리기]; `baseVersionId`가 현재와 다르면 "v3 기준 임시본입니다(현재 v5)" + [비교] 추가. `QuotaExceededError`면 1회 경고 "브라우저 저장 공간이 부족해 임시 저장을 하지 못했습니다" |
+| 임시 저장(localStorage) | 키 `nowrite:draft:doc:{pid}:{docType}`, `nowrite:draft:beats:{pid}:{n}`, `nowrite:draft:body:{pid}:{n}`. 값 `{ baseVersionId, content \| beats \| segments, savedAt }`. 변경이 있을 때 5초마다 저장, 저장 성공 시 삭제, 7일 지난 임시본은 앱 시작 시 삭제. 다시 열 때 임시본이 있으면 "저장하지 않은 편집 내용이 있습니다(14:05 임시 저장). 복원할까요?" [복원] [버리기]; `baseVersionId`가 현재와 다르면 "v3 기준 임시본입니다(현재 v5)" + [비교] 추가. `QuotaExceededError`면 1회 경고 "브라우저 저장 공간이 부족해 임시 저장을 하지 못했습니다". 명시적 로그아웃(A-02) 때는 모두 지운다(5.1, 12-nfr 9.3) |
 | 페이지 이탈 | 변경이 있으면 `beforeunload` 경고, 앱 내 이동은 확인 모달(03 FR-124, 04 FR-204) |
 
 ---
@@ -830,6 +872,9 @@ flowchart LR
 | `['copyright-settings', pid]` | C-04 | 60초 | `entity.updated(copyright_settings)` |
 | `['review-log-summary', pid]` | C-07 | 60초 | `job.succeeded(copyright_check)`, `entity.updated(copyright_settings\|document\|episode)` |
 | `['export', pid, exportId]` | C-09 | 0 | `entity.updated(review_log_export)`, `job.*(review_log_export)` |
+| `['usage', { from, to, groupBy }]` | A-05 | 60초 | 없음(전역 화면, SSE 없음) |
+| `['ops-metrics', range]` | A-06 | 60초(서버 캐시 60초와 같음) | 없음 |
+| `['health']` | A-04 | 0 + 60초 간격 재조회(2.3) | SSE 재연결 시 재조회 |
 | `['jobs', pid, { active: true }]` | J-02 | 30초 | 모든 `job.*` |
 | `['job', jobId]` | J-01 | 0 | 대체 폴링(9.1)에서만 사용 |
 
@@ -880,7 +925,9 @@ flowchart LR
 | `InstructionInput` | `common/instruction-input.tsx` | `maxLength`(4,000/2,000), `placeholder`, `onSubmit` — 카운터 + `InputFilterHint` + 전송 확인 모달 | S3, S5, 5.9.1 |
 | `ConfirmDialog` | `common/confirm-dialog.tsx` | `title`, `body`, `confirmLabel`, `destructive` | 전역 |
 | `ActionButton` | `common/action-button.tsx` | `action`, `allowedActions`, `disabledReasons`, `clientReason?`, `hidden?`, `onClick` — 7.1 규칙 구현 | S3, S5, S8-D |
-| `BannerStack` / `Banner` | `common/banner-stack.tsx` | `screen`(2.4 포함 여부), 배너 데이터 | 프로젝트 레이아웃 |
+| `BannerStack` / `Banner` | `common/banner-stack.tsx` | `screen`(2.4 포함 여부), 배너 데이터 | 프로젝트 레이아웃, S1·U(월 예산 배너만) |
+| `PrivacyNotice` | `common/privacy-notice.tsx` | `variant: 'summary'\|'full'`, `embeddingProvider`(문구는 `src/lib/privacy/notice.ts`) | S1-W 1단계, S2 시트 "데이터 처리" |
+| `UsageSummaryChip` | `usage/usage-summary-chip.tsx` | `usage: { monthUsd, totalUsd }` | S2 |
 | `ChipInput` | `common/chip-input.tsx` | `value`, `max`, `maxItemLength`, `suggestions?` | S1-W, S2 시트 |
 | `CharCounter` | `common/char-counter.tsx` | `value`, `max`, `mode: 'codepoints'\|'chars'` | 입력란 전반 |
 | `LengthIndicator` | `episode/length-indicator.tsx` | `charCount`, `allowedRange`, `target` | S5, S4 |
@@ -892,7 +939,7 @@ flowchart LR
 | `DocLabel` / `EpisodeLabel` | `common/labels.tsx` | `docType` / `number`, `versionNo?` | 전역 |
 
 - shadcn/ui 기본 컴포넌트(`button`, `dialog`, `alert-dialog`, `sheet`, `tabs`, `table`, `tooltip`, `dropdown-menu`, `popover`, `select`, `checkbox`, `radio-group`, `input`, `textarea`, `progress`, `skeleton`, `badge`, `sonner`)는 `src/components/ui/`에 복사해 쓴다.
-- 도메인 컴포넌트는 `components/{project,document,episode,story-state,copyright,plan-revision}/`에 둔다(`01-architecture` 4장).
+- 도메인 컴포넌트는 `components/{project,document,episode,story-state,copyright,plan-revision,usage}/`에 둔다(`01-architecture` 4장).
 
 ---
 
@@ -943,9 +990,9 @@ flowchart LR
 | 화면 | 조회 | 변경 | SSE |
 |---|---|---|---|
 | L 로그인 | A-03 | A-01 | — |
-| S1 프로젝트 목록 | P-02 | A-02 | — |
+| S1 프로젝트 목록 | P-02 | A-02(로그아웃 시 임시본 삭제) | — |
 | S1-W 생성 마법사 | — | P-07, P-01 | — |
-| S2 문서 보드(+설정 시트) | P-03, C-04 | D-03, D-08, J-03, P-04, P-05, P-06, C-05, E-17, P-09(인계) | S-01 |
+| S2 문서 보드(+설정 시트) | P-03, C-04 | D-03, D-08, J-03, P-04, P-05, P-06, C-05, E-17, P-09 | S-01 |
 | S3 문서 에디터 | P-03, D-02, D-05, D-06, D-12, C-01, C-02 | P-08, D-03, D-04, D-07, D-08, D-09, D-10, D-11, J-03 | S-01 |
 | S4 회차 목록 | E-01 | E-03, E-17, J-03, R-01, R-02 | S-01 |
 | S5 회차 에디터 | E-02, E-07, E-08, E-14, E-15, E-20, C-01, C-02, D-06 | P-08, E-03, E-04, E-05, E-06, E-09, E-10, E-11, E-12, E-13, E-16, E-17, J-03 | S-01 |
@@ -955,9 +1002,10 @@ flowchart LR
 | 5.9.1 조정 요청 모달 | R-01 | P-08, R-02 | S-01 |
 | S8 조정 이력 | R-03 | R-07 | S-01 |
 | S8-D 조정 비교 | R-04, D-06 | R-05, R-06, R-07, J-03 | S-01 |
-| 공통(재연결·폴링) | J-01, J-02, A-03 | — | S-01 |
+| U 사용량·운영 | A-05, A-06 | — | — |
+| 공통(재연결·폴링) | J-01, J-02, A-03, A-04(프로젝트 레이아웃 워커 확인) | — | S-01 |
 
-08 2장 엔드포인트 중 UI가 직접 쓰지 않는 것: A-04(`/api/health`, 운영 점검용).
+08 2장 엔드포인트는 모두 UI에서 쓴다. A-04(`/api/health`)는 외부 업타임 점검(12-nfr 8.3)과 프로젝트 레이아웃 워커 확인(2.3)이 함께 쓴다.
 
 ### 13.2 FR(화면 규정) → 이 문서 위치
 | FR | 위치 |
@@ -986,6 +1034,9 @@ flowchart LR
 | 06 FR-480·481 | 5.8 |
 | 06 FR-491 | 5.8, 7.3, 11 |
 | 08 5.5·5.6 | 9.1, 10.2 |
+| 12-nfr NFR-206·207·703(3.6·8.4) | 5.10, 5.3, 2.4 |
+| 12-nfr NFR-701(8.2) | 2.3, 2.4 |
+| 12-nfr NFR-801·803(9.2·9.3) | 5.2, 5.3.1, 5.1, 9.6 |
 
 ---
 

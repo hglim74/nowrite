@@ -404,6 +404,23 @@ J5의 `text_similarity` 단계는 시작 전에 같은 소유자의 활성 J10(`
 
 `INTERNAL`은 이 문서가 추가한 작업 오류 코드다(08 6.3 표에 추가 인계, D-133).
 
+### 5.9 reconciler 일정과 워커 하트비트(12-nfr 11장 인계)
+reconciler(`src/server/jobs/reconciler.ts`)는 워커 프로세스 안에서 아래 일정을 돈다. 알림은 12-nfr 8.3 채널(`ALERT_WEBHOOK_URL`, 같은 조건 키 재알림 30분)을 쓴다.
+
+| 일정 | 주기 | 하는 일 | 로그·알림 | 출처 |
+|---|---|---|---|---|
+| 미등록 작업 재등록 | 60초(`WORKER_RECONCILE_INTERVAL_MS`) | `queued`이고 60초 넘게 지난 행을 같은 `jobId`로 다시 `add` | `warn` `reconciler.redispatch` | 01 2.3-2, 5.4 |
+| 타임아웃 처리 | 60초 | 5.3 reconciler 타임아웃 처리 | `warn` `reconciler.timeout` + 웹훅(1건) | 5.3, 12-nfr 8.3 |
+| 큐 대기 정체 감지 | 60초 | `queued` 작업 중 `created_at`이 5분 넘게 지난 행 ≥ 1이면 알림 | 웹훅 | 12-nfr 8.3 |
+| 월 예산 계산 | 5분 | 이번 달(KST 1일 00:00부터) `jobs.usage` 추정 비용 합계를 `LLM_MONTHLY_BUDGET_USD`와 비교해 80%·100% 첫 도달 시 각 1회 알림. `0`이면 끔. 작업 등록은 막지 않는다(D-168) | `warn` `budget.threshold` + 웹훅·배너 | 12-nfr 3.6 |
+| 만료 내보내기 파일 정리 | 10분 | 1.12 만료 파일 정리 | — | 1.12 |
+| 디스크 확인 | 1시간 | DB 볼륨 또는 `EXPORT_DIR` 사용률 ≥ 80%이면 알림(백업 스크립트의 매일 확인과 별개) | 웹훅 | 12-nfr 8.3 |
+| 누락 색인 재등록 | 매일 03:00(서버 로컬) | 1.11 실패 시 상태의 재등록 | — | 1.11 |
+| 무결성 일일 검증 | 매일 03:30 KST | 직전 24시간 안에 보고서가 추가된 프로젝트와, 7일에 한 번 전체 프로젝트를 C-06과 같은 함수로 검증. DB에 쓰지 않는다 | `info` `integrity.chain_verified` / `error` `integrity.chain_mismatch` + 웹훅·검토 기록 화면 배너 | 12-nfr 6.2(D-173) |
+
+- **워커 하트비트**(12-nfr 8.2): 워커가 15초마다 `SET nowrite:worker:heartbeat {"at":…, "version":…, "queues":{"generation":{"active":n,"waiting":n}, …}} EX 45`. 누락(45초) 감지·배너는 웹의 `/api/health`가 맡는다(`worker.heartbeat_missing`, 08 A-04).
+- **작업 비용 경보**(12-nfr 3.4): 작업 결과 저장 시(성공·실패 모두) 11.2의 `costEstimateUsd > COST_ALERT_JOB_USD`(기본 10)이면 `error` 로그 `cost.job_exceeded { jobId, jobType, costEstimateUsd }` + 웹훅. 결과는 그대로 저장한다(차단 아님).
+
 ---
 
 ## 6. 진행 상황 보고 → SSE 전달 경로
@@ -563,8 +580,23 @@ J5의 `text_similarity` 단계는 시작 전에 같은 소유자의 활성 J10(`
 
 ### 8.2 설정 방식
 - `src/server/llm/models.ts`가 `LlmTask → { modelEnv, effort, maxTokens, cacheTtl }` 상수 표를 갖고, 모델 ID는 프로세스 시작 시 `env.ts`가 읽은 3개 환경 변수에서 고른다. 프로젝트별 모델 설정은 MVP에 없다.
+- `models.ts` 상수 표(심사·경량 `max_tokens`는 10 1.2 표 값, D-148). `maxTokens`·`effort` 기본값은 10 1.2에서 그 `LlmTask`를 쓰는 첫 행 값이고, 같은 task 안에서 값이 다른 호출은 호출부가 `maxTokens`·`effort`로 덮어쓴다. `cacheTtl`은 9.1 표의 블록 TTL이다.
+
+| `LlmTask` | `modelEnv` | `effort` | `maxTokens` | `cacheTtl` | 호출부 덮어쓰기(10 1.2) |
+|---|---|---|---|---|---|
+| `document_generation` | `LLM_MODEL_GENERATION` | `high` | 64,000 | `1h` | ⑤ 분할 생성·⑤ 재구성(P-DOC-RB5) 32,000 |
+| `beat_generation` | `LLM_MODEL_GENERATION` | `high` | 16,000 | `1h` | — |
+| `episode_generation` | `LLM_MODEL_GENERATION` | `high` | 64,000 | `1h` | — |
+| `length_adjustment` | `LLM_MODEL_GENERATION` | `high` | 64,000 | `1h` | — |
+| `plan_revision` | `LLM_MODEL_GENERATION` | `high` | 32,000 | `1h` | — |
+| `copyright_review` | `LLM_MODEL_REVIEW` | `medium` | 8,000 | `5m` | P-CR-WS 4,000·`low`(캐시 없음, 9.1), P-CR-PN-C 16,000·`medium`, P-CR-PL·P-CR-QT 16,000·`high` |
+| `consistency_check` | `LLM_MODEL_REVIEW` | `high` | 16,000 | `5m` | — |
+| `input_filter` | `LLM_MODEL_LIGHT` | `low` | 4,000 | `5m` | — |
+| `episode_summary` | `LLM_MODEL_LIGHT` | `medium` | 8,000 | `5m` | — |
+| `state_extraction` | `LLM_MODEL_LIGHT` | `low` | 4,000 | `5m` | — |
+
 - effort 덮어쓰기: `LLM_EFFORT_OVERRIDES`(JSON, 예 `{"episode_generation":"xhigh"}`). 허용 값 `low`·`medium`·`high`·`xhigh`·`max`, 그 밖의 값은 시작 시 오류.
-- thinking은 모든 호출에서 `{ type: 'adaptive' }`로 둔다. Opus 5.5는 thinking을 끌 수 없고(끄면 400) effort가 유일한 조절 수단이며 기본 effort가 `medium`이라 위 표 값을 항상 명시한다. thinking 토큰은 출력 토큰에 포함되므로 `max_tokens`(7장 각 항목)는 thinking 여유를 포함한 값이다.
+- thinking은 모든 호출에서 `{ type: 'adaptive' }`로 둔다. Opus 5.5는 thinking을 끌 수 없고(끄면 400) effort가 유일한 조절 수단이며 기본 effort가 `medium`이라 위 표 값을 항상 명시한다. thinking 토큰은 출력 토큰에 포함되므로 `max_tokens`(7장 각 항목·위 표)는 thinking 여유를 포함한 값이다.
 - 모델 교체 시 확인: 모델이 바뀌면 캐시가 모두 무효(9.4)이고 보고서 `engine.models`가 바뀐다(06 FR-470). 시작 로그에 `task → model, effort` 표를 1회 `info`로 남긴다.
 
 ### 8.3 거절(refusal) 처리
@@ -670,6 +702,7 @@ J5의 `text_similarity` 단계는 시작 전에 같은 소유자의 활성 J10(`
 - `inputTokens`는 캐시되지 않은 입력만(API `input_tokens`), `cacheWriteTokens` = 5분 + 1시간 합.
 - 비용 추정식(모델별 합): `input × 입력가 + output × 출력가 + cacheRead × 캐시 읽기가 + cacheWrite5m × 입력가 × 1.25 + cacheWrite1h × 입력가 × 2 + webSearchRequests × 검색 단가`.
 - 가격표는 `src/server/llm/pricing.ts` 상수(`PRICING_VERSION` 포함). 초기값(USD/1M 토큰, 2026-10-06 기준): Opus 5.5 입력 4.00·출력 20.00·캐시 읽기 0.20 / Sonnet 5.5 입력 2.00·출력 10.00·캐시 읽기 0.20 / Haiku 5.5 입력 0.10·출력 0.50·캐시 읽기 0.01(프롬프트 100K 토큰 초과 시 입력 0.50·출력 2.50). 웹 검색 10.00 USD/1,000회. 착수 시점 공식 가격표와 대조해 다르면 갱신하고 `PRICING_VERSION`을 올린다. 가격표에 없는 모델은 `costEstimateUsd = null` + `warn` 로그.
+- 작업 1건의 `costEstimateUsd`가 `COST_ALERT_JOB_USD`를 넘으면 `cost.job_exceeded` 로그와 알림을 남긴다(5.9, 12-nfr 3.4).
 - 저장된 `costEstimateUsd`는 기록 시점 추정값이며 청구서가 아니다. 집계 조회(프로젝트별·작업 종류별·월별 합)는 `jobs.usage` JSONB 합산으로 하고 화면·목표치는 Step 13(LM-6 검사 비용 포함)이 정한다.
 
 ### 11.3 회차당 비용 예시(검산용)
@@ -775,6 +808,8 @@ export interface CopyrightTarget {
 ---
 
 ## 13. 환경 변수 추가(01 9장에 더함)
+
+아래 9개는 01 9장 표에 반영했다(T-010). 01 9장이 원본이며 이 표는 추가 이력으로 남긴다.
 
 | 이름 | 필수 | 사용 프로세스 | 용도 | 기본값 |
 |---|---|---|---|---|

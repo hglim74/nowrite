@@ -45,7 +45,7 @@
 
 | 순서 | 검사 | 실패 응답 |
 |---|---|---|
-| 0 | 세션 → Origin → zod(params·query·body, `z.strictObject`) | 401 / 403 / 400 `VALIDATION_ERROR` |
+| 0 | 세션 → Origin → 요청 본문 크기(1MiB, 12-nfr 5.4) → zod(params·query·body, `z.strictObject`) | 401 / 403 / 413 `PAYLOAD_TOO_LARGE` / 400 `VALIDATION_ERROR` |
 | 1 | 트랜잭션 시작, `projects` 행 `FOR UPDATE`(D-45). 대상 존재·소유자 | 404 `PROJECT_NOT_FOUND` / `DOCUMENT_NOT_FOUND` / `EPISODE_NOT_FOUND` / `PLAN_REVISION_NOT_FOUND` … |
 | 2 | 보관 프로젝트 여부(보관 해제·조회·내보내기 제외) | 409 `PROJECT_ARCHIVED` |
 | 3 | 활성 작업(`G-NOJOB`), 회차 작업 실행 중(`G-NO-EPISODE-JOB`) | 409 `JOB_ALREADY_RUNNING` / `EPISODE_JOB_RUNNING` |
@@ -124,6 +124,7 @@ export const JobSummary = z.object({
   progress: z.object({ stage: z.string(), percent: z.number().nullable(), done: z.int().optional(), total: z.int().optional(), outputChars: z.int().optional() }).nullable(),
   createdAt: z.iso.datetime(), startedAt: z.iso.datetime().nullable(),
   cancelRequested: z.boolean(),
+  mode: z.enum(['generate', 'revise', 'full', 'beat']).nullable(),   // payload.mode(document_generation·episode_generation), 그 외 null(D-157)
 });
 export const DerivedVerdict = z.enum(['not_checked', 'checking', 'pass', 'warn', 'block']); // 02 6.2
 export const DisabledReason = z.object({ code: z.string(), message: z.string() });
@@ -146,7 +147,9 @@ export const WritingGate = z.object({
 | A-01 | POST | `/api/auth/login` | 로그인 | 200 | — |
 | A-02 | POST | `/api/auth/logout` | 로그아웃(세션 삭제) | 204 | — |
 | A-03 | GET | `/api/auth/session` | 세션 확인(SSE 오류 시 만료 판별용) | 200 | — |
-| A-04 | GET | `/api/health` | DB·Redis 연결 확인(인증 없음) | 200 / 503 | — |
+| A-04 | GET | `/api/health` | DB·Redis 연결·워커 하트비트 확인(인증 없음, 12-nfr 8.2) | 200 / 503 | — |
+| A-05 | GET | `/api/usage/summary` | 사용량·추정 비용 집계(NFR-206, 12-nfr 3.6, D-167) | 200 | — |
+| A-06 | GET | `/api/ops/metrics` | 운영 지표(NFR-703, 12-nfr 8.4, D-167) | 200 | — |
 
 ### 2.2 프로젝트
 | # | 메서드 | 경로 | 설명 | 성공 | 전이 |
@@ -159,6 +162,7 @@ export const WritingGate = z.object({
 | P-06 | POST | `/api/projects/{projectId}/unarchive` | 보관 해제(FR-108) | 200 | — |
 | P-07 | POST | `/api/input-filter/preview` | 프로젝트 생성 전 입력 필터 L1 미리보기(FR-411) | 200 | — |
 | P-08 | POST | `/api/projects/{projectId}/input-filter/preview` | 프로젝트 맥락 입력 필터 L1 미리보기(FR-411) | 200 | — |
+| P-09 | PUT | `/api/projects/{projectId}/input-filter/dismissal` | 입력 필터 경고 숨기기(FR-412, D-156) | 200 | — |
 
 ### 2.3 기획 문서
 | # | 메서드 | 경로 | 설명 | 성공 | 전이 |
@@ -252,7 +256,18 @@ export const WritingGate = z.object({
 
 **A-03 `GET /api/auth/session`** — 200 `{ user: { id, loginId }, expiresAt }` / 401 `UNAUTHENTICATED`.
 
-**A-04 `GET /api/health`** — 200 `{ status: "ok", db: "ok", redis: "ok", version }` / 503 `{ status: "degraded", db, redis }`. 인증·Origin 검사 없음.
+**A-04 `GET /api/health`** — 200 `{ status: "ok" | "degraded", db: "ok", redis: "ok", worker: "ok" | "missing", workerHeartbeatAt: iso | null, version }` / 503 `{ status: "degraded", db, redis, worker, workerHeartbeatAt }`. 인증·Origin 검사 없음.
+- `worker`는 Redis 하트비트 키 `nowrite:worker:heartbeat`(TTL 45초, 12-nfr 8.2) 유무다. 워커 하트비트 없음은 `status: "degraded"`지만 HTTP 200을 유지하고, DB·Redis 오류만 503이다. 프로젝트 레이아웃이 60초마다 호출해 `worker = "missing"`이면 워커 응답 없음 배너를 띄운다(NFR-701).
+
+**A-05 `GET /api/usage/summary`** (NFR-206, 12-nfr 3.6, D-167)
+- 쿼리: `from`·`to`(날짜 `YYYY-MM-DD`, KST 기준, 기본 이번 달), `groupBy: "project" | "jobType" | "model" | "day"`. `from > to` → 400.
+- 응답 200: `{ totals, rows[], cacheReadRatio, episodeCost: { p50, p90 }, unpricedJobs, pricingVersions[] }`. 집계는 `jobs.usage` JSONB 합산(07 5.24·09 11.2)이고 `totals`·`rows[]`의 항목은 12-nfr 3.6 "`/usage` 화면 내용"(추정 비용, 입력·출력·캐시 읽기·캐시 쓰기 토큰, 웹 검색 횟수)이다. 비용은 추정값이다.
+- 에러: 400 `VALIDATION_ERROR`. 응답 시간은 NFR-101(30일·작업 10,000건 기준).
+
+**A-06 `GET /api/ops/metrics`** (NFR-703, 12-nfr 8.4, D-167)
+- 쿼리: `range: "24h" | "7d" | "30d" = "7d"`.
+- 응답 200: `{ range, metrics }`. `metrics`는 12-nfr 8.4 표의 지표 14개(작업 수·성공률 ~ 마지막 무결성 검증·백업)이며, 6·7번(큐 상태·마지막 하트비트)은 A-04와 같은 Redis 하트비트에서 읽는다. 요청 시 SQL로 계산하고 60초 캐시, 표본 20건 미만 지표는 "보류"로 표시한다(12-nfr 0.3).
+- 에러: 400 `VALIDATION_ERROR`.
 
 ### 3.2 프로젝트
 
@@ -286,14 +301,16 @@ export const Project = z.object({
   documents: z.array(DocumentSummary).length(6),                // ①~⑥ 순서 고정(AC-105-2)
   activePlanRevision: z.object({ id: z.uuid(), status: z.enum(['generating', 'proposed']), newTotal: z.int() }).nullable(),
   storyState: z.object({ asOfEpisode: z.int(), pendingFor: z.int().nullable(), failed: z.object({ episodeNumber: z.int(), jobId: z.uuid(), message: z.string() }).nullable() }),
-  inputFilter: z.object({ verdict: z.enum(['pass', 'warn']).nullable(), jobStatus: JobStatus.nullable(), findingCount: z.int(), reportId: z.uuid().nullable() }),
+  inputFilter: z.object({ verdict: z.enum(['pass', 'warn']).nullable(), jobStatus: JobStatus.nullable(), findingCount: z.int(), reportId: z.uuid().nullable(),
+    dismissed: z.boolean() }),                                 // 최신 project_input 보고서 ID = input_filter_dismissed_report_id(07 5.3, D-156)
+  usage: z.object({ monthUsd: z.number(), totalUsd: z.number() }),   // 이번 달(KST)·전체 추정 비용(12-nfr 3.6, D-167)
   activeJobCount: z.int(), createdAt: z.iso.datetime(), updatedAt: z.iso.datetime(),
 });
 ```
 
 **P-02 `GET /api/projects`** — 쿼리 `archived: boolean = false`, `limit`, `cursor`. 응답 `{ items: ProjectCard[], nextCursor }`. `ProjectCard` = `{ id, title, genreTemplate, totalEpisodes, lockedCount, approvedDocumentCount, gateLabel: "writable" | "planning" | "paused", activeJobCount, updatedAt, archivedAt }`(FR-104 카드 항목).
 
-**P-03 `GET /api/projects/{projectId}`** — 응답 `{ project: Project }`. 에러 404 `PROJECT_NOT_FOUND`. 보관 프로젝트도 200.
+**P-03 `GET /api/projects/{projectId}`** — 응답 `{ project: Project }`(보드 머리글 비용 요약은 `project.usage`, 12-nfr 3.6). 에러 404 `PROJECT_NOT_FOUND`. 보관 프로젝트도 200.
 
 **P-04 `PATCH /api/projects/{projectId}`** (FR-106, FR-107)
 - 요청: `CreateProjectBody`의 모든 필드를 `.partial()`, 최소 1개 필드. `baseSettingsRev?: int`(보내면 현재 `settingsRev`와 다를 때 409 `VERSION_CONFLICT`).
@@ -311,6 +328,12 @@ export const Project = z.object({
 - 응답 200: `{ findings: [{ start, end, kind: "author" | "work" | "character" | "comparison_pattern", name, patternId? }] }`
 - 에러: 400, 404(P-08만). 보관 프로젝트에서도 허용(쓰기 아님).
 
+**P-09 `PUT …/input-filter/dismissal`** (FR-412, D-156)
+- 요청: `z.strictObject({ reportId: z.uuid() })`
+- 처리: `projects.input_filter_dismissed_report_id = reportId`(07 5.3). 같은 값이면 변화 없음. 입력이 바뀌어 새 `project_input` 보고서가 생기면 `inputFilter.dismissed`는 자동으로 false가 된다(파생 값).
+- 응답 200: `{ project }`
+- 에러: 400 `VALIDATION_ERROR`, 404 `PROJECT_NOT_FOUND`, 409 `PROJECT_ARCHIVED`, 422 `INPUT_FILTER_REPORT_INVALID`(같은 프로젝트의 `target_type = 'project_input'` 보고서가 아님, 07 5.3)
+
 ### 3.3 기획 문서
 
 `DocumentSummary`(보드 카드, FR-150):
@@ -320,6 +343,7 @@ export const DocumentSummary = z.object({
   currentVersionNo: z.int().nullable(), approvedVersionNo: z.int().nullable(),
   verdict: DerivedVerdict, stale: StaleInfo.nullable(),
   activeJob: JobSummary.nullable(), dependencies: z.array(z.object({ type: DocumentType, status: DocumentStatus })),
+  structureWarningCount: z.int(),                  // 현재 버전 structureWarnings 수(D-02와 같은 값, 버전 없으면 0, D-157)
   nextAction: z.enum(['generate', 'continue_edit', 'submit', 'wait_check', 'review', 'resolve_block', 'resolve_stale', 'none']),
   updatedAt: z.iso.datetime(),
 });
@@ -342,6 +366,7 @@ export const StaleInfo = z.object({
     basisFresh: boolean,                           // G-BASIS 결과
     structureWarnings: [{ code, section?, message }],   // FR-110~116 (경고만, D-47)
     latestReport: ReportSummary | null,            // 현재 버전 대상
+    approvalImpact: { propagates: boolean, staleDocuments: DocumentType[], resetEpisode: number | null },   // 03 FR-130 승인 영향 미리보기(D-157)
     allowedActions: DocumentAction[], disabledReasons: Record<DocumentAction, DisabledReason>,
   } }
 // DocumentAction = 'generate' | 'revise' | 'edit' | 'revert' | 'submit' | 'reconfirm' | 'approve' | 'request_changes' | 'cancel_job'
@@ -367,7 +392,7 @@ export const GenerateDocumentBody = z.discriminatedUnion('mode', [
 - 가드: 404 → 409 `PROJECT_ARCHIVED` → `G-NOJOB` 409 `JOB_ALREADY_RUNNING` → 409 `VERSION_CONFLICT` → 길이 400 `VALIDATION_ERROR`
 - 비고: 허용 상태 `draft`/`in_review`/`approved`/`blocked`/`stale`. `copyright_check`는 검사 작업이 활성이므로 `G-NOJOB`에서 걸린다(02 2.3).
 
-**D-05 `GET …/versions`** — `{ items: [{ id, versionNo, createdBy, source, charCount, contentHash, verdict: "pass"|"warn"|"block"|null, isApproved, createdAt }], nextCursor }`.
+**D-05 `GET …/versions`** — `{ items: [{ id, versionNo, createdBy, source, charCount, contentHash, verdict: "pass"|"warn"|"block"|null, isApproved, instruction: string | null, createdAt }], nextCursor }`. `instruction`은 `document_versions.instruction`(AI 요청 지시문, 07)이며 AI 수정 패널 말풍선에 쓴다(D-157).
 
 **D-06 `GET …/versions/{versionId}`** — `{ version: DocumentVersion }`. 다른 문서·프로젝트 버전 → 404 `DOCUMENT_VERSION_NOT_FOUND`(AC-371-2).
 
@@ -412,7 +437,8 @@ export const GenerateDocumentBody = z.discriminatedUnion('mode', [
 
 ### 3.4 회차
 
-`EpisodeRow`(목록, FR-201 열): `{ id, number, title, status, beatCount, charCount, lengthStatus: "within"|"below"|"above"|null, consistency: { high, medium, low } | null, verdict: DerivedVerdict | null, activeJob: JobSummary | null, lockedAt, nextAction, discarded: boolean }`
+`EpisodeRow`(목록, FR-201 열): `{ id, number, title, status, beatCount, charCount, lengthStatus: "within"|"below"|"above"|null, consistency: { high, medium, low } | null, verdict: DerivedVerdict | null, activeJob: JobSummary | null, lockedAt, nextAction: EpisodeNextAction, discarded: boolean }`
+- `EpisodeNextAction` = `'cancel' | 'read' | 'read_discarded' | 'none' | 'paused' | 'wait_story_state' | 'generate_beats' | 'review_beats' | 'generate_body' | 'review' | 'fix_recheck' | 'resolve_block'`(12값, 04 FR-201 "다음 행동" 표의 행 순서, D-157). `cancel` = 활성 작업 있음("진행 중…" + "취소"), `none` = 진행 순서가 아닌 `pending`("—"), `paused` = 집필 게이트 닫힘
 
 **E-01 `GET …/episodes`** — 쿼리 `page?`, `filter: "all" | "locked" | "unlocked" = "all"`, `includeDiscarded: boolean = false`. 응답 `{ items: EpisodeRow[], page, pageSize, totalItems, totalPages, focusNumber, summary: { lockedCount, totalEpisodes, lockedCharSum, writingGate, storyState, activePlanRevision, overdueForeshadowingCount } }`.
 
@@ -624,6 +650,7 @@ export const RegenerateBodyBody = z.discriminatedUnion('mode', [
 | R-07 revert | TP-05 | 대상 R `approved` | `PLAN_REVISION_NOT_LATEST`(409) · TP-00 ②~⑤ |
 | P-04 PATCH project | TD-14 / FR-107 | — | `VERSION_CONFLICT` · `totalEpisodes`→422 `TOTAL_EPISODES_CHANGE_NOT_ALLOWED` |
 | P-05 archive | — | 보관 아님 | 활성 작업→409 `PROJECT_HAS_ACTIVE_JOBS` |
+| P-09 input-filter/dismissal | — | — | 같은 프로젝트 `project_input` 보고서 아님→422 `INPUT_FILTER_REPORT_INVALID` |
 | C-05 copyright-settings | — | — | 범위·대소→400 |
 | J-03 cancel | TD-04/10, TE-03/10/13, TP-02 | 작업 `queued`/`running` | 종료됨→409 `JOB_NOT_CANCELABLE` |
 
@@ -675,6 +702,7 @@ export const JobSucceeded = JobEventBase.extend({
     versionId: z.uuid().optional(), reportId: z.uuid().optional(), revisionId: z.uuid().optional(),
     exportId: z.uuid().optional(), verdict: CopyrightVerdict.optional(),
     warning: z.enum(['basis_outdated', 'blocked_content_unchanged', 'length_out_of_range', 'outline_missing']).optional(),
+    skipped: z.enum(['superseded']).optional(),   // J10·J11 대체된 버전은 저장 없이 성공(09 1.11)
   }),
   durationMs: z.int(),
 });
@@ -790,6 +818,7 @@ export const Resync = z.object({ reason: z.enum(['stream_trimmed', 'invalid_last
 | `EXPORT_NOT_READY` | 409 | `ConflictError` | 파일 생성 중 | — | C-10 |
 | `IDEMPOTENCY_IN_PROGRESS` | 409 | `ConflictError` | 같은 키 요청 처리 중 | — | 1.7 대상 |
 | `EXPORT_EXPIRED` | 410 | `GoneError` | 24시간 경과·파일 삭제·생성 실패 | — | C-10 |
+| `PAYLOAD_TOO_LARGE` | 413 | `PayloadTooLargeError` | 요청 본문 1MiB 초과(12-nfr 5.4, D-172) | `{ limitBytes }` | 본문을 받는 엔드포인트 전부 |
 | `DOCUMENT_DEPENDENCY_NOT_APPROVED` | 422 | `GateError` | `G-DEPS` | `documents: [{ type, status }]` | D-03, D-08, D-09, D-10 |
 | `DOCUMENT_BASIS_OUTDATED` | 422 | `GateError` | `G-BASIS` | `outdated: [{ type, basisVersionId, currentApprovedVersionId }]` 또는 `{ basisSettingsRev, currentSettingsRev }` | D-10 |
 | `RECONFIRM_NOT_ALLOWED` | 422 | `GateError` | 조정 사유 stale 재확인 | `{ staleReason }` | D-09 |
@@ -810,11 +839,12 @@ export const Resync = z.object({ reason: z.enum(['stream_trimmed', 'invalid_last
 | `PLAN_REVISION_OUTDATED` | 422 | `GateError` | 요청 후 ④⑤ 승인본 변경 | `{ basis, current }` | R-05 |
 | `EXPORT_TOO_LARGE` | 422 | `GateError` | 보고서 10,000건 초과 | `{ count, limit }` | C-08 |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | `GateError` | 같은 키 다른 요청 | — | 1.7 대상 |
+| `INPUT_FILTER_REPORT_INVALID` | 422 | `GateError` | 숨길 보고서가 같은 프로젝트의 `project_input` 보고서가 아님(07 5.3) | `{ reportId }` | P-09 |
 | `TOO_MANY_LOGIN_ATTEMPTS` | 429 | `RateLimitError` | 로그인 실패 제한 | `{ retryAfterSec }` | A-01 |
 | `INTERNAL_ERROR` | 500 | (그 외) | 예상 못 한 오류 | — | 전부 |
 | `SERVICE_UNAVAILABLE` | 503 | (헬스체크 전용) | DB·Redis 연결 불가 | `{ db, redis }` | A-04 |
 
-- 02 9.2의 22개 코드는 모두 위 표에 포함된다. 이 문서가 추가한 코드: `INVALID_CREDENTIALS`, `EPISODE_SUMMARY_NOT_FOUND`, `DICTIONARY_ENTRY_NOT_FOUND`, `JOB_NOT_FOUND`, `VERSION_CONFLICT`, `JOB_NOT_CANCELABLE`, `EXPORT_NOT_READY`, `EXPORT_TOO_LARGE`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`, `SERVICE_UNAVAILABLE`(D-116).
+- 02 9.2의 22개 코드는 모두 위 표에 포함된다. 이 문서가 추가한 코드: `INVALID_CREDENTIALS`, `EPISODE_SUMMARY_NOT_FOUND`, `DICTIONARY_ENTRY_NOT_FOUND`, `JOB_NOT_FOUND`, `VERSION_CONFLICT`, `JOB_NOT_CANCELABLE`, `EXPORT_NOT_READY`, `EXPORT_TOO_LARGE`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`, `SERVICE_UNAVAILABLE`(D-116). T-010 개정으로 `PAYLOAD_TOO_LARGE`(D-172)·`INPUT_FILTER_REPORT_INVALID`(D-156, D-241)를 더했다.
 - 코드 상수는 `src/server/errors/codes.ts`에 `as const` 객체로 두고 HTTP 상태를 함께 정의한다. 이 표와 상수는 1:1이어야 하며 Step 15가 스냅샷 테스트로 확인한다.
 
 ### 6.2 화면 문구 기본값
@@ -831,7 +861,7 @@ export const Resync = z.object({ reason: z.enum(['stream_trimmed', 'invalid_last
 | `INVALID_CREDENTIALS` | "아이디 또는 비밀번호가 올바르지 않습니다." |
 
 ### 6.3 작업 오류 코드(`jobs.error.code`, SSE `job.failed.error.code`)
-HTTP 응답이 아니라 작업 실패 사유로만 나타난다. 재시도 여부·세부 기준은 Step 10이 확정한다.
+HTTP 응답이 아니라 작업 실패 사유로만 나타난다. 재시도 여부·세부 기준·사용자 문구는 09 5.8이 확정했다.
 
 | 코드 | 작업 | 의미 | 근거 |
 |---|---|---|---|
@@ -846,6 +876,7 @@ HTTP 응답이 아니라 작업 실패 사유로만 나타난다. 재시도 여�
 | `JOB_TIMEOUT` | 전부 | 실행 시간 초과·워커 비정상 종료 | 02 8장 |
 | `JOB_CANCELED` | 전부 | 사용자 취소(`status = canceled`) | J-03 |
 | `TARGET_STATE_CHANGED` | 전부 | 결과 저장 시 대상 상태가 기대와 다름(방어) | 02 8장 |
+| `INTERNAL` | 전부 | 분류되지 않은 예외(payload 검증 실패 등 프로그래머 오류), 비재시도. 문구 "알 수 없는 오류가 발생했습니다."(09 5.8) | D-133 |
 
 ---
 
@@ -963,7 +994,7 @@ Step 4~7의 모든 FR을 나열한다. "사용자 행위"가 있는 FR은 상태
 | FR-403 | 검사 텍스트·구간 좌표 | C-02(`findings[].span`) |
 | FR-410 | 입력 필터 감지 규칙 | P-07, P-08, C-02 |
 | FR-411 | 입력 필터 실행·저장 | P-01·P-04(`inputFilterJobId`), D-03·E-03·E-09·E-10·R-02(작업 첫 단계 `input_filter`), P-07, P-08 |
-| FR-412 | 입력 필터 경고 UX | P-07, P-08, P-03(`inputFilter`) |
+| FR-412 | 입력 필터 경고 UX | P-07, P-08, P-03(`inputFilter`), P-09 |
 | FR-413 | 시스템 프롬프트 고정 규칙 | (워커 내부) C-02(`engine.promptVersions`) |
 | FR-420 | 고유명사 후보 추출 | C-02 |
 | FR-421 | 고유명사 웹 검색·판정 | C-02(`items[].extra.checkedNames`) |
@@ -985,6 +1016,8 @@ Step 4~7의 모든 FR을 나열한다. "사용자 행위"가 있는 FR은 상태
 | FR-491 | 무보장 고지 | C-02(`disclaimer`) |
 | FR-492 | 외부 표절 검사 어댑터 | C-02(`externalPlagiarism`) |
 
+- FR이 아닌 NFR 엔드포인트: A-05(NFR-206), A-06(NFR-703), A-04 `worker`(NFR-701). 근거는 12-nfr 3.6·8.2·8.4.
+
 ---
 
 ## 8. 구현 형태
@@ -994,6 +1027,8 @@ Step 4~7의 모든 FR을 나열한다. "사용자 행위"가 있는 FR은 상태
 src/app/api/
 ├── auth/{login,logout,session}/route.ts
 ├── health/route.ts
+├── usage/summary/route.ts                           # A-05
+├── ops/metrics/route.ts                            # A-06
 ├── input-filter/preview/route.ts
 ├── jobs/[jobId]/route.ts, jobs/[jobId]/cancel/route.ts
 ├── copyright-reports/[reportId]/route.ts
@@ -1003,7 +1038,7 @@ src/app/api/
         ├── route.ts                               # P-03, P-04
         ├── archive/route.ts, unarchive/route.ts
         ├── events/route.ts                        # S-01 (runtime nodejs, force-dynamic)
-        ├── input-filter/preview/route.ts
+        ├── input-filter/{preview,dismissal}/route.ts   # P-08, P-09
         ├── documents/route.ts, documents/[docType]/{route,content,revert,submit,reconfirm,approve,request-changes,generate,approvals}/…
         ├── documents/[docType]/versions/{route,[versionId]/route}.ts
         ├── dictionary/route.ts
@@ -1069,6 +1104,8 @@ for (const d of staleDocs) await events.publish(projectId, 'entity.updated', { e
 | D-116 | 신규 에러 코드 11개(6.1) |
 | D-117 | 작업 취소는 202 + SSE `job.failed(canceled)`로 결과 통지, 회차 검사 짝 작업 동시 취소 |
 | D-118 | 보관 프로젝트에서 허용되는 쓰기성 요청: 보관 해제, 입력 필터 미리보기, 무결성 검증, 검토 기록 내보내기 |
+| D-133·D-156·D-157·D-167·D-172 | (T-010 반영) 다른 문서가 정해 인계한 개정: 작업 오류 `INTERNAL`·`result.skipped`, P-09, 응답 보완 5종, A-05·A-06·`usage`·A-04 `worker`, 413 `PAYLOAD_TOO_LARGE` |
+| D-241 | (T-010) P-09는 PUT(D-156 원문), 보고서 검증 위반 코드 `INPUT_FILTER_REPORT_INVALID`(422), `JobSummary.mode`는 payload `mode` 값, `EpisodeRow.nextAction` 활성 작업 값은 `cancel` |
 
 ### 9.2 후속 문서 인계
 | 대상 | 인계 내용 |

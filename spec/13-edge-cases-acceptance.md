@@ -357,7 +357,7 @@
 | GWT-430-1 | FR-430 | fake LLM이 작품 X와 비관용 요소 3개(`cast_setup`·`world_rule`·`plot_sequence`) | 판정 | `block`(`R-PL-1`) | AC-430-1 |
 | GWT-440-1 | FR-440 | `"그는 칼을 들었다."`, `"그는칼을 들었다 ."` | 정규화 | 두 결과 동일(`그는칼을들었다.`) | AC-440-1 |
 | GWT-441-1 | FR-441 | 다른 프로젝트 확정 회차와 정규화 기준 50자 연속 일치 | 텍스트 유사도 판정 | `block`(`R-TX-1`), `matchLength = 50`. 49자면 `warn`, 19자면 `pass` | AC-441-1, AC-441-2 |
-| GWT-442-1 | FR-442 | 기준값 설정 화면 | `{ warn: 50, block: 50 }` 저장(C-05) | 400 `VALIDATION_ERROR`(field `copyrightTextBlockChars`) | AC-442-1 |
+| GWT-442-1 | FR-442 | 기준값 설정 화면 | `{ warn: 50, block: 50 }` 저장(C-05) | 400 `VALIDATION_ERROR`(field `textBlockChars`) | AC-442-1 |
 | GWT-450-1 | FR-450 | fake LLM `kind = lyrics`, `verbatim = true`, `lineCount = 1` | 인용 판정 | `block`(`R-QT-3`) | AC-450-1 |
 | GWT-451-1 | FR-451 | `real_person`, `livingStatus = living`, `usage = negative` | 판정 | `block`(R-TP-3) | AC-451-1 |
 | GWT-460-1 | FR-460 | 항목 판정 `[warn, pass, block, warn, pass, pass]` | 집계 | `block` | AC-460-2 |

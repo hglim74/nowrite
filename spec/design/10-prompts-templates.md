@@ -1076,6 +1076,7 @@ export const Lexicon = z.object({ version: z.string().regex(/^\d{8}\.\d+$/), ent
 3. 스키마 테스트: 각 출력 스키마를 `zodOutputFormat()`에 넣어 변환이 성공하는지(재귀·`additionalProperties` 오류 없음), `tests/fixtures/llm/{task}/*.json` 고정 응답이 스키마·도메인 검증을 통과하는지 확인한다.
 4. `copyright-rules.ko.ts` 상수가 06 FR-413 코드 블록과 바이트 동일한지 검사(문서 코드 블록을 읽는 테스트, 06 AC-413-1 보강).
 5. 버전 변경 시 커밋 메시지에 `prompt:` 태그(예 `feat(llm): prompt: 비트 규칙 5 추가`)를 넣어 변경 이력을 `git log --grep prompt:`로 찾게 한다.
+6. 인젝션 회귀(12-nfr 5.6·8.5, 14 3.6): `PROMPT_VERSION`이 바뀌는 PR은 머지 전 `pnpm test:llm-injection`(`tests/llm-injection/*.json` 24건, 실제 API 키 필요, CI 기본 제외)을 1회 실행해 결과를 PR 설명에 첨부한다. 합격 기준은 NFR-407의 ①②③ 모두 0건이다. 배포 후 7일 품질 비교는 12-nfr 8.5를 따른다.
 
 ---
 

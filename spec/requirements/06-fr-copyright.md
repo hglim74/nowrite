@@ -375,25 +375,25 @@
 - **우선순위**: MVP / **화면**: 프로젝트 설정 패널(03 FR-106)의 "저작권 검사" 섹션
 - **설명**: 사용자가 조정할 수 있는 저작권 검사 값은 텍스트 유사도 기준값 2개뿐이다. 나머지 값은 전역 환경 변수로만 바꾼다.
 
-| 설정 | API 필드 / DB 컬럼(가칭) | 범위 | 기본값 | 바꾸는 곳 |
+| 설정 | API 필드 / DB 컬럼(08 C-05·07 5.3) | 범위 | 기본값 | 바꾸는 곳 |
 |---|---|---|---|---|
-| 텍스트 유사도 경고 기준 | `copyrightTextWarnChars` / `copyright_text_warn_chars` | 정수 20~200(shingle 길이 20이 하한, D-85) | 생성 시 `COPYRIGHT_TEXT_WARN_CHARS`(기본 20) | 프로젝트 설정 |
-| 텍스트 유사도 차단 기준 | `copyrightTextBlockChars` / `copyright_text_block_chars` | 정수 21~1,000, **경고 기준보다 커야 함** | 생성 시 `COPYRIGHT_TEXT_BLOCK_CHARS`(기본 50) | 프로젝트 설정 |
+| 텍스트 유사도 경고 기준 | `textWarnChars` / `copyright_text_warn_chars` | 정수 20~200(shingle 길이 20이 하한, D-85) | 생성 시 `COPYRIGHT_TEXT_WARN_CHARS`(기본 20) | 프로젝트 설정 |
+| 텍스트 유사도 차단 기준 | `textBlockChars` / `copyright_text_block_chars` | 정수 21~1,000, **경고 기준보다 커야 함** | 생성 시 `COPYRIGHT_TEXT_BLOCK_CHARS`(기본 50) | 프로젝트 설정 |
 | 고유명사 신규 검색 상한 | `COPYRIGHT_PROPER_NOUN_MAX_SEARCH` | 10~200 | 60 | 환경 변수 |
 | 검색 결과 캐시 기간(일) | `COPYRIGHT_SEARCH_CACHE_DAYS` | 0~90(0 = 캐시 안 씀) | 30 | 환경 변수 |
 | 고유명사 검색 결과 수 | `WEB_SEARCH_MAX_RESULTS` | 1~10 | 5 | 환경 변수(`01-architecture` 8장) |
 | 자체 생성물 설정 유사 후보 기준 | `COPYRIGHT_SELF_SIMILARITY_MIN` | 0.70~0.99 | 0.85 | 환경 변수 |
 | LLM 분할 단위(자) | `COPYRIGHT_LLM_CHUNK_CHARS` | 10,000~80,000 | 40,000 | 환경 변수 |
 
-  - 요청(가칭): `PATCH /api/projects/{projectId}/copyright-settings` `{ copyrightTextWarnChars, copyrightTextBlockChars }`. 검증 실패는 400 `VALIDATION_ERROR`(문구: "경고 기준은 20~200자 사이 정수로 입력하세요." / "차단 기준은 경고 기준보다 큰 1,000자 이하 정수로 입력하세요."). 보관된 프로젝트는 409 `PROJECT_ARCHIVED`.
+  - 요청(08 C-05): `PATCH /api/projects/{projectId}/copyright-settings` `{ textWarnChars, textBlockChars }`. 리소스 경로가 이미 `copyright-settings`이므로 API 필드명에는 `copyright` 접두사를 붙이지 않는다(보고서 `settingsSnapshot` 필드명과 같음, D-112). 검증 실패는 400 `VALIDATION_ERROR`(문구: "경고 기준은 20~200자 사이 정수로 입력하세요." / "차단 기준은 경고 기준보다 큰 1,000자 이하 정수로 입력하세요."). 보관된 프로젝트는 409 `PROJECT_ARCHIVED`.
   - 화면: 숫자 입력 2개, 설명 "정규화(공백 제거) 후 다른 작품과 연속으로 같은 글자 수", "전역 기본값({W}/{B})으로 되돌리기" 버튼, 기본값보다 차단 기준을 올리면 경고 문구 "차단 기준을 높이면 긴 문장 재현을 놓칠 수 있습니다. 변경 이력은 검토 기록에 남습니다."
   - **변경 영향**: 이미 만든 보고서·문서·회차 상태는 바뀌지 않는다. 다음에 등록되는 검사부터 새 값을 쓴다(FR-402 `settingsSnapshot`). 프로젝트 설정 리비전(`settings_rev`)을 올리지 않으며 ① stale을 일으키지 않는다(D-58은 ① 입력 설정만 대상).
   - **변경 이력**(D-85): 변경마다 `copyright_settings_history`(append-only: `project_id`, 변경 전·후 값, `changed_by`, `changed_at`)에 1행을 남기고, 검토 기록 화면·내보내기에 포함한다. 기준값을 올려 차단을 피하는 행위도 증빙으로 남기기 위함이다.
   - 환경 변수는 워커 시작 시 검증한다. `COPYRIGHT_TEXT_WARN_CHARS`가 20 미만이거나 `WARN ≥ BLOCK`이면 시작 오류(`01-architecture` 8장과 같음).
 
 **수용 기준**
-- AC-442-1: `{ warn: 50, block: 50 }` → 400 `VALIDATION_ERROR`(field `copyrightTextBlockChars`).
-- AC-442-2: `{ warn: 19, block: 50 }` → 400(field `copyrightTextWarnChars`).
+- AC-442-1: `{ warn: 50, block: 50 }` → 400 `VALIDATION_ERROR`(field `textBlockChars`).
+- AC-442-2: `{ warn: 19, block: 50 }` → 400(field `textWarnChars`).
 - AC-442-3: 정상 변경 → 200, `copyright_settings_history` 1행 증가, `settings_rev` 불변, ① 상태 불변.
 - AC-442-4: 신규 프로젝트 생성(환경 변수 기본값) → `copyright_text_warn_chars = 20`, `copyright_text_block_chars = 50`.
 
@@ -572,7 +572,7 @@ function aggregate(items: ItemResult[]): Result<Verdict, 'CHECK_INCOMPLETE'> {
 | `items[6]` | 항목 결과(아래 표) 6개, 항목 코드 순서 고정 | 판정 |
 | `findingCount` | 판정별 발견 수 `{ block, warn, note }` | — |
 | `checkStartedAt`, `checkCompletedAt` | 검사 시작·완료 시각(UTC ISO 8601, 화면은 KST) | **검사 시각** |
-| `engine` | `{ appVersion(git SHA), models: [{ itemCode, model(실제 응답 모델 ID, 예 "claude-sonnet-5-5"), calls, inputTokens, outputTokens }], promptVersions: { 항목: 버전 }, webSearch: { provider, toolVersion }, embedding: { provider, model }, lexiconVersion, normalizerVersion }` | **모델 버전** |
+| `engine` | `{ appVersion(git SHA), models: [{ itemCode, model(실제 응답 모델 ID, 예 "claude-sonnet-5-5"), calls, inputTokens, outputTokens }], promptVersions: { 항목: 버전, genreTemplate: 장르 템플릿 version(예 "romance_fantasy@1") }, webSearch: { provider, toolVersion }, embedding: { provider, model }, lexiconVersion, normalizerVersion }` | **모델 버전** |
 | `settingsSnapshot` | `{ textWarnChars, textBlockChars, properNounMaxSearch, searchCacheDays, selfSimilarityMin, llmChunkChars }` | 판정 기준 |
 | `corpusSnapshot` | `{ documents, episodes, shingleRows, indexedUntil }`(텍스트 유사도 비교 규모) | 비교 대상 범위 |
 | `externalPlagiarism` | `{ status: "not_checked", provider: "none" }`(FR-492) | 비교 대상 범위 |
@@ -849,5 +849,5 @@ function aggregate(items: ItemResult[]): Result<Verdict, 'CHECK_INCOMPLETE'> {
 | 기획안 5.2 표의 6개 검사가 모두 FR로 정의되고 각각 입력·방법·판정 기준·출력 형식이 있다 | 충족 | 15.1 표: 6개 검사 모두 입력·방법·판정 기준(규칙 ID 표)·출력 형식 위치를 명시. FR-410(입력 필터), FR-420·421(고유명사), FR-430(설정·플롯), FR-440·441(텍스트), FR-450(인용), FR-451(상표·실존 인물) |
 | 최종 판정 집계 규칙이 표 또는 의사코드로 모호함 없이 정의되어 있다 | 충족 | FR-460: TypeScript 의사코드(항목 6개 고정, 적용 항목 실패 시 보고서 없음, 비적용 제외, 최댓값) + 판정 표(차단 수·경고 수 → 최종 판정·상태·승인 가능 여부). 항목 내부 판정도 규칙표로 결정적 정의 |
 | 보고서 필드가 기획안 5.3 항목을 모두 포함한다 | 충족 | FR-470 표의 "5.3 항목" 열과 15.2 표: 걸린 구간, 근거, 비교 대상, 검사 시각, 모델 버전, 승인자·사유 모두 필드에 대응. AC-470-1로 검증 |
-| 임계값(20자/50자)이 설정 가능 항목으로 명시되어 있다 | 충족 | FR-442: 프로젝트 설정 `copyrightTextWarnChars`(20~200, 기본 20)·`copyrightTextBlockChars`(21~1,000, 기본 50), 전역 기본값 환경 변수, 변경 이력·영향 범위. FR-441은 `settingsSnapshot` 값을 사용 |
+| 임계값(20자/50자)이 설정 가능 항목으로 명시되어 있다 | 충족 | FR-442: 프로젝트 설정 `textWarnChars`(20~200, 기본 20)·`textBlockChars`(21~1,000, 기본 50)(D-112), 전역 기본값 환경 변수, 변경 이력·영향 범위. FR-441은 `settingsSnapshot` 값을 사용 |
 | 의존 문서와 모순 없음 | 충족 | 판정 코드값 3종·최종 판정 = 가장 심한 것(02 6.1), 검사 1회 = 보고서 1건·버전 1개에만 유효(02 6.1), 검사 실패 시 보고서 없음과 상태 복귀(02 TD-10·TE-13), `G-REPORT`·`G-REASON` 10~2,000자(02 1.4, D-37), `block` 재검사 금지(D-36), 비트 검사 없음(D-44), `Approval`과 보고서 연결(02 6.4), 50/20자 기본값(D-07)·코퍼스 범위(D-08, C-2)·웹 검색 어댑터(D-09)·shingle 판정(D-29)·입력 필터 비차단(D-56)·내보내기 MVP(D-18)·원천 데이터 저장(D-14)·모델 라우팅(D-16)·보관 프로젝트 무삭제(D-51)를 그대로 사용. 항목 코드값 6종은 00-overview 7.3과 동일. 03 FR-103·106·121·128·160, 04 FR-211·221·230·235, 05 FR-303·350이 Step 7에 넘긴 인계 항목을 모두 반영(FR-411·412·413·420·442·481) |
