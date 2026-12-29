@@ -4,9 +4,22 @@ import {
   type ErrorCode,
   type ErrorCodeWithStatus,
   type ErrorStatus,
+  formatJobErrorMessage,
+  JOB_ERROR_CODES,
+  type JobErrorCode,
+  type JobErrorMessageParams,
 } from './errors/codes';
 
-export { ERROR_CODES, type ErrorCode, type ErrorCodeWithStatus, type ErrorStatus };
+export {
+  ERROR_CODES,
+  type ErrorCode,
+  type ErrorCodeWithStatus,
+  type ErrorStatus,
+  formatJobErrorMessage,
+  JOB_ERROR_CODES,
+  type JobErrorCode,
+  type JobErrorMessageParams,
+};
 
 export type ErrorDetails = Record<string, unknown>;
 

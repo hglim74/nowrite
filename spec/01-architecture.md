@@ -495,6 +495,7 @@ nowrite/
 │       ├── assert-fake.ts              # fake가 아닌 공급자면 테스트 전 실패(globalSetup, D-300)
 │       ├── network-guard.ts            # net 연결 차단(deny-all / localhost-only, D-301)
 │       ├── no-io.ts                    # unit setupFile: pg·ioredis 생성 금지 + deny-all
+│       ├── spec-table.ts               # 명세 마크다운 절·표 파서(명세 표 ↔ 코드 상수 1:1 테스트, D-369)
 │       ├── test-env.ts                 # 테스트 DB·Redis URL 보충(.env), owner/app 접속 URL
 │       ├── integration-global.ts       # 템플릿 DB·fork별 복제(14 2.2)
 │       ├── integration-setup.ts        # fork별 DATABASE_URL·REDIS_URL, 파일 시작 시 정리

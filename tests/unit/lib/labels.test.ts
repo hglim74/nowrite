@@ -17,6 +17,12 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
+  COPYRIGHT_VERDICTS,
+  documentStatusEnum,
+  episodeStatusEnum,
+  planRevisionStatusEnum,
+} from '@/db/schema/enums';
+import {
   DERIVED_VERDICTS,
   DERIVED_VERDICT_LABELS,
   DOCUMENT_STATUSES,
@@ -139,5 +145,19 @@ describe('labels', () => {
       expect(label.label).not.toBe('');
       expect(label.icon).toBeDefined();
     }
+  });
+
+  it('T-101 labels 문서·회차·조정 상태 키는 pgEnum 값과 같다(D-353)', () => {
+    expect(DOCUMENT_STATUSES).toEqual(documentStatusEnum.enumValues);
+    expect(EPISODE_STATUSES).toEqual(episodeStatusEnum.enumValues);
+    expect(PLAN_REVISION_STATUSES).toEqual(planRevisionStatusEnum.enumValues);
+    expect(Object.keys(DOCUMENT_STATUS_LABELS)).toEqual(documentStatusEnum.enumValues);
+    expect(Object.keys(EPISODE_STATUS_LABELS)).toEqual(episodeStatusEnum.enumValues);
+    expect(Object.keys(PLAN_REVISION_STATUS_LABELS)).toEqual(planRevisionStatusEnum.enumValues);
+  });
+
+  it('T-101 labels 파생 판정은 copyright_verdict 값을 모두 포함한다', () => {
+    expect(DERIVED_VERDICTS).toEqual(expect.arrayContaining([...COPYRIGHT_VERDICTS]));
+    expect(Object.keys(DERIVED_VERDICT_LABELS)).toEqual([...DERIVED_VERDICTS]);
   });
 });
