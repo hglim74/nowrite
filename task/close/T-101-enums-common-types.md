@@ -24,7 +24,7 @@ branch: feat/T-101-enums-common-types
 - [x] `codes.ts` ↔ 08 6.1·6.3 스냅샷 테스트 통과(DoD-11): `tests/unit/server/errors.test.ts`의 `T-101 DoD-11 …`이 08 6.1 표 56행(코드·HTTP·순서·클래스 열)과 6.3 표 12행을 명세 파일에서 읽어 비교하고, 02 9.2 23개 코드 대조와 인라인 스냅샷을 함께 둔다(D-369·D-381)
 - [x] 메시지 카탈로그 단위 테스트 통과: 모든 `message` 120자 이하, 13 DoD-12 금지 패턴 0건: `tests/unit/server/error-messages.test.ts`의 `T-101 DoD-12 …`가 HTTP 56개 + 작업 오류 12개 문구를 코드별로 검사한다(D-382)
 - [x] enum 값 ↔ 02 9.1 1:1 단위 테스트 통과: `tests/unit/db/enums.test.ts`가 02 9.1 7행과 07 4.1·4.2 26행을 배열·pgEnum과 값·순서까지 비교하고 역방향 26개 집합도 확인한다(D-376)
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.1 T-101
@@ -34,4 +34,4 @@ branch: feat/T-101-enums-common-types
 - spec/13-edge-cases-acceptance.md 3.1, 5.3 DoD-11·DoD-12
 
 ## 작업 기록
-- 2026-12-29 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-29 시작 / PR #16 / 머지 커밋 해시는 머지 후 decisions.md에 기록(D-348 방식)
