@@ -1,26 +1,13 @@
 // 작업 종류 → 큐·핸들러 매핑(09 1.1, 09 2.1, D-288). BullMQ `job.name`은 `jobs.type`과 같다.
 import { type Job, UnrecoverableError } from 'bullmq';
 
+import { JOB_TYPES, type JobType } from '@/db/schema/enums';
 import type { Logger } from '@/server/infra/logger';
 
 import type { QueueName } from './queue';
 
-// 07 4.2 `job_type` 12종(J1~J12). T-101 `enums.ts`가 생기면 그쪽에서 가져온다.
-export const JOB_TYPES = [
-  'document_generation',
-  'beat_generation',
-  'episode_generation',
-  'plan_revision',
-  'copyright_check',
-  'consistency_check',
-  'input_filter',
-  'episode_summary',
-  'state_extraction',
-  'text_index',
-  'embedding_index',
-  'review_log_export',
-] as const;
-export type JobType = (typeof JOB_TYPES)[number];
+// 07 4.2 `job_type` 12종(J1~J12). 값의 원본은 `enums.ts`이고, 기존 import 경로를 위해 다시 내보낸다(D-372).
+export { JOB_TYPES, type JobType };
 
 // 09 1.1 큐 열(07 5.24 `jobs` CHECK와 같다).
 export const QUEUE_OF: Readonly<Record<JobType, QueueName>> = {

@@ -3,6 +3,7 @@ import { Writable } from 'node:stream';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
 
+import { JOB_QUEUES, JOB_TYPES as ENUM_JOB_TYPES, jobTypeEnum } from '@/db/schema/enums';
 import { QUEUE_NAMES } from '@/server/jobs/queue';
 import {
   createProcessor,
@@ -63,6 +64,16 @@ describe('작업 레지스트리(09 1.1, 09 2.1)', () => {
     });
     expect([...all].sort()).toEqual([...JOB_TYPES].sort());
     expect(JOB_HANDLERS).toEqual({});
+  });
+
+  it('T-101 QUEUE_NAMES는 07 4.2 job_queue와 같다', () => {
+    expect(QUEUE_NAMES).toEqual(JOB_QUEUES);
+  });
+
+  it('T-101 레지스트리 JOB_TYPES는 07 4.2 job_type pgEnum 값을 그대로 다시 내보낸다', () => {
+    expect(JOB_TYPES).toBe(ENUM_JOB_TYPES);
+    expect(JOB_TYPES).toEqual(jobTypeEnum.enumValues);
+    expect(Object.keys(QUEUE_OF)).toEqual([...JOB_TYPES]);
   });
 
   it('NFR-305 핸들러가 없는 작업은 UnrecoverableError로 재시도 없이 실패한다', async () => {
