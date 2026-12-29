@@ -58,15 +58,16 @@
 ### 2.1 Vitest 구성(`vitest.config.ts`)
 | 프로젝트 | include | 환경·설정 |
 |---|---|---|
-| `unit` | `tests/unit/**/*.test.ts`, `tests/prompts/**/*.test.ts` | `environment: node`, `pool: threads`. `tests/helpers/no-io.ts` setup이 `net.connect`·`pg`·`ioredis` 생성을 가로채 예외를 던진다(단위 테스트의 I/O 금지 강제) |
-| `integration` | `tests/integration/**/*.test.ts` | `pool: forks`, `poolOptions.forks.maxForks = 4`, `globalSetup: tests/helpers/integration-global.ts`, `testTimeout: 30000`, `hookTimeout: 60000` |
-- L 수준은 `vitest.llm.config.ts`(include `tests/llm-eval/**`, `tests/llm-injection/**`, `tests/llm-smoke/**`)로 분리해 `pnpm test`·`pnpm test:integration`에 섞이지 않게 한다.
+| `unit` | `tests/unit/**/*.test.ts`, `tests/prompts/**/*.test.ts` | `environment: node`, `pool: threads`, `globalSetup: tests/helpers/assert-fake.ts`. `setupFiles: tests/helpers/no-io.ts`가 `pg`(`Pool`·`Client`)·`ioredis`(`Redis`·`Cluster`) 생성자를 예외로 바꾸고 `tests/helpers/network-guard.ts`를 `deny-all`로 설치한다(`net.Socket.prototype.connect` 차단, 단위 테스트의 I/O 금지 강제, D-301·D-307) |
+| `integration` | `tests/integration/**/*.test.ts` | `pool: forks`, `maxWorkers: 4`(Vitest 4+에는 `poolOptions.forks.maxForks`가 없음, D-305), `globalSetup: [tests/helpers/assert-fake.ts, tests/helpers/integration-global.ts]`(순서대로, 공급자 검사가 먼저), `setupFiles: tests/helpers/integration-setup.ts`(fork별 `DATABASE_URL`·`REDIS_URL` 지정, 파일 시작 시 정리, network-guard `localhost-only`), `testTimeout: 30000`, `hookTimeout: 60000` |
+- 공급자 환경 변수(`LLM_PROVIDER`·`WEB_SEARCH_PROVIDER`·`EMBEDDING_PROVIDER`·`PLAGIARISM_PROVIDER`)는 셸 값을 그대로 넘기고, 없으면 `fake`/`none`을 쓴다. `.env`의 개발용 공급자 값은 테스트에 쓰지 않는다. `assert-fake.ts`가 프로젝트 env를 검사해 테스트 파일 실행 전에 실패시킨다(D-300·D-308). DB·Redis URL만 `tests/helpers/test-env.ts`가 `.env`에서 보충한다(셸 값 우선, D-309).
+- L 수준은 `vitest.llm.config.ts`(include `tests/llm-eval/**`, `tests/llm-injection/**`, `tests/llm-smoke/**`, `passWithNoTests`, `testTimeout`·`hookTimeout` 120초, assert-fake·no-io 없음)로 분리해 `pnpm test`·`pnpm test:integration`에 섞이지 않게 한다(D-311).
 
 ### 2.2 통합 테스트 DB·Redis 격리
-1. **템플릿 DB**: `globalSetup`이 `TEST_DATABASE_URL`의 서버에 `nowrite_test_template`을 만들고 `drizzle-kit migrate` + `init.sql`(pgvector·`pg_stat_statements`, D-171)을 적용한다. 마이그레이션은 실행당 1회.
-2. **작업자별 DB**: 각 fork는 `CREATE DATABASE nowrite_test_<workerId> TEMPLATE nowrite_test_template`으로 복제본을 받고, 테스트 파일 시작 시 `TRUNCATE … RESTART IDENTITY CASCADE`로 비운다. append-only 트리거(D-94)가 TRUNCATE에는 걸리지 않음을 이용한다(트리거는 UPDATE·DELETE 대상). 테스트 간 정리는 파일 단위다(같은 파일 안의 `it`은 `beforeEach`에서 팩토리로 필요한 상태를 새로 만든다).
-3. **DB 계정**: 앱 연결은 운영과 같게 `nowrite_app`(DML만, D-174)을 쓰고, 템플릿 생성·TRUNCATE만 `nowrite_owner`를 쓴다. 트리거 우회가 테스트에서 일어나지 않게 하기 위함이다.
-4. **Redis**: 작업자별 키 접두 `nowrite:test:<workerId>:`를 `REDIS_KEY_PREFIX`로 주입하고, BullMQ `prefix`도 같은 값을 쓴다. `FLUSHALL` 카오스 테스트(EC-SYS-08)는 전용 Redis DB 번호(15)를 쓰는 별도 파일에서 `maxForks = 1`로 실행한다.
+1. **템플릿 DB**: `globalSetup`이 `TEST_DATABASE_URL`의 서버에 `nowrite_test_template`을 만든다. owner는 비신뢰 확장(pgvector·`pg_stat_statements`, D-171)을 만들 수 없으므로(D-278), init.sql이 확장을 설치해 둔 `nowrite_test`를 `CREATE DATABASE nowrite_test_template TEMPLATE nowrite_test`로 복제한 뒤 drizzle migrator(`src/db/migrations`)를 적용한다(D-303). 관리 연결은 `postgres` DB에 owner로 맺고, 원본·대상의 자기 계정 연결만 끊는다(D-309). 마이그레이션은 실행당 1회.
+2. **작업자별 DB**: globalSetup이 `nowrite_test_1`~`nowrite_test_4`(`maxWorkers`와 같은 수)를 `CREATE DATABASE nowrite_test_<workerId> TEMPLATE nowrite_test_template`으로 미리 복제하고, 각 fork는 `VITEST_POOL_ID`로 자기 복제본을 고르며, 테스트 파일 시작 시 `TRUNCATE … RESTART IDENTITY CASCADE`로 비운다. append-only 트리거(D-94)가 TRUNCATE에는 걸리지 않음을 이용한다(트리거는 UPDATE·DELETE 대상). 테스트 간 정리는 파일 단위다(같은 파일 안의 `it`은 `beforeEach`에서 팩토리로 필요한 상태를 새로 만든다).
+3. **DB 계정**: 앱 연결은 운영과 같게 `nowrite_app`(DML만, D-174)을 쓰고, 템플릿 생성·TRUNCATE만 `nowrite_owner`를 쓴다(자격 증명은 `DATABASE_MIGRATION_URL`, 호스트·포트는 `TEST_DATABASE_URL`). 트리거 우회가 테스트에서 일어나지 않게 하기 위함이다. 템플릿 생성을 위해 `nowrite_owner`에 `CREATEDB`를 준다(01 8.1, D-303).
+4. **Redis**: 작업자별 키 접두 `nowrite:test:<workerId>:`는 환경 변수가 아니라 `tests/helpers/redis.ts`(`testRedisPrefix(workerId)`·`createTestRedis()`·`clearTestRedisKeys()`)가 만들고, 앱 코드(BullMQ `prefix`·이벤트·하트비트 키)에는 팩토리 인자로 주입한다(2.4, D-304). 파일 시작 시 해당 접두 키를 SCAN+DEL로 지운다. `FLUSHALL` 카오스 테스트(EC-SYS-08)는 전용 Redis DB 번호(15)를 쓰는 별도 파일에서 `maxWorkers = 1`로 실행한다.
 5. **시간**: DB `now()`에 의존하는 판정(타임아웃·reconciler·세션 만료)은 `Clock` 포트(2.4)로 앱 시각을 주입하고, SQL에는 앱이 계산한 시각을 파라미터로 넘긴다(09 5.3 reconciler 조회가 `now()` 대신 `$1`을 쓰도록 구현). 이렇게 하면 DB 시계를 바꾸지 않고 가짜 시계로 타임아웃 경로를 재현할 수 있다.
 
 ### 2.3 워커 실행 방식
@@ -356,7 +357,8 @@ CI에서 검증할 수 없는 "LLM이 실제로 잘 분류·생성하는가"를 
 ## 7. E2E 시나리오(E)
 
 ### 7.1 실행 구성
-- `playwright.config.ts`: `webServer` 2개(`pnpm start` 포트 3100, `pnpm start:worker`), 환경 `LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`, `FAKE_LLM_FIXTURE_SET=e2e-main`, 전용 DB `nowrite_e2e`(globalSetup에서 템플릿 복제), `workers: 1`(단일 소유자·순차 집필 시나리오라 병렬 이득이 작음), `retries: 1`(9.2 flaky 규칙), `trace: 'retain-on-failure'`.
+- `playwright.config.ts`: `webServer` 2개(`pnpm start --port 3100`, 준비 확인 `url`은 DB를 쓰지 않는 `/`; `pnpm start:worker`, 준비 확인 `wait.stdout`의 `worker.started` 로그), 두 서버 환경 `NODE_ENV=production`, `LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`, `PLAGIARISM_PROVIDER=none`, `FAKE_LLM_FIXTURE_SET=e2e-main`(T-201 이후), 전용 DB `nowrite_e2e`(globalSetup에서 템플릿 복제), Redis는 같은 서버의 DB 14번(개발 하트비트 키와 분리), `workers: 1`(단일 소유자·순차 집필 시나리오라 병렬 이득이 작음), `retries: 1`(9.2 flaky 규칙), `trace: 'retain-on-failure'`. `pnpm start`가 빌드 결과를 쓰므로 `pnpm build`가 선행되어야 한다(9.3 순서 9→10). webServer가 globalSetup보다 먼저 뜨므로 공급자 검사(`assertFakeProviders`)는 설정 파일 맨 위에서 하고, `/api/health`의 `worker: "ok"`는 스펙이 `expect.poll`로 기다린다(D-306·D-312).
+- 테스트 프로세스에는 `tests/e2e/fixtures.ts`의 auto fixture로 network-guard `localhost-only`를 건다. E2E 스펙은 `@playwright/test` 대신 이 파일의 `test`·`expect`를 import한다.
 - 시드: Playwright 테스트 코드가 `tests/helpers/factories.ts`를 직접 import해 DB에 상태를 만든다. **테스트 전용 HTTP 엔드포인트는 만들지 않는다**(운영 빌드 노출 위험 제거).
 - fake LLM 응답 선택(3.1)은 워커 프로세스 안에서 일어나므로, E2E는 스크립트 대신 `e2e-main` 세트의 키 규칙으로 결과를 정한다. 예: `copyright/episode:4/plot_similarity.json` = 비관용 일치 2개 → 4화 `warn`.
 - 모든 시나리오 끝에 그 화면에서 `@axe-core/playwright` 검사(위반 0, DoD-13).

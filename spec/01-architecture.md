@@ -476,8 +476,17 @@ nowrite/
 │   ├── unit/                           # 순수 함수·상태 머신·판정 로직 (*.test.ts)
 │   ├── integration/                    # 실제 Postgres·Redis + 가짜 LLM (*.test.ts)
 │   ├── e2e/                            # Playwright (*.spec.ts)
+│   │   ├── global-setup.ts             # 템플릿 DB → nowrite_e2e 복제(14 7.1)
+│   │   └── fixtures.ts                 # test·expect re-export, network-guard localhost-only auto fixture
 │   ├── fixtures/                       # LLM 고정 응답 JSON, 샘플 문서·회차 텍스트
-│   └── helpers/                        # 테스트 DB 초기화, 팩토리 함수
+│   └── helpers/                        # 테스트 공통 장치(14 2장), 팩토리 함수
+│       ├── assert-fake.ts              # fake가 아닌 공급자면 테스트 전 실패(globalSetup, D-300)
+│       ├── network-guard.ts            # net 연결 차단(deny-all / localhost-only, D-301)
+│       ├── no-io.ts                    # unit setupFile: pg·ioredis 생성 금지 + deny-all
+│       ├── test-env.ts                 # 테스트 DB·Redis URL 보충(.env), owner/app 접속 URL
+│       ├── integration-global.ts       # 템플릿 DB·fork별 복제(14 2.2)
+│       ├── integration-setup.ts        # fork별 DATABASE_URL·REDIS_URL, 파일 시작 시 정리
+│       └── redis.ts                    # 키 접두 nowrite:test:<workerId>: 헬퍼(D-304)
 ├── .env.example                        # 9장 환경 변수 전체(비밀값은 빈 값)
 ├── .gitignore                          # .env*, !.env.example, node_modules, .next, dist, .model-cache
 ├── .npmrc                              # save-exact=true
@@ -494,7 +503,8 @@ nowrite/
 ├── pnpm-lock.yaml
 ├── tsconfig.json                       # paths: { "@/*": ["./src/*"] }
 ├── tsup.config.ts                      # worker/index.ts → dist/worker/index.js
-└── vitest.config.ts                    # projects: unit, integration
+├── vitest.config.ts                    # projects: unit, integration
+└── vitest.llm.config.ts                # L 수준(실제 API, CI 제외, 14 2.1)
 ```
 
 ### 4.1 `package.json` 스크립트(초기값)
@@ -835,7 +845,7 @@ volumes:
 `docker/postgres/init.sql`(15 2.2, D-189):
 ```sql
 -- docker/postgres/init.sql (POSTGRES_USER=nowrite 슈퍼유저로 최초 1회 실행)
-CREATE ROLE nowrite_owner LOGIN PASSWORD 'nowrite_owner';   -- DDL·마이그레이션 전용(D-174)
+CREATE ROLE nowrite_owner LOGIN CREATEDB PASSWORD 'nowrite_owner';   -- DDL·마이그레이션 전용(D-174), CREATEDB는 테스트 템플릿 DB 생성용(14 2.2-3, D-303)
 CREATE ROLE nowrite_app   LOGIN PASSWORD 'nowrite_app';     -- 웹·워커 DML 전용(D-174)
 ALTER DATABASE nowrite OWNER TO nowrite_owner;
 CREATE DATABASE nowrite_test OWNER nowrite_owner;
@@ -859,7 +869,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT USAGE, SE
 - DB 계정은 둘로 나눈다(D-174, 12-nfr 6.3). 마이그레이션·DDL은 owner 계정 `nowrite_owner`(`DATABASE_MIGRATION_URL`), 웹·워커는 DML만 가진 앱 계정 `nowrite_app`(`DATABASE_URL`)으로 접속한다. `nowrite` 슈퍼유저는 `init.sql` 실행과 healthcheck에만 쓴다. 로컬 접속 문자열은 9장·15 2.2 표 값이다.
 - Postgres는 `shared_preload_libraries=pg_stat_statements`(느린 쿼리 확인, D-171)와 `log_statement=ddl`(트리거 무력화 탐지, 12-nfr 6.3)로 띄운다.
 - 확인: `psql "$DATABASE_URL" -c "CREATE TABLE x(id int)"`가 `permission denied`로 실패해야 한다(앱 계정 DDL 불가, 15 2.2).
-- `init.sql`은 볼륨이 비어 있을 때 최초 1회만 실행된다. 계정 분리 전에 만든 `pgdata` 볼륨은 `docker compose down -v`로 지운 뒤 다시 띄운다.
+- `init.sql`은 볼륨이 비어 있을 때 최초 1회만 실행된다. 계정 분리 전에 만든 `pgdata` 볼륨은 `docker compose down -v`로 지운 뒤 다시 띄운다. `CREATEDB` 추가(T-007) 전에 만든 볼륨은 지우지 않고 `docker compose exec -T postgres psql -U nowrite -c 'ALTER ROLE nowrite_owner CREATEDB'`를 1회 실행해도 된다(D-303).
 
 ### 8.2 최초 실행 절차
 1. Node.js 24(`nvm use`), pnpm 10(`corepack enable`) 준비

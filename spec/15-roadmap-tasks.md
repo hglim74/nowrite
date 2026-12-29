@@ -83,7 +83,7 @@
 
 ```sql
 -- docker/postgres/init.sql (POSTGRES_USER=nowrite 슈퍼유저로 최초 1회 실행)
-CREATE ROLE nowrite_owner LOGIN PASSWORD 'nowrite_owner';   -- DDL·마이그레이션 전용(D-174)
+CREATE ROLE nowrite_owner LOGIN CREATEDB PASSWORD 'nowrite_owner';   -- DDL·마이그레이션 전용(D-174), CREATEDB는 테스트 템플릿 DB 생성용(14 2.2-3, D-303)
 CREATE ROLE nowrite_app   LOGIN PASSWORD 'nowrite_app';     -- 웹·워커 DML 전용(D-174)
 ALTER DATABASE nowrite OWNER TO nowrite_owner;
 CREATE DATABASE nowrite_test OWNER nowrite_owner;
@@ -109,7 +109,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT USAGE, SE
 | `DATABASE_MIGRATION_URL` | `postgres://nowrite_owner:nowrite_owner@localhost:5432/nowrite` |
 | `TEST_DATABASE_URL` | `postgres://nowrite_app:nowrite_app@localhost:5432/nowrite_test` |
 
-- 통합 테스트 `globalSetup`의 템플릿 DB 생성·TRUNCATE(14 2.2-1·3)는 `DATABASE_MIGRATION_URL`의 계정(`nowrite_owner`)으로 같은 서버에 접속해 수행한다. 새 환경 변수는 만들지 않는다(D-189).
+- 통합 테스트 `globalSetup`의 템플릿 DB 생성·TRUNCATE(14 2.2-1·3)는 `DATABASE_MIGRATION_URL`의 계정(`nowrite_owner`)으로 같은 서버에 접속해 수행한다. 새 환경 변수는 만들지 않는다(D-189). 템플릿 생성에는 `nowrite_owner`의 `CREATEDB`가 필요하며, 그 전에 만든 볼륨은 `docker compose exec -T postgres psql -U nowrite -c 'ALTER ROLE nowrite_owner CREATEDB'`를 1회 실행한다(D-303).
 - 확인: `psql "$DATABASE_URL" -c "CREATE TABLE x(id int)"`가 `permission denied`로 실패해야 한다(앱 계정 DDL 불가).
 
 ### 2.3 M0 작업 목록
