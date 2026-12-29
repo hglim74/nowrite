@@ -160,8 +160,8 @@ export function loadEnv(
 
 // tsx·워커는 .env를 자동으로 읽지 않으므로 없는 키만 채운다(D-248).
 export function loadDotEnvFile(path = '.env'): void {
-  if (process.env.VITEST !== undefined || !existsSync(path)) return;
-  const parsed = parseDotEnv(readFileSync(path, 'utf8'));
+  if (process.env.VITEST !== undefined || !existsSync(/*turbopackIgnore: true*/ path)) return;
+  const parsed = parseDotEnv(readFileSync(/*turbopackIgnore: true*/ path, 'utf8'));
   for (const [key, value] of Object.entries(parsed)) {
     if (value !== undefined && process.env[key] === undefined) process.env[key] = value;
   }
