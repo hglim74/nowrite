@@ -36,6 +36,7 @@ branch: ci/T-008-ci-pipeline
 - spec/01-architecture.md 3.3·7.10
 
 ## 작업 기록
-- 2026-12-29 시작 / PR #9 / squash 해시는 머지 후 `main` 이력에서 확인(D-331)
+- 2026-12-29 시작 / PR #9 / squash 해시 9cba6d3(D-331)
 - 2026-12-29 선행 작업 squash 해시(D-330, DoW-1 CI 예외 D-322): T-001 d8aa584(#1), T-002 e4297e9(#2), T-010 69e007a(#3), T-003 e6e397b(#4), T-004 a9c5d5e(#5), T-005 242d7e6(#6), T-006 e7b6a97(#7), T-007 cf5df4a(#8)
 - 2026-12-29 `main` ruleset `main-protection`(id 30770850, active): PR 필수(승인 0명, squash만), 필수 상태 검사 `ci`(strict), force push·삭제 금지, 우회 대상 없음. `gh api repos/hglim74/nowrite/rules/branches/main` 응답으로 확인했고 `main` 직접 push는 시험하지 않았다
+- 2026-12-29 로컬 CI 재현(D-332): `main` 9cba6d3 새 클론(`~/nowrite-t008-verify`, Node 24.24.0·pnpm 10.34.10)에서 `pnpm install --frozen-lockfile` → `format:check` → `lint` → `lint:deps`(위반 0, 42모듈) → `typecheck` → gitleaks v8.30.1 docker 전체 이력(27커밋, 0건) → `pnpm audit --prod --audit-level high`(취약점 0) → `pnpm test --coverage`(15파일 128건) → compose 기동 후 `test:integration --shard=i/4 --coverage --passWithNoTests`(1번 샤드 7건, 2~4번 빈 샤드) → `build` → `test:e2e`(2건) 모두 종료 코드 0. 포트는 클론의 커밋하지 않는 override(5433·6381)와 명령 앞 환경 변수로만 바꿨다. 커버리지가 `src/db/migrations/*.sql`을 파싱하려다 낸 RolldownError(종료 코드 0)는 `coverage.include`를 `src/**/*.{ts,tsx}`로 좁혀 없앴다. 확인 후 컨테이너·볼륨과 클론을 지웠다
