@@ -1,0 +1,9 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "t201-test",
+  "model": "claude-haiku-5-5",
+  "stopReason": "end_turn",
+  "text": "은빛 항구에 도착한 견습 항해사 하람은 낡은 나침반이 북쪽이 아닌 사라진 섬을 가리킨다는 사실을 알게 된다.",
+  "parsed": null,
+  "notes": "T-201 FakeLlmClient 단위 테스트용 회차 요약 응답(usage 미지정 → 글자 수 규칙). 창작 문장"
+}

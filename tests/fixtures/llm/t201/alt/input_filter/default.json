@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "t201-test",
+  "model": "claude-haiku-5-5",
+  "stopReason": "end_turn",
+  "text": "{\"verdict\":\"warn\",\"reasons\":[\"등대지기 소년이 폭풍 속에서 길을 잃는다는 설정이 모호하다\"]}",
+  "parsed": {
+    "verdict": "warn",
+    "reasons": ["등대지기 소년이 폭풍 속에서 길을 잃는다는 설정이 모호하다"]
+  },
+  "usage": { "inputTokens": 321, "outputTokens": 45, "cacheReadTokens": 12 },
+  "notes": "T-201 FakeLlmClient 단위 테스트용 활성 세트 응답(② 단계, usage 지정)"
+}

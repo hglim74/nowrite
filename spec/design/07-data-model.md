@@ -995,10 +995,11 @@ shingle 색인에 들어간 출처 버전 목록(06 FR-440). 파생 색인. 코�
       "claude-opus-5-5": { "calls": 3, "inputTokens": 97000, "outputTokens": 21000, "cacheReadTokens": 41000, "cacheWrite5mTokens": 0, "cacheWrite1hTokens": 12500, "webSearchRequests": 0 },
       "claude-haiku-5-5": { "calls": 1, "inputTokens": 1200, "outputTokens": 400, "cacheReadTokens": 0, "cacheWrite5mTokens": 0, "cacheWrite1hTokens": 0, "webSearchRequests": 0 }
     },
-    "costEstimateUsd": 0.94, "pricingVersion": "2026-10-06"
+    "costEstimateUsd": 0.94, "pricingVersion": "2026-12-29"
   }
   ```
-  - `inputTokens`는 캐시되지 않은 입력만, `cacheWriteTokens` = `cacheWrite5mTokens` + `cacheWrite1hTokens`. `costEstimateUsd`는 `src/server/llm/pricing.ts`(`PRICING_VERSION`)로 계산한 기록 시점 추정값이며, 가격표에 없는 모델이면 null(09 11.2).
+  - `inputTokens`는 캐시되지 않은 입력만, `cacheWriteTokens` = `cacheWrite5mTokens` + `cacheWrite1hTokens`. `costEstimateUsd`는 `src/server/llm/pricing.ts`(`PRICING_VERSION`)로 계산한 기록 시점 추정값이며, 가격표에 없는 모델이면 null + `llm.pricing_unknown_model` warn(09 11.2).
+  - `byModel.<model>.longContext`(선택): 장문 단가를 적용한 호출분(Haiku 요청 입력 합 100K 토큰 초과)의 `{ calls, inputTokens, outputTokens, cacheReadTokens, cacheWrite5mTokens, cacheWrite1hTokens }`. 모델 합에 포함된 부분집합이고 장문 호출이 없으면 생략한다(09 11.2, D-399). TS 타입은 `JobUsageLongContext`다.
   - TS 타입 `JobUsage`·`JobResult`는 `json-types.ts`(12.1)에 둔다. 두 필드 모두 jsonb 키 추가라 마이그레이션이 필요 없다.
 - 보존: 작업 행은 지우지 않는다(버전·보고서가 `job_id`로 참조). 용량은 11장.
 

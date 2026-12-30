@@ -1,0 +1,9 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "t201-test",
+  "model": "claude-haiku-5-5",
+  "stopReason": "end_turn",
+  "text": "{\"verdict\":\"allow\",\"reasons\":[]}",
+  "parsed": { "verdict": "allow", "reasons": [] },
+  "notes": "T-201 FakeLlmClient 단위 테스트용 default 세트 응답(③ 단계). 내용은 창작 문장이다"
+}

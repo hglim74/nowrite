@@ -601,6 +601,7 @@ reconciler(`src/server/jobs/reconciler.ts`)는 워커 프로세스 안에서 아
 
 ### 8.3 거절(refusal) 처리
 - Opus·Sonnet 호출은 서버 측 대체 모델 기능(`fallbacks: "default"`, 베타 헤더 `server-side-fallback-2026-07-01`)을 켠다. 안전 분류기가 거절하면 API가 범주에 맞는 모델로 다시 처리한다. `LLM_REFUSAL_FALLBACK=off`로 끌 수 있다(D-131). Haiku는 서버 측 대체가 없어 바로 거절 처리한다.
+- SDK(`@anthropic-ai/sdk` 1.25.0)에서 `fallbacks`는 beta 네임스페이스에만 있다. 대체 모델을 켤 때는 `sdk.beta.messages.stream({ ..., betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })`, 그 밖에는 `sdk.messages.stream`을 쓴다. 대체 발생 여부는 응답 `usage.iterations`의 `fallback_message` 항목으로, 실제 모델은 `response.model`로, 거절 범주는 최상위 `stop_details.category`로 읽는다(X-03 확인, D-395).
 - 대체 처리된 응답은 `LlmResult.model`에 실제 응답 모델이 들어가며, 그 값을 버전 `model`·보고서 `engine`에 그대로 기록한다(01 6.1-5 증빙).
 - 대체 후에도 `stop_reason = refusal`이면 `LLM_REFUSED`(비재시도). `stop_details.category`를 `jobs.error.cause`에 남긴다.
 
@@ -680,7 +681,8 @@ reconciler(`src/server/jobs/reconciler.ts`)는 워커 프로세스 안에서 아
 ## 11. 토큰·비용 집계
 
 ### 11.1 호출 단위 기록
-- 모든 LLM 호출 완료(성공·실패 모두, 응답 `usage`가 있는 경우) 때 구조화 로그 1줄 `llm.call`: `{ jobId, jobType, task, model, effort, attempt, purpose: 'initial'|'retry_transient'|'retry_output', stopReason, durationMs, inputTokens, outputTokens, cacheReadTokens, cacheWrite5mTokens, cacheWrite1hTokens, webSearchRequests, promptVersion }`. 프롬프트·응답 원문은 남기지 않는다(01 7.5).
+- 모든 LLM 호출 시도가 끝날 때(성공·실패 모두) 구조화 로그 1줄 `llm.call`: `{ jobId, jobType, task, model, effort, attempt, purpose: 'initial'|'retry_transient'|'retry_output', stopReason, durationMs, inputTokens, outputTokens, cacheReadTokens, cacheWrite5mTokens, cacheWrite1hTokens, webSearchRequests, promptVersion, requestIdAnthropic, ttfbMs, errorReason? }`. 프롬프트·응답 원문은 남기지 않는다(01 7.5).
+- 로그는 `withRetry`(5.1) 한 곳에서 시도마다 남긴다. 응답 `usage`가 없는 실패 호출도 토큰 0·`stopReason: null`·`errorReason`(`ExternalError.reason` 또는 `http_<status>`)으로 1줄을 남겨 fake 호출 수 = `llm.call` 줄 수(NFR-603)를 지킨다. 실패 호출의 `model`·`effort`는 라우팅 값(8.1)이다. `jobType`은 핸들러가 넘기는 자식 로거 바인딩에서 온다. `requestIdAnthropic`·`ttfbMs`(12-nfr 7.4)는 `LlmResult.requestId`·`ttfbMs`에서 읽고 없으면 `null`이다(D-389, D-390, D-401).
 - 웹 검색 사용 횟수는 응답 `usage.server_tool_use.web_search_requests`에서 읽는다.
 
 ### 11.2 작업 단위 집계(`jobs.usage`)
@@ -696,12 +698,14 @@ reconciler(`src/server/jobs/reconciler.ts`)는 워커 프로세스 안에서 아
     "claude-opus-5-5": { "calls": 3, "inputTokens": 97000, "outputTokens": 21000, "cacheReadTokens": 41000, "cacheWrite5mTokens": 0, "cacheWrite1hTokens": 12500, "webSearchRequests": 0 },
     "claude-haiku-5-5": { "calls": 1, "inputTokens": 1200, "outputTokens": 400, "cacheReadTokens": 0, "cacheWrite5mTokens": 0, "cacheWrite1hTokens": 0, "webSearchRequests": 0 }
   },
-  "costEstimateUsd": 0.94, "pricingVersion": "2026-10-06"
+  "costEstimateUsd": 0.94, "pricingVersion": "2026-12-29"
 }
 ```
 - `inputTokens`는 캐시되지 않은 입력만(API `input_tokens`), `cacheWriteTokens` = 5분 + 1시간 합.
 - 비용 추정식(모델별 합): `input × 입력가 + output × 출력가 + cacheRead × 캐시 읽기가 + cacheWrite5m × 입력가 × 1.25 + cacheWrite1h × 입력가 × 2 + webSearchRequests × 검색 단가`.
-- 가격표는 `src/server/llm/pricing.ts` 상수(`PRICING_VERSION` 포함). 초기값(USD/1M 토큰, 2026-10-06 기준): Opus 5.5 입력 4.00·출력 20.00·캐시 읽기 0.20 / Sonnet 5.5 입력 2.00·출력 10.00·캐시 읽기 0.20 / Haiku 5.5 입력 0.10·출력 0.50·캐시 읽기 0.01(프롬프트 100K 토큰 초과 시 입력 0.50·출력 2.50). 웹 검색 10.00 USD/1,000회. 착수 시점 공식 가격표와 대조해 다르면 갱신하고 `PRICING_VERSION`을 올린다. 가격표에 없는 모델은 `costEstimateUsd = null` + `warn` 로그.
+- 가격표는 `src/server/llm/pricing.ts` 상수(`PRICING_VERSION` 포함). 값(USD/1M 토큰, 2026-12-29 공식 가격표 대조, D-394): Opus 5.5 입력 4.00·출력 20.00·캐시 읽기 0.20 / Sonnet 5.5 입력 2.00·출력 10.00·캐시 읽기 0.10 / Haiku 5.5 입력 0.10·출력 0.50·캐시 읽기 0.01(요청 입력 합 100K 토큰 초과 시 입력 0.50·출력 2.50·캐시 읽기 0.05, 캐시 쓰기는 그 입력가의 1.25배·2배). 웹 검색 10.00 USD/1,000회. 가격이 바뀌면 갱신하고 `PRICING_VERSION`을 올린다. 가격표에 없는 모델은 `costEstimateUsd = null` + `llm.pricing_unknown_model` `warn` 로그(12-nfr 7.2).
+- Haiku 장문 단가: 100K 판정은 호출 단위이고 비캐시 입력 + 캐시 읽기·쓰기 토큰 합으로 한다. `UsageAccumulator.record`가 호출마다 판정해 장문 호출분을 `byModel.<model>.longContext`(`calls`·토큰 5종, 모델 합에 포함된 부분집합)에 따로 누적한다. 비용은 (모델 합 − 장문분) × 기본 단가 + 장문분 × 장문 단가이고 1e-6 USD로 반올림한다. 장문 호출이 없으면 `longContext`는 생략한다(D-399).
+- `models`·`byModel` 순서는 호출 수 내림차순, 같으면 모델 ID 오름차순이다.
 - 작업 1건의 `costEstimateUsd`가 `COST_ALERT_JOB_USD`를 넘으면 `cost.job_exceeded` 로그와 알림을 남긴다(5.9, 12-nfr 3.4).
 - 저장된 `costEstimateUsd`는 기록 시점 추정값이며 청구서가 아니다. 집계 조회(프로젝트별·작업 종류별·월별 합)는 `jobs.usage` JSONB 합산으로 하고 화면·목표치는 Step 13(LM-6 검사 비용 포함)이 정한다.
 
@@ -752,6 +756,8 @@ export interface LlmResult<T = unknown> {
   refusalCategory?: string | null;
   usage: LlmUsage;
   durationMs: number;
+  requestId?: string | null;            // 응답 request-id(12-nfr 7.4 requestIdAnthropic, D-390)
+  ttfbMs?: number | null;               // 첫 스트림 이벤트까지 걸린 시간(12-nfr 7.4, D-390)
 }
 
 export interface LlmClient {
@@ -760,8 +766,8 @@ export interface LlmClient {
 }
 // 오류: RetryableExternalError | NonRetryableExternalError(01 6.1-4), cause에 원본 status·type 보존
 ```
-- 구현: `AnthropicLlmClient`(SDK `maxRetries: 0`, `timeout`은 신호로 제어, Opus·Sonnet은 8.3 대체 모델 옵션), `FakeLlmClient`(`tests/fixtures/llm/{task}/*.json` 고정 응답, 호출 기록 보관, 06 AC-413-1 검증용).
-- 감싸는 함수: `withRetry(client)`(5.1), `generateValidated(client, req, parse)`(10.3), `UsageAccumulator`(11장). 핸들러는 이 세 개를 거친 함수만 쓴다.
+- 인터페이스와 타입은 `client.ts`에 두고 구현은 파일을 나눈다. `AnthropicLlmClient`(`anthropic-client.ts`, SDK `maxRetries: 0`, `timeout`은 신호로 제어, Opus·Sonnet은 8.3 대체 모델 옵션, 60초 무응답 감시는 `Clock`), `FakeLlmClient`(`fake-client.ts`, `tests/fixtures/llm/{set}/{task}/*.json` 고정 응답, 호출 기록 보관, 06 AC-413-1 검증용, 14 3.1). 생성은 `index.ts`의 `createLlmClient({ env })`가 `LLM_PROVIDER`로 고르고, 생성 시 `llm.routing_table` 1회 `info`를 남긴다(8.2, D-405).
+- 감싸는 함수: `withRetry(client, { clock, logger, deadlineAt? })`(5.1, `retry.ts`), `generateValidated(client, req, parse)`(10.3, `structured.ts`), `UsageAccumulator`(11장, `usage.ts`, 가격표는 `pricing.ts`). 핸들러는 이 세 개를 거친 함수만 쓴다. 블록 A·B 구성은 `caching.ts`(9.2)이고 블록 원문 출처는 `system-block-sources.ts`(T-202가 실제 원문으로 채움, D-386)다.
 
 ### 12.2 웹 검색 어댑터
 ```ts
