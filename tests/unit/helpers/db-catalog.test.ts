@@ -14,7 +14,9 @@ describe('db-catalog 07 표 기호 정규화', () => {
   it.each([
     ['uuid', 'uuid', 'uuid', 'uuid'],
     ['text', 'text', 'text', 'text'],
+    ['smallint', 'smallint', 'int2', 'smallint'],
     ['integer', 'integer', 'int4', 'integer'],
+    ['integer[]', 'ARRAY', '_int4', 'integer[]'],
     ['jsonb', 'jsonb', 'jsonb', 'jsonb'],
     ['inet', 'inet', 'inet', 'inet'],
     ['timestamptz', 'timestamp with time zone', 'timestamptz', 'timestamp with time zone'],
@@ -42,6 +44,8 @@ describe('db-catalog 07 표 기호 정규화', () => {
     ['', 'text', null],
     ['`now()`', 'timestamptz', 'now()'],
     ['100', 'integer', '100'],
+    ['0', 'integer', '0'],
+    ['false', 'boolean', 'false'],
     ["`'{}'`", 'text[]', "'{}'::text[]"],
     ["`''`", 'text', "''::text"],
     ["`'[]'`", 'jsonb', "'[]'::jsonb"],
@@ -88,6 +92,7 @@ describe('db-catalog pg_indexes.indexdef 파싱', () => {
       method: 'btree',
       columns: ['project_id', 'type'],
       with: null,
+      where: null,
     });
   });
 
@@ -110,7 +115,28 @@ describe('db-catalog pg_indexes.indexdef 파싱', () => {
       method: 'hnsw',
       columns: ['embedding vector_cosine_ops'],
       with: "m='16', ef_construction='64'",
+      where: null,
     });
+  });
+
+  it('T-103 D-446 부분 유일 인덱스 WHERE는 캐스트·괄호를 지워 맞춘다', () => {
+    expect(
+      parseIndexDef(
+        "CREATE UNIQUE INDEX episodes_project_number_active_uq ON public.episodes USING btree (project_id, number) WHERE (status <> 'discarded'::episode_status)",
+      ),
+    ).toEqual({
+      name: 'episodes_project_number_active_uq',
+      unique: true,
+      method: 'btree',
+      columns: ['project_id', 'number'],
+      with: null,
+      where: "status <> 'discarded'",
+    });
+    expect(
+      parseIndexDef(
+        "CREATE UNIQUE INDEX episodes_one_in_progress_uq ON public.episodes USING btree (project_id) WHERE (status <> ALL (ARRAY['pending'::episode_status, 'locked'::episode_status]))",
+      ).where,
+    ).toBe("status <> ALL ARRAY['pending', 'locked']");
   });
 
   it('T-102 D-413 gin_trgm_ops', () => {

@@ -92,6 +92,7 @@ const btree = (name: string, columns: string[], unique = false): ParsedIndex => 
   method: 'btree',
   columns,
   with: null,
+  where: null,
 });
 const gin = (name: string, column: string): ParsedIndex => ({
   name,
@@ -99,6 +100,7 @@ const gin = (name: string, column: string): ParsedIndex => ({
   method: 'gin',
   columns: [column],
   with: null,
+  where: null,
 });
 
 // PK·UNIQUE 제약이 만드는 인덱스까지 포함한 전체 목록이다.
@@ -139,6 +141,7 @@ const INDEXES: Readonly<Record<string, readonly ParsedIndex[]>> = {
       method: 'hnsw',
       columns: ['embedding vector_cosine_ops'],
       with: "m='16', ef_construction='64'",
+      where: null,
     },
   ],
   dictionary_entries: [
