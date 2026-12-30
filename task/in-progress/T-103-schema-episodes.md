@@ -30,4 +30,4 @@ branch: feat/T-103-schema-episodes
 - spec/design/07-data-model.md 5.9~5.15, 10장, 12.1~12.3
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-30 시작 / PR #번호 / 머지 커밋 해시
