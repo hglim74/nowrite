@@ -1,12 +1,13 @@
 // users·sessions 쿼리(07 5.1·5.2). 첫 인자는 Db 또는 트랜잭션이고, 시각은 앱 Clock 값을 받는다(14 1.1-5).
 import { and, count, desc, eq, gt, lte, notInArray } from 'drizzle-orm';
 
-import type { Db, Tx } from '@/db/client';
+import type { DbOrTx } from '@/db/client';
 import { sessions, users } from '@/db/schema';
 
 import type { SessionUser } from './types';
 
-export type DbOrTx = Db | Tx;
+// 기존 import 경로를 유지하려고 다시 내보낸다(D-471).
+export type { DbOrTx } from '@/db/client';
 
 // 사용자당 활성 세션 상한(D-170). 로그인 성공 시 넘는 세션은 오래된 것부터 지운다.
 export const MAX_ACTIVE_SESSIONS = 10;

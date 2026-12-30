@@ -25,6 +25,8 @@ function createDb(pool: Pool) {
 
 export type Db = ReturnType<typeof createDb>;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+// 리포지토리 함수의 첫 인자. 트랜잭션 안팎에서 같은 함수를 쓴다.
+export type DbOrTx = Db | Tx;
 
 const globalForDb = globalThis as typeof globalThis & { __nowritePool?: Pool; __nowriteDb?: Db };
 
