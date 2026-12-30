@@ -259,7 +259,7 @@ CI에서 검증할 수 없는 "LLM이 실제로 잘 분류·생성하는가"를 
 ### 5.1 API 계약·가드 에러 코드(08 8.4)
 - **행 × 가드 실패 조건**: 08 4장 엔드포인트 표의 각 행마다 성공 1개 + 그 엔드포인트가 낼 수 있는 가드 실패 코드마다 1개. 파일은 모듈별(`tests/integration/api/<module>.contract.test.ts`), 이름 예: `D-10 TD-11 warn 사유 9자 → 422 WARN_REASON_REQUIRED`.
 - **공통 응답 형식**: 모든 에러 응답이 `{ error: { code, message, details? } }`이고 `message`가 한국어·비어 있지 않음(DoD-11). 에러 코드별로 HTTP 상태가 `codes.ts` 정의와 일치.
-- **인증·권한**: 라우트 목록을 `src/app/api/**/route.ts`에서 자동 수집해 세션 없이 호출 → `/api/auth/login`·`/api/health` 외 전부 401(NFR-401). 사용자 2명 시드에서 다른 소유자 리소스 → 404(NFR-409).
+- **인증·권한**: 라우트 목록을 `src/app/api/**/route.ts`에서 자동 수집해 세션 없이 호출 → `/api/auth/login`·`/api/auth/logout`·`/api/health` 외 전부 401(NFR-401, D-450). 사용자 2명 시드에서 다른 소유자 리소스 → 404(NFR-409).
 - **입력 검증**: 엔드포인트마다 알 수 없는 필드·최대 길이 초과·타입 오류 각 1개 → 400 `VALIDATION_ERROR`, 본문 1MiB 초과 → 413(D-172), 퍼징 50케이스(NFR-405, `fast-check` 시드 고정).
 - **보안 헤더·CSRF**: Origin 불일치 상태 변경 403, CSP·`frame-ancestors 'none'`·`nosniff`·`Referrer-Policy` 존재(NFR-406).
 - **멱등성**: `Idempotency-Key` 같은 요청 2회(완료 후 → 첫 응답 재사용, 처리 중 → 409 `IDEMPOTENCY_IN_PROGRESS`), 같은 키 다른 본문 → 422(D-108).

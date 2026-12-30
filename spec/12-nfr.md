@@ -74,7 +74,7 @@ NFR ID는 FR과 같은 대역 방식(`00-overview` 8.3)을 쓴다: `NFR-<범주 
 | NFR-305 | 신뢰성 | 정상 종료 | SIGTERM 시 진행 중 작업을 최대 30초 기다리고 종료(01 5.3), 그 사이 새 작업을 받지 않음 | 통합 테스트 | CI |
 | NFR-306 | 신뢰성 | 데이터 백업 | PostgreSQL 일일 백업 성공률 100%(30일), RPO ≤ 24시간, RTO ≤ 2시간 | 백업 스크립트 로그·복원 훈련 | 운영(월 1회 훈련) |
 | NFR-307 | 신뢰성 | 가용성 | 월간 `/api/health` 200 비율 ≥ 99.0%(1분 간격 점검, 계획 점검 시간 제외) | 외부 점검(8.2) | 운영 |
-| NFR-401 | 보안 | 인증 적용 범위 | `/api/auth/login`·`/api/health` 외 모든 Route Handler·페이지가 세션 없을 때 401(API)·`/login` 리다이렉트(페이지). 예외 0개 | 라우트 목록 자동 테스트(5.1) | CI |
+| NFR-401 | 보안 | 인증 적용 범위 | `/api/auth/login`·`/api/auth/logout`(세션 없어도 204, 08 A-02)·`/api/health` 외 모든 Route Handler·페이지가 세션 없을 때 401(API)·`/login` 리다이렉트(페이지). 예외 0개 | 라우트 목록 자동 테스트(5.1) | CI |
 | NFR-402 | 보안 | 비밀번호·세션 저장 | 비밀번호 argon2id(메모리 ≥ 19MiB, 반복 ≥ 2), 평문·가역 저장 0건. 세션 토큰 원문 DB 저장 0건(SHA-256만) | 단위 테스트 + DB 검사 | CI |
 | NFR-403 | 보안 | 로그인 남용 방지 | IP당 15분 5회 실패 시 15분 429(01 5.4). 6번째 시도 429 | 통합 테스트 | CI |
 | NFR-404 | 보안 | API 키 관리 | 비밀값이 저장소·로그·DB·브라우저 번들·API 응답에 나타나는 경우 0건 | gitleaks(CI) + 번들 검사 + 로그 센티널(5.4) | CI |
@@ -259,7 +259,7 @@ SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY usd) AS p50,
 - 세션: 32바이트 난수 토큰, 쿠키 `nowrite_session`(HttpOnly, SameSite=Lax, Path=/, 운영 Secure), DB에는 SHA-256만. 만료 168시간(`SESSION_TTL_HOURS`). 로그인 성공 시 같은 사용자의 만료된 세션 행을 삭제하고, 활성 세션은 최대 10개(초과 시 가장 오래된 것 삭제)로 둔다(D-170). 로그아웃은 세션 행 삭제.
 - 비밀번호 변경: CLI `pnpm owner:reset-password` 실행 시 그 사용자의 모든 세션을 삭제한다.
 - 로그인 실패 제한: IP당 15분 5회 → 15분 429(`TOO_MANY_LOGIN_ATTEMPTS`). 실패·잠금은 `warn` 로그 `auth.login_failed`·`auth.login_locked`(IP는 기록, 입력한 loginId는 SHA-256 앞 12자리만).
-- CI 검사(NFR-401): `src/app/**/route.ts`와 `page.tsx`를 열거해, 허용 목록(`/api/auth/login`, `/api/health`, `/login`) 외 모든 경로에 세션 없이 요청 → 401 또는 `/login` 리다이렉트인지 확인한다. 새 라우트 추가 시 자동으로 검사 대상이 된다.
+- CI 검사(NFR-401): `src/app/**/route.ts`와 `page.tsx`를 열거해, 허용 목록(`/api/auth/login`, `/api/auth/logout`, `/api/health`, `/login`, D-450) 외 모든 경로에 세션 없이 요청 → 401 또는 `/login` 리다이렉트인지 확인한다. 새 라우트 추가 시 자동으로 검사 대상이 된다.
 
 ### 5.2 웹 보안 헤더·CSRF(NFR-406)
 - CSRF: 상태 변경 메서드 Origin ≠ `APP_BASE_URL` → 403(08 1장). SameSite=Lax 쿠키와 이중 방어.
