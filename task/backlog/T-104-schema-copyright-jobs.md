@@ -16,6 +16,7 @@ branch: feat/T-104-schema-copyright-jobs
   - `plan_revisions`·`approvals`·`copyright_reports`·`copyright_findings`·`copyright_settings_history`·`text_index_sources`·`text_shingles`·`proper_noun_search_cache`·`jobs`·`review_log_exports`
   - 07 5.16~5.25의 컬럼·CHECK·인덱스. `jobs` 부분 유일 인덱스(D-96) 포함
   - T-102와 같은 방식의 `information_schema` 조회 테스트
+  - T-102가 미룬 FK 3개 추가(D-409, 07 1.4): `projects.input_filter_dismissed_report_id → copyright_reports`, `documents.stale_source_plan_revision_id → plan_revisions`, `document_versions.job_id → jobs`(모두 RESTRICT)
 - 제외:
   - 트리거(`approvals` 게이트·`plan_revisions` 제한 갱신 등)는 T-105
 

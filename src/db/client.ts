@@ -7,6 +7,8 @@ import { env } from '@/server/config/env';
 import { logger } from '@/server/infra/logger';
 import { withTimeout } from '@/server/infra/timeout';
 
+import * as schema from './schema';
+
 function createPool(): Pool {
   const pool = new Pool({ connectionString: env.DATABASE_URL, max: env.DATABASE_POOL_MAX });
   // 유휴 연결 오류를 처리하지 않으면 프로세스가 종료된다. 접속 정보는 남기지 않는다.
@@ -16,9 +18,9 @@ function createPool(): Pool {
   return pool;
 }
 
-// 스키마는 T-102 이후 연결한다.
+// 스키마를 연결해 Db 타입과 관계형 질의가 테이블을 알게 한다(D-414).
 function createDb(pool: Pool) {
-  return drizzle({ client: pool, casing: 'snake_case' });
+  return drizzle({ client: pool, schema, casing: 'snake_case' });
 }
 
 export type Db = ReturnType<typeof createDb>;

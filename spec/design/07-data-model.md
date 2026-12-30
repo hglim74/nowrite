@@ -44,6 +44,7 @@
 - `CASCADE`는 2곳뿐이다: `sessions.user_id → users`(세션은 계정에 종속), `text_shingles.source_version_id → text_index_sources`(파생 색인 교체). `copyright_findings → copyright_reports` 등 증빙 테이블은 부모가 삭제 불가이므로 RESTRICT다.
 - `episodes`의 `pending` 행 삭제(TE-20)는 그 행을 참조하는 행이 없을 때만 성공한다. `pending` 회차는 버전·보고서·승인이 없고, `jobs`는 다형 참조(FK 없음, 5.24)라 삭제를 막지 않는다. 다른 상태 회차를 지우려 하면 트리거(9.3)가 먼저 거절한다.
 - `projects.input_filter_dismissed_report_id → copyright_reports`(D-156)는 `copyright_reports.project_id → projects`와 서로 참조하지만, 숨기기 컬럼이 NULL 허용이고 두 테이블 모두 물리 삭제가 없으므로(1.3) 다른 FK와 같이 RESTRICT다. 마이그레이션에서는 두 테이블을 만든 뒤 이 FK를 추가한다.
+- 아직 없는 테이블로 가는 FK는 대상 테이블을 만드는 작업이 추가한다(D-409). T-102(`0001_init_schema`)는 `projects.input_filter_dismissed_report_id`(→ `copyright_reports`), `documents.stale_source_plan_revision_id`(→ `plan_revisions`), `document_versions.job_id`(→ `jobs`)를 FK 없는 nullable `uuid`로 만들고, T-104 마이그레이션이 세 FK(RESTRICT)를 `ALTER TABLE … ADD CONSTRAINT`로 붙인다.
 - `ON UPDATE`는 지정하지 않는다(PK는 바뀌지 않는다).
 
 ### 1.5 필요한 PostgreSQL 확장
@@ -306,6 +307,8 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 
 각 테이블은 "컬럼 표 → 키·인덱스 → CHECK → 갱신 규칙" 순서다. 공통 컬럼(`id`, `owner_id`, `created_at`, `updated_at`)은 1.1 규칙대로이며 표에는 생략하지 않고 적는다.
 
+CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 5장 본문 CHECK에 1.1 공통 규칙(해시 정규식, `char_count >= 0`, 길이 상한 `char_length()`)과 설명 열에만 적힌 상한을 더한 것이 전부다(D-412). 배열 원소별 길이는 앱 zod가 맡는다.
+
 ### 5.1 `users`
 단일 소유자 계정(`01-architecture` 5.4, D-05). 운영 행.
 
@@ -319,7 +322,7 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 | `updated_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `users_pkey(id)`, `users_login_id_uq UNIQUE(login_id)`.
-- CHECK: `char_length(login_id) BETWEEN 3 AND 50 AND login_id ~ '^[a-z0-9_.-]+$'`.
+- CHECK: `users_login_id_ck`: `char_length(login_id) BETWEEN 3 AND 50 AND login_id ~ '^[a-z0-9_.-]+$'`.
 - MVP는 행이 1개다. CLI(`pnpm owner:create`)가 이미 1행 있으면 거절한다(앱 규칙, DB 제약 아님 — 다중 사용자 전환 대비, D-19).
 
 ### 5.2 `sessions`
@@ -334,6 +337,7 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 | `created_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `sessions_token_hash_uq UNIQUE(token_hash)`, `sessions_expires_at_idx(expires_at)`(만료 행 정리).
+- CHECK: `sessions_token_hash_ck`: `token_hash ~ '^[0-9a-f]{64}$'`, `sessions_user_agent_len_ck`: `char_length(user_agent) <= 500`.
 - `owner_id` 대신 `user_id`를 쓴다(세션 자체가 소유자 식별 수단). 만료 행은 워커 reconciler가 1시간마다 `DELETE WHERE expires_at < now()`.
 
 ### 5.3 `projects`
@@ -355,20 +359,20 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 | `copyright_text_warn_chars` | integer | N | — | 20~200. 생성 시 `COPYRIGHT_TEXT_WARN_CHARS`(기본 20) |
 | `copyright_text_block_chars` | integer | N | — | 21~1,000, > warn. 생성 시 `COPYRIGHT_TEXT_BLOCK_CHARS`(기본 50) |
 | `settings_rev` | integer | N | 1 | ① 입력 설정(장르 템플릿·키워드·금지 요소·기획 메모) 리비전(D-58) |
-| `input_filter_dismissed_report_id` | uuid | Y | null | FK `copyright_reports(id)` RESTRICT. 입력 필터 경고 숨기기(P-09, D-156): 사용자가 [이 결과 숨기기]를 누른 `project_input` 보고서 ID(06 FR-412). null = 숨기지 않음 |
+| `input_filter_dismissed_report_id` | uuid | Y | null | FK `copyright_reports(id)` RESTRICT(T-104가 추가, 1.4·D-409). 입력 필터 경고 숨기기(P-09, D-156): 사용자가 [이 결과 숨기기]를 누른 `project_input` 보고서 ID(06 FR-412). null = 숨기지 않음 |
 | `archived_at` | timestamptz | Y | null | 보관 시각(D-51). null = 진행 중 |
 | `created_at` | timestamptz | N | `now()` | |
 | `updated_at` | timestamptz | N | `now()` | 프로젝트 행을 잠그는 모든 상태 변경 트랜잭션에서 갱신(03 FR-104) |
 
 - 키·인덱스: `projects_pkey(id)`, `projects_owner_list_idx(owner_id, archived_at, updated_at DESC, id DESC)`(목록 탭·최근 수정순·커서, 03 FR-104).
 - CHECK:
-  - `char_length(title) BETWEEN 1 AND 100`, `char_length(idea_memo) <= 2000`
-  - `cardinality(keywords) BETWEEN 1 AND 10`, `cardinality(forbidden_elements) <= 30`(항목별 길이는 앱 zod 검증, 배열 원소 CHECK는 함수가 필요해 두지 않음)
-  - `total_episodes BETWEEN 1 AND 500`
-  - `chars_per_episode_min BETWEEN 1000 AND 20000 AND chars_per_episode_max BETWEEN 1000 AND 20000 AND chars_per_episode_min <= chars_per_episode_max`
-  - `length_tolerance BETWEEN 0 AND 30`
-  - `copyright_text_warn_chars BETWEEN 20 AND 200 AND copyright_text_block_chars BETWEEN 21 AND 1000 AND copyright_text_warn_chars < copyright_text_block_chars`
-  - `settings_rev >= 1`
+  - `projects_title_ck`: `char_length(title) BETWEEN 1 AND 100`, `projects_idea_memo_ck`: `char_length(idea_memo) <= 2000`
+  - `projects_keywords_ck`: `cardinality(keywords) BETWEEN 1 AND 10`, `projects_forbidden_elements_ck`: `cardinality(forbidden_elements) <= 30`(항목별 길이는 앱 zod 검증, 배열 원소 CHECK는 함수가 필요해 두지 않음)
+  - `projects_total_episodes_ck`: `total_episodes BETWEEN 1 AND 500`
+  - `projects_chars_per_episode_ck`: `chars_per_episode_min BETWEEN 1000 AND 20000 AND chars_per_episode_max BETWEEN 1000 AND 20000 AND chars_per_episode_min <= chars_per_episode_max`
+  - `projects_length_tolerance_ck`: `length_tolerance BETWEEN 0 AND 30`
+  - `projects_copyright_chars_ck`: `copyright_text_warn_chars BETWEEN 20 AND 200 AND copyright_text_block_chars BETWEEN 21 AND 1000 AND copyright_text_warn_chars < copyright_text_block_chars`
+  - `projects_settings_rev_ck`: `settings_rev >= 1`
 - 파생 값(저장하지 않음): `locked_count`(6.3), `writingGate`(6.2), `inputFilter.dismissed`(= 최신 `project_input` 보고서 ID가 `input_filter_dismissed_report_id`와 같음, 11 2.4·D-156. 입력이 바뀌어 새 보고서가 생기면 자동으로 false). 허용 분량 범위는 `src/server/domain/episode/length.ts`가 D-57 식으로 계산.
 - 갱신 규칙: ① 입력 설정 4개 필드가 정규화 후 실제로 바뀌면 같은 트랜잭션에서 `settings_rev += 1`과 `project_settings_revisions` INSERT(03 FR-106). `total_episodes`는 03 FR-107 또는 TP-03에서만 바뀐다. `input_filter_dismissed_report_id`는 P-09에서만 바뀌며, 같은 프로젝트의 `target_type = 'project_input'` 보고서만 가리킬 수 있다(앱 검증, 위반 시 422).
 
@@ -390,6 +394,7 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 | `created_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `project_settings_revisions_uq UNIQUE(project_id, rev)`.
+- CHECK: `project_settings_revisions_input_hash_ck`: `input_hash ~ '^[0-9a-f]{64}$'`, `project_settings_revisions_rev_ck`: `rev >= 1`.
 - 쓰는 시점: 프로젝트 생성(rev 1), 03 FR-106에서 리비전이 오를 때. 제목만 바뀌면 행을 만들지 않는다(입력 필터도 재등록하지 않음, 03 FR-106 표).
 
 ### 5.5 `documents`
@@ -409,20 +414,22 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 | `check_entry` | `document_status` | Y | null | 검사 진입 전 상태(`draft`/`stale`) |
 | `stale_reason` | `stale_reason` | Y | null | TD-13~15에서 기록, TD-11에서 null |
 | `stale_source_document_type` | `document_type` | Y | null | `stale_reason = upstream_changed`일 때 원인 문서 type |
-| `stale_source_plan_revision_id` | uuid | Y | null | `stale_reason = plan_revision`일 때. FK `plan_revisions(id)` RESTRICT |
+| `stale_source_plan_revision_id` | uuid | Y | null | `stale_reason = plan_revision`일 때. FK `plan_revisions(id)` RESTRICT(T-104가 추가, 1.4·D-409) |
 | `created_at` | timestamptz | N | `now()` | |
 | `updated_at` | timestamptz | N | `now()` | |
 
 - 02의 `stale_source`(문서 type 또는 PlanRevision ID)는 FK를 보장하려고 컬럼 2개로 나눴다. API는 `staleSource: { kind: "document", documentType } | { kind: "plan_revision", planRevisionId } | null`로 합쳐 내보낸다(D-102).
 - 키·인덱스: `documents_project_type_uq UNIQUE(project_id, type)`, `documents_project_status_idx(project_id, status)`(집필 게이트).
 - CHECK:
-  - `check_entry IS NULL OR check_entry IN ('draft','stale')`
-  - `status <> 'copyright_check' OR check_entry IS NOT NULL`
-  - `status NOT IN ('approved','stale') OR (approved_version_id IS NOT NULL AND current_version_id = approved_version_id)`(02 2.1: `approved`·`stale`의 현재 버전 = 승인 버전)
-  - `(approved_version_id IS NULL) = (approved_content_hash IS NULL)`
-  - `status <> 'stale' OR stale_reason IS NOT NULL`
-  - `(stale_reason = 'upstream_changed') = (stale_source_document_type IS NOT NULL)`, `(stale_reason = 'plan_revision') = (stale_source_plan_revision_id IS NOT NULL)`(NULL 비교는 `COALESCE(stale_reason = …, false)`로 쓴다)
-  - `status NOT IN ('copyright_check','in_review','approved','blocked','stale') OR current_version_id IS NOT NULL`
+  - `documents_check_entry_ck`: `check_entry IS NULL OR check_entry IN ('draft','stale')`
+  - `documents_check_entry_required_ck`: `status <> 'copyright_check' OR check_entry IS NOT NULL`
+  - `documents_approved_current_ck`: `status NOT IN ('approved','stale') OR (approved_version_id IS NOT NULL AND current_version_id = approved_version_id)`(02 2.1: `approved`·`stale`의 현재 버전 = 승인 버전)
+  - `documents_approved_pair_ck`: `(approved_version_id IS NULL) = (approved_content_hash IS NULL)`
+  - `documents_approved_content_hash_ck`: `approved_content_hash ~ '^[0-9a-f]{64}$'`(1.1 해시 규칙)
+  - `documents_stale_reason_ck`: `status <> 'stale' OR stale_reason IS NOT NULL`
+  - `documents_stale_source_document_ck`: `(stale_reason = 'upstream_changed') = (stale_source_document_type IS NOT NULL)`, `documents_stale_source_plan_revision_ck`: `(stale_reason = 'plan_revision') = (stale_source_plan_revision_id IS NOT NULL)`(NULL 비교는 `COALESCE(stale_reason = …, false)`로 쓴다)
+  - `documents_current_version_required_ck`: `status NOT IN ('copyright_check','in_review','approved','blocked','stale') OR current_version_id IS NOT NULL`
+- 복합 FK 이름: `documents_current_version_fk`, `documents_approved_version_fk`.
 - 갱신 규칙: `stale_reason`·`stale_source_*`는 TD-05(편집)로 `draft`가 되어도 유지되고 TD-11(승인)에서만 null이 된다(02 2.2). 그래서 05 FR-341이 `draft`가 된 ④에서도 조정 ID를 찾을 수 있다.
 - 순환 FK: `documents → document_versions → documents`. 삽입 순서는 `documents`(버전 null) → `document_versions` → `documents.current_version_id` UPDATE라 DEFERRABLE이 필요 없다.
 
@@ -445,7 +452,7 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 | `instruction` | text | Y | null | AI 요청 지시문(0~4,000자). 회차 조정 재구성은 `"회차 조정 {id} 재구성"`(05 FR-341) |
 | `reverted_from_version_id` | uuid | Y | null | FK `document_versions(id)` RESTRICT. `source = revert`일 때만 |
 | `basis_snapshot` | jsonb | Y | null | AI 버전: 작업 payload 근거 맵. 사람·되돌리기: 저장 시점 `documents.basis` 복사(null 가능) |
-| `job_id` | uuid | Y | null | FK `jobs(id)` RESTRICT. AI 버전만 |
+| `job_id` | uuid | Y | null | FK `jobs(id)` RESTRICT(T-104가 추가, 1.4·D-409). AI 버전만 |
 | `model` | text | Y | null | 실제 응답 모델 ID(`LlmResult.model`). AI 버전만. 빈 남은 구간 ⑤처럼 LLM 미호출 AI 버전은 null(05 FR-342) |
 | `structure_warnings` | jsonb | N | `'[]'` | 03 FR-110 `[{ code, section, message }]` |
 | `input_filter_result` | jsonb | Y | null | 06 FR-411 `{ verdict, status: "completed"\|"l2_failed", findings[], model, checkedAt, origin, promptVersion }`(`promptVersion` = P-IF를 실행한 작업의 `PROMPT_VERSION`, L2 실패여도 기록, 10 10.2·D-145). AI 버전만, 되돌리기는 원본 값 복사 |
@@ -453,10 +460,11 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 
 - 키·인덱스: `document_versions_doc_no_uq UNIQUE(document_id, version_no)`, `document_versions_id_doc_uq UNIQUE(id, document_id)`(복합 FK 대상), `document_versions_hash_idx(document_id, content_hash)`(변경 없음 판정·차단 해시 비교 보조).
 - CHECK:
-  - `char_length(content) <= 200000`, `version_no >= 1`
-  - `(source = 'revert') = (reverted_from_version_id IS NOT NULL)`
-  - `source NOT IN ('ai_generate','ai_revise') OR created_by = 'ai'`, `source <> 'human_edit' OR created_by = 'human'`
-  - `source NOT IN ('ai_generate','ai_revise') OR job_id IS NOT NULL`(FR-342/361 병합 버전도 생성 작업 또는 조정 작업 ID를 넣는다. 되돌리기 병합은 `source = revert`라 해당 없음)
+  - `document_versions_content_len_ck`: `char_length(content) <= 200000`, `document_versions_version_no_ck`: `version_no >= 1`
+  - `document_versions_hash_ck`: `content_hash ~ '^[0-9a-f]{64}$'`, `document_versions_char_count_ck`: `char_count >= 0`, `document_versions_instruction_len_ck`: `char_length(instruction) <= 4000`(1.1 공통 규칙·설명 열 상한, D-412)
+  - `document_versions_revert_ck`: `(source = 'revert') = (reverted_from_version_id IS NOT NULL)`
+  - `document_versions_ai_created_by_ck`: `source NOT IN ('ai_generate','ai_revise') OR created_by = 'ai'`, `document_versions_human_created_by_ck`: `source <> 'human_edit' OR created_by = 'human'`
+  - `document_versions_job_id_ck`: `source NOT IN ('ai_generate','ai_revise') OR job_id IS NOT NULL`(FR-342/361 병합 버전도 생성 작업 또는 조정 작업 ID를 넣는다. 되돌리기 병합은 `source = revert`라 해당 없음)
 - 트리거: `forbid_update_delete`.
 
 ### 5.7 `document_chunks`
@@ -480,7 +488,7 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 
 - 청크 규칙(초기값, Step 10이 조정 가능): H2/H3 섹션 단위, 섹션이 600자를 넘으면 문단(`\n\n`) 경계에서 600자 이하로 나누고, 문단 하나가 600자를 넘으면 문장 끝(`.`·`?`·`!`·`다.`) 경계에서 자른다. 겹침 없음. 600자는 e5-small 입력 한도 512토큰 안에 한국어 문장이 잘리지 않고 들어가는 크기다(D-100).
 - 키·인덱스: `document_chunks_version_idx(document_version_id, chunk_index)`, `document_chunks_project_idx(project_id, document_type)`, `document_chunks_owner_idx(owner_id)`, `document_chunks_embedding_hnsw USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64)`.
-- CHECK: `char_length(content) BETWEEN 1 AND 600`, `start_offset >= 0 AND end_offset > start_offset`.
+- CHECK: `document_chunks_content_len_ck`: `char_length(content) BETWEEN 1 AND 600`, `document_chunks_offset_ck`: `start_offset >= 0 AND end_offset > start_offset`.
 - 갱신 규칙: 문서 승인(TD-11) 커밋 후 `embedding_index` 작업이 새 승인본 청크를 INSERT하고, 같은 트랜잭션에서 그 문서의 다른 버전 청크를 DELETE한다(코퍼스 = 현재 승인본). 승인 내용 해시가 직전 승인본과 같으면(재확인·같은 내용 되돌리기) 작업을 등록하지 않는다.
 
 ### 5.8 `dictionary_entries`
@@ -505,7 +513,11 @@ export const episodeStatusEnum = pgEnum('episode_status', EPISODE_STATUSES);
 | `created_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `dictionary_entries_project_name_idx(project_id, normalized_name)`, `dictionary_entries_aliases_gin USING gin (normalized_aliases)`, `dictionary_entries_name_trgm USING gin (normalized_name gin_trgm_ops)`, `dictionary_entries_desc_trgm USING gin (description gin_trgm_ops)`, `dictionary_entries_source_idx(project_id, source_document_type)`.
-- CHECK: `source_document_type IN ('worldbuilding','characters')`, `role IS NULL OR (kind = 'person' AND source_document_type = 'characters')`, `char_length(description) <= 2000`, `cardinality(aliases) <= 20`, `cardinality(aliases) = cardinality(normalized_aliases)`.
+- CHECK:
+  - `dictionary_entries_source_document_type_ck`: `source_document_type IN ('worldbuilding','characters')`
+  - `dictionary_entries_role_ck`: `role IS NULL OR (kind = 'person' AND source_document_type = 'characters')`
+  - `dictionary_entries_name_len_ck`: `char_length(name) BETWEEN 1 AND 100`(설명 열 상한, D-412), `dictionary_entries_description_len_ck`: `char_length(description) <= 2000`
+  - `dictionary_entries_aliases_ck`: `cardinality(aliases) <= 20`, `dictionary_entries_normalized_aliases_ck`: `cardinality(aliases) = cardinality(normalized_aliases)`
 - 갱신 규칙: ②(또는 ③) TD-11 트랜잭션에서 `DELETE WHERE project_id = ? AND source_document_type = ?` → 새 승인본 파싱 결과 INSERT. 같은 `normalized_name`이 ②③에 함께 있어도 둘 다 둔다(유일 제약 없음, 03 FR-160).
 
 ### 5.9 `episodes`
@@ -1355,7 +1367,8 @@ CREATE TRIGGER approvals_gate_check BEFORE INSERT ON approvals FOR EACH ROW EXEC
 |---|---|
 | `src/db/schema/enums.ts` | 4.3 모든 pgEnum |
 | `src/db/schema/json-types.ts` | JSONB 컬럼 TS 타입(타입만, 런타임 코드 없음) |
-| `src/db/schema/auth.ts` | `users`, `sessions` |
+| `src/db/schema/columns.ts` | 테이블 없음. 공통 컬럼 헬퍼 `ts`·`createdAt`·`updatedAt`·`sha256Check`·빈 배열/JSON 기본값(테이블을 import하지 않는 순수 헬퍼라 `index.ts`에서 re-export하지 않음, D-411·D-419) |
+| `src/db/schema/auth.ts` | `users`, `sessions`. `users`를 참조하는 `ownerId()` 헬퍼도 여기 둔다(`columns.ts`와의 순환 import 방지, D-419) |
 | `src/db/schema/projects.ts` | `projects`, `project_settings_revisions` |
 | `src/db/schema/documents.ts` | `documents`, `document_versions`, `document_chunks` |
 | `src/db/schema/episodes.ts` | `episodes`, `episode_beats_versions`, `episode_versions`, `episode_chunks`, `consistency_check_results` |
@@ -1364,7 +1377,9 @@ CREATE TRIGGER approvals_gate_check BEFORE INSERT ON approvals FOR EACH ROW EXEC
 | `src/db/schema/approvals.ts` | `approvals` |
 | `src/db/schema/plan-revisions.ts` | `plan_revisions` |
 | `src/db/schema/jobs.ts` | `jobs` |
-| `src/db/schema/index.ts` | `json-types.ts`를 뺀 전부 re-export(`json-types.ts`는 타입만 있어 `import type`으로 직접 참조, D-371) |
+| `src/db/schema/index.ts` | `json-types.ts`·`columns.ts`를 뺀 전부 re-export(`json-types.ts`는 타입만 있어 `import type`으로 직접 참조, D-371) |
+
+스키마 ↔ DB 대조 테스트: `tests/helpers/db-catalog.ts`(카탈로그 조회·정규화)와 `tests/integration/db/*.test.ts`(5장 컬럼 표·CHECK·인덱스·FK 대조, D-413).
 
 모듈 소유(`01-architecture` 3.2)에 더해: `dictionary_entries`는 `story-state`(설정 사전 조회 `searchTerms`), `consistency_check_results`·`episode_chunks`는 `episode`, `project_settings_revisions`는 `project`, `text_index_sources`·`proper_noun_search_cache`·`review_log_exports`·`copyright_settings_history`는 `copyright` 모듈이 소유한다. `document_chunks`·`episode_chunks`의 INSERT·DELETE는 `embedding_index` 핸들러가 각 모듈 공개 API로 한다.
 
@@ -1372,7 +1387,7 @@ CREATE TRIGGER approvals_gate_check BEFORE INSERT ON approvals FOR EACH ROW EXEC
 ```ts
 // src/db/schema/documents.ts
 import { sql } from 'drizzle-orm';
-import { pgTable, uuid, text, integer, jsonb, timestamp, index, uniqueIndex, foreignKey, check, vector,
+import { pgTable, uuid, text, integer, jsonb, timestamp, index, unique, uniqueIndex, foreignKey, check, vector,
   type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { users } from './auth';
 import { projects } from './projects';
@@ -1435,7 +1450,7 @@ export const documentVersions = pgTable('document_versions', {
   createdAt: ts().notNull().defaultNow(),
 }, (t) => [
   uniqueIndex('document_versions_doc_no_uq').on(t.documentId, t.versionNo),
-  uniqueIndex('document_versions_id_doc_uq').on(t.id, t.documentId),
+  unique('document_versions_id_doc_uq').on(t.id, t.documentId), // FK보다 먼저 생기도록 제약으로 둔다(D-420)
   index('document_versions_hash_idx').on(t.documentId, t.contentHash),
   check('document_versions_content_len_ck', sql`char_length(${t.content}) <= 200000`),
   check('document_versions_hash_ck', sql`${t.contentHash} ~ '^[0-9a-f]{64}$'`),
@@ -1466,8 +1481,9 @@ export const episodes = pgTable('episodes', { /* 5.9 컬럼 */ }, (t) => [
 1. **생성**: 스키마 수정 → `pnpm db:generate` → `src/db/migrations/NNNN_<snake_요약>.sql` 검토 → 커밋(`01-architecture` 7.7). 파일 이름 요약은 영어 snake_case(예 `0003_add_review_log_exports`).
 2. **custom 마이그레이션**: drizzle-kit이 만들지 못하는 SQL(확장, 트리거·함수, 그 밖의 DDL)은 `pnpm drizzle-kit generate --custom --name=<요약>`으로 빈 파일을 만들어 작성한다. 초기 순서:
    - `0000_extensions.sql`(custom): `CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm;`
-   - `0001_init_schema.sql`(generate): enum·테이블·인덱스·CHECK·FK 전부
-   - `0002_integrity_triggers.sql`(custom): 9장 함수·트리거 전부
+   - `0001_init_schema.sql`(generate, T-102): enum 전부와 5.1~5.8 테이블(인덱스·CHECK·FK 포함, 1.4 유예 FK 제외)
+   - T-103·T-104 테이블: 머지 순서대로 다음 번호를 generate로 만든다(T-104 쪽이 1.4 유예 FK 3개를 추가)
+   - `NNNN_integrity_triggers.sql`(custom, T-105): 9장 함수·트리거 전부. T-105 시점의 다음 번호다(D-410)
 3. **전진 전용**: down 마이그레이션을 만들지 않는다. 되돌리려면 새 마이그레이션을 추가한다. 이미 커밋·적용된 마이그레이션 파일은 고치지 않는다.
 4. **enum 변경**: 값 추가는 `ALTER TYPE … ADD VALUE '<값>'`를 별도 마이그레이션 파일 1개로(같은 트랜잭션에서 새 값을 쓰지 않는다). 상태 enum(4.1)은 02를 먼저 고친다. 값 삭제·이름 변경은 "새 enum 생성 → 컬럼 전환 → 옛 enum 삭제" 2단계(`01-architecture` 7.7 파괴적 변경 규칙).
 5. **append-only 테이블의 컬럼 추가**: NULL 허용 또는 기본값이 있는 컬럼만 추가한다(기존 행을 UPDATE할 수 없으므로 backfill 불가). 기존 행에도 값이 있어야 하는 컬럼은 append-only 테이블에 추가하지 않고 새 테이블(버전 ID FK)로 분리한다.
