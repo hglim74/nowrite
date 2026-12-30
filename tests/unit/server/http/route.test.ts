@@ -3,13 +3,19 @@ import { Writable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { GateError } from '@/server/errors';
+import { GateError, RateLimitError, UnauthenticatedError } from '@/server/errors';
 import { createLogger } from '@/server/infra/logger';
 import { createWithRoute, json, type ResolveSession } from '@/server/http/route';
 
 vi.mock('next/server', () => ({ connection: vi.fn(() => Promise.resolve()) }));
 
 const OWNER_ID = '0194d6f2-0000-7000-8000-0000000000aa';
+const SESSION = {
+  sessionId: '0194d6f2-0000-7000-8000-0000000000bb',
+  ownerId: OWNER_ID,
+  loginId: 'owner',
+  expiresAt: new Date('2027-01-06T00:00:00.000Z'),
+};
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const errorBodySchema = z.object({
@@ -58,6 +64,21 @@ describe('withRoute(08 1.3·1.5, D-262)', () => {
     expect(requestId).toMatch(UUID_V7);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect((await readError(response)).error.requestId).toBe(requestId);
+  });
+
+  it('TOO_MANY_LOGIN_ATTEMPTS 429 에러 응답에 Retry-After 헤더', async () => {
+    const { withRoute } = setup();
+    const handler = withRoute({ route: '/api/auth/login', auth: 'none' }, () =>
+      Promise.reject(
+        new RateLimitError('TOO_MANY_LOGIN_ATTEMPTS', { details: { retryAfterSec: 300 } }),
+      ),
+    );
+
+    const response = await handler(new Request('http://localhost/api/auth/login'), ctx());
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('300');
+    expect(response.headers.get('X-Request-Id')).toMatch(UUID_V7);
   });
 
   it('X-Request-Id·Cache-Control 성공 응답에도 부여, json 헬퍼 Content-Length', async () => {
@@ -163,16 +184,50 @@ describe('withRoute(08 1.3·1.5, D-262)', () => {
     expect(inner).not.toHaveBeenCalled();
   });
 
-  it('UNAUTHENTICATED 세션 해석기가 주는 ownerId를 handler에 전달', async () => {
-    const { withRoute } = setup({ resolveSession: () => Promise.resolve({ ownerId: OWNER_ID }) });
-    const handler = withRoute({ route: '/api/me' }, ({ ownerId }) =>
-      Promise.resolve(json(200, { ownerId })),
+  it('UNAUTHENTICATED 세션 해석기가 주는 세션을 ctx.session·ctx.ownerId로 전달(D-451)', async () => {
+    const resolveSession = vi.fn<ResolveSession>(() => Promise.resolve(SESSION));
+    const { withRoute } = setup({ resolveSession });
+    const handler = withRoute({ route: '/api/me' }, ({ ownerId, session }) =>
+      Promise.resolve(json(200, { ownerId, session })),
     );
+    const request = new Request('http://localhost/api/me');
+
+    const response = await handler(request, ctx());
+
+    expect(response.status).toBe(200);
+    expect(resolveSession).toHaveBeenCalledWith(request);
+    expect(await response.json()).toEqual({
+      ownerId: OWNER_ID,
+      session: { ...SESSION, expiresAt: SESSION.expiresAt.toISOString() },
+    });
+  });
+
+  it('UNAUTHENTICATED auth none이면 세션 해석기를 부르지 않고 session·ownerId null', async () => {
+    const resolveSession = vi.fn<ResolveSession>(() => Promise.resolve(SESSION));
+    const { withRoute } = setup({ resolveSession });
+    const handler = withRoute({ route: '/api/auth/login', auth: 'none' }, ({ ownerId, session }) =>
+      Promise.resolve(json(200, { ownerId, session })),
+    );
+
+    const response = await handler(new Request('http://localhost/api/auth/login'), ctx());
+
+    expect(response.status).toBe(200);
+    expect(resolveSession).not.toHaveBeenCalled();
+    expect(await response.json()).toEqual({ ownerId: null, session: null });
+  });
+
+  it('UNAUTHENTICATED 세션 해석기가 401을 던지면 handler 미호출', async () => {
+    const { withRoute } = setup({
+      resolveSession: () => Promise.reject(new UnauthenticatedError('UNAUTHENTICATED')),
+    });
+    const inner = vi.fn(() => Promise.resolve(json(200, {})));
+    const handler = withRoute({ route: '/api/me' }, inner);
 
     const response = await handler(new Request('http://localhost/api/me'), ctx());
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ownerId: OWNER_ID });
+    expect(response.status).toBe(401);
+    expect((await readError(response)).error.code).toBe('UNAUTHENTICATED');
+    expect(inner).not.toHaveBeenCalled();
   });
 
   it('GateError → 422 봉투 그대로', async () => {
