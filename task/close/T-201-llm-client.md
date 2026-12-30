@@ -33,7 +33,7 @@ branch: feat/T-201-llm-client
 - [x] 통합: fake 호출 수 = `llm.call` 로그 수(NFR-603) — `tests/integration/llm/call-log.test.ts` `NFR-603: fake 호출 수 = llm.call 로그 수(실패 호출 포함)`
 - [x] 14 6장 캐시 무효화 fake 테스트 통과 — `tests/integration/llm/caching.test.ts` `NFR-205` 6행(+ 반대 사례 1건, D-406)
 - [x] 착수 시 외부 확인 X-01(가격표)·X-03(모델 ID·서버 측 대체 모델)을 재확인하고 결과를 작업 기록에 남김(15 7.2) — 아래 작업 기록 2026-12-29 X-01·X-03, D-394·D-395
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.2 T-201, 4.4 P-3, 7.2 X-01·X-03
@@ -50,3 +50,4 @@ branch: feat/T-201-llm-client
 - 2026-12-29 SDK: `@anthropic-ai/sdk` latest는 `1.25.0`이다(peer zod `^3.25.0 || ^4.0.0`). zod 헬퍼는 `import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'`이다.
 - 2026-12-30 명세 동기화(DoW-4): 09 8.3(SDK beta 네임스페이스)·11.1(실패 호출 로그, `requestIdAnthropic`·`ttfbMs`·`errorReason`)·11.2(가격표 2026-12-29, Haiku 장문 `longContext`, `llm.pricing_unknown_model`)·12.1(`requestId?`·`ttfbMs?`, 구현 파일), 01 4장 트리·6.2 코드 블록, 07 5.24 `usage`, 12-nfr 7.4를 고쳤다. 새 환경 변수는 없다(DoW-5 해당 없음, D-407).
 - 2026-12-30 X-01·X-03 재확인: 변경 없음. 가격 페이지의 Opus·Sonnet·Haiku 5.5 단가(Sonnet 캐시 읽기 0.10, Haiku 100K 초과 0.50/2.50/캐시 읽기 0.05, 요청 단위 판정에 캐시 토큰 포함), 캐시 쓰기 1.25배·2배, 웹 검색 10 USD/1,000회가 `PRICING_VERSION = '2026-12-29'`과 같다. 모델 ID 3개는 Active 상태다(퇴역 예정일은 2027-09 이후). `fallbacks: "default"`·베타 `server-side-fallback-2026-07-01`은 유효하고, 대상 모델에 Haiku 5.5는 없다(D-395와 같음). `output_config.effort`·`format`, `thinking: adaptive`, `cache_control.ttl`(SDK 타입 `'5m' | '1h'`)도 유효하다. `@anthropic-ai/sdk` latest는 계속 `1.25.0`이고, beta 네임스페이스에 `fallbacks`·`betas`가 있다(D-431).
+- 2026-12-30 rebase·재검증: `origin/main`(T-102 머지 `ebb36ae`) 위로 rebase했다. `decisions.md`는 D-385~D-408 → D-409~D-425 순서로 합쳤고 T-102 폴더 충돌은 `close/` 쪽을 남겼다(D-428). 착수 커밋의 일괄 `backlog → open` 이동은 되돌리고 T-103·T-104·T-106·T-108·T-202·T-204만 `open/`에 두었다(D-427). 명세·코드 정합성(D-430), 완료 조건 1~4 근거 테스트(D-432), 로컬 CI 전 단계와 커버리지(D-433)를 다시 확인했다. DoW-1(CI 통과·squash merge)은 PR에서 확인하고, DoW-2 커밋 6개 모두 `Refs: T-201`, DoW-3 추적 ID(D-432), DoW-4 명세 동기화(D-407·D-430), DoW-5 새 환경 변수 없음, DoW-6 커버리지 하락 없음(D-433)이다.
