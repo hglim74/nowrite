@@ -31,4 +31,4 @@ branch: feat/T-102-schema-project-documents
 - spec/12-nfr.md NFR-901
 
 ## 작업 기록
-- 2026-12-30 시작 / PR #번호 / 머지 커밋 해시는 머지 후 decisions.md에 기록(D-348 방식)
+- 2026-12-30 시작 / PR #17 / 머지 커밋 해시는 머지 후 decisions.md에 기록(D-348 방식)
