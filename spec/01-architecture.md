@@ -495,7 +495,8 @@ nowrite/
 │   │   └── config/
 │   │       └── dependency-cruiser.test.ts  # 3.3 규칙별 위반 예제 검출 회귀
 │   ├── integration/                    # 실제 Postgres·Redis + 가짜 LLM (*.test.ts)
-│   │   └── db/                         # 07 5장 스키마 ↔ DB 카탈로그 대조(컬럼·CHECK·인덱스·FK, D-413)
+│   │   ├── db/                         # 07 5장 스키마 ↔ DB 카탈로그 대조(컬럼·CHECK·인덱스·FK, D-413)
+│   │   └── llm/                        # 재시도 대기·llm.call 로그 수·캐시 무효화 fake 테스트(NFR-301·603·205, D-406)
 │   ├── e2e/                            # Playwright (*.spec.ts)
 │   │   ├── global-setup.ts             # 템플릿 DB → nowrite_e2e 복제(14 7.1)
 │   │   └── fixtures.ts                 # test·expect re-export, network-guard localhost-only auto fixture
