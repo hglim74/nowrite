@@ -395,7 +395,8 @@ nowrite/
 │   │   ├── schema/                     # 파일별 테이블 배치는 07 12.1이 원본
 │   │   │   ├── enums.ts                # pgEnum 정의(02 9.1 상태 코드값과 1:1, 07 4.3)
 │   │   │   ├── json-types.ts           # JSONB 컬럼 TS 타입(타입만, 런타임 코드 없음, 07 12.1)
-│   │   │   ├── auth.ts                 # users, sessions
+│   │   │   ├── columns.ts              # 공통 컬럼 헬퍼(ts·createdAt·updatedAt·sha256Check·빈 기본값, 테이블 import 없음, D-411·D-419)
+│   │   │   ├── auth.ts                 # users, sessions, ownerId() 헬퍼(D-419)
 │   │   │   ├── projects.ts             # projects, project_settings_revisions
 │   │   │   ├── documents.ts            # documents, document_versions, document_chunks
 │   │   │   ├── episodes.ts             # episodes, episode_beats_versions, episode_versions, episode_chunks, consistency_check_results
@@ -486,6 +487,7 @@ nowrite/
 │   │   └── config/
 │   │       └── dependency-cruiser.test.ts  # 3.3 규칙별 위반 예제 검출 회귀
 │   ├── integration/                    # 실제 Postgres·Redis + 가짜 LLM (*.test.ts)
+│   │   └── db/                         # 07 5장 스키마 ↔ DB 카탈로그 대조(컬럼·CHECK·인덱스·FK, D-413)
 │   ├── e2e/                            # Playwright (*.spec.ts)
 │   │   ├── global-setup.ts             # 템플릿 DB → nowrite_e2e 복제(14 7.1)
 │   │   └── fixtures.ts                 # test·expect re-export, network-guard localhost-only auto fixture
@@ -496,6 +498,7 @@ nowrite/
 │       ├── network-guard.ts            # net 연결 차단(deny-all / localhost-only, D-301)
 │       ├── no-io.ts                    # unit setupFile: pg·ioredis 생성 금지 + deny-all
 │       ├── spec-table.ts               # 명세 마크다운 절·표 파서(명세 표 ↔ 코드 상수 1:1 테스트, D-369)
+│       ├── db-catalog.ts               # information_schema·pg_indexes 조회, 07 표·CHECK·indexdef 정규화(D-413·D-421)
 │       ├── test-env.ts                 # 테스트 DB·Redis URL 보충(.env), owner/app 접속 URL
 │       ├── integration-global.ts       # 템플릿 DB·fork별 복제(14 2.2)
 │       ├── integration-setup.ts        # fork별 DATABASE_URL·REDIS_URL, 파일 시작 시 정리
