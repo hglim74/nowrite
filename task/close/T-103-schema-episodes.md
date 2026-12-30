@@ -20,14 +20,15 @@ branch: feat/T-103-schema-episodes
   - 트리거(`episodes` DELETE 제한 등)는 T-105
 
 ## 완료 조건
-- [ ] `pnpm db:generate && pnpm db:migrate` 성공
-- [ ] 07 5.9~5.15의 컬럼·CHECK·인덱스가 `information_schema` 조회 테스트와 일치
-- [ ] `story_states (project_id, as_of_episode)` 유일 제약 존재
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] `pnpm db:generate && pnpm db:migrate` 성공(`0002_episodes_schema.sql`, 재실행 시 "No schema changes")
+- [x] 07 5.9~5.15의 컬럼·CHECK·인덱스가 `information_schema` 조회 테스트와 일치(`tests/integration/db/schema-episodes.test.ts` "T-103 07 5.9~5.15 스키마 — 컬럼", `schema-episodes-constraints.test.ts` "NFR-901 FR-222 %s CHECK 제약이 07 5.x·D-436과 일치"·"NFR-901 FR-222 %s 인덱스가 07 5.x 키·인덱스와 일치"·"NFR-901 %s FK 열·참조·삭제 규칙이 07 1.4와 일치")
+- [x] `story_states (project_id, as_of_episode)` 유일 제약 존재(`schema-episodes-constraints.test.ts` "FR-253 story_states_project_asof_uq UNIQUE(project_id, as_of_episode)가 있다"·"FR-253 같은 프로젝트·as_of 상태 기록 2개는 23505")
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.1 T-103, 4.4 P-1
-- spec/design/07-data-model.md 5.9~5.15, 10장, 12.1~12.3
+- spec/design/07-data-model.md 1.4, 5.9~5.15, 10장, 12.1~12.3
+- decisions.md D-435~D-447
 
 ## 작업 기록
 - 2026-12-30 시작 / PR #번호 / 머지 커밋 해시

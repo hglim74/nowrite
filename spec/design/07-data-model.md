@@ -44,7 +44,7 @@
 - `CASCADE`는 2곳뿐이다: `sessions.user_id → users`(세션은 계정에 종속), `text_shingles.source_version_id → text_index_sources`(파생 색인 교체). `copyright_findings → copyright_reports` 등 증빙 테이블은 부모가 삭제 불가이므로 RESTRICT다.
 - `episodes`의 `pending` 행 삭제(TE-20)는 그 행을 참조하는 행이 없을 때만 성공한다. `pending` 회차는 버전·보고서·승인이 없고, `jobs`는 다형 참조(FK 없음, 5.24)라 삭제를 막지 않는다. 다른 상태 회차를 지우려 하면 트리거(9.3)가 먼저 거절한다.
 - `projects.input_filter_dismissed_report_id → copyright_reports`(D-156)는 `copyright_reports.project_id → projects`와 서로 참조하지만, 숨기기 컬럼이 NULL 허용이고 두 테이블 모두 물리 삭제가 없으므로(1.3) 다른 FK와 같이 RESTRICT다. 마이그레이션에서는 두 테이블을 만든 뒤 이 FK를 추가한다.
-- 아직 없는 테이블로 가는 FK는 대상 테이블을 만드는 작업이 추가한다(D-409). T-102(`0001_init_schema`)는 `projects.input_filter_dismissed_report_id`(→ `copyright_reports`), `documents.stale_source_plan_revision_id`(→ `plan_revisions`), `document_versions.job_id`(→ `jobs`)를 FK 없는 nullable `uuid`로 만들고, T-104 마이그레이션이 세 FK(RESTRICT)를 `ALTER TABLE … ADD CONSTRAINT`로 붙인다.
+- 아직 없는 테이블로 가는 FK는 대상 테이블을 만드는 작업이 추가한다(D-409). T-102(`0001_init_schema`)는 `projects.input_filter_dismissed_report_id`(→ `copyright_reports`), `documents.stale_source_plan_revision_id`(→ `plan_revisions`), `document_versions.job_id`(→ `jobs`)를 FK 없는 nullable `uuid`로 만들고, T-104 마이그레이션이 세 FK(RESTRICT)를 `ALTER TABLE … ADD CONSTRAINT`로 붙인다. T-103(`0002_episodes_schema`)도 같은 방식으로 `episodes.discarded_by_plan_revision_id`(→ `plan_revisions`), `episode_beats_versions.job_id`·`episode_versions.job_id`·`consistency_check_results.job_id`·`episode_summaries.job_id`(→ `jobs`)를 FK 없는 `uuid`로 만들고(NULL 여부는 5.x 표 그대로라 `consistency_check_results.job_id`·`episode_summaries.job_id`는 NOT NULL), T-104가 다섯 FK(RESTRICT)를 붙인다(D-435).
 - `ON UPDATE`는 지정하지 않는다(PK는 바뀌지 않는다).
 
 ### 1.5 필요한 PostgreSQL 확장
@@ -537,7 +537,7 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 | `locked_at` | timestamptz | Y | null | 확정 시각(TE-17) |
 | `reset_reason` | jsonb | Y | null | 04 FR-270 `{ reason: "basis_changed", documents: ["worldbuilding"], at }`. 다음 비트 승인(TE-06)에서 null |
 | `discarded_at` | timestamptz | Y | null | TE-19 시각 |
-| `discarded_by_plan_revision_id` | uuid | Y | null | FK `plan_revisions(id)` RESTRICT. TE-19를 일으킨 조정 |
+| `discarded_by_plan_revision_id` | uuid | Y | null | FK `plan_revisions(id)` RESTRICT(T-104가 추가, 1.4·D-435). TE-19를 일으킨 조정 |
 | `created_at` | timestamptz | N | `now()` | |
 | `updated_at` | timestamptz | N | `now()` | |
 
@@ -547,14 +547,14 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
   - `episodes_project_status_idx(project_id, status)`(`locked_count`, `G-NO-EPISODE-JOB`)
   - `episodes_project_number_idx(project_id, number)`(목록 페이지, 폐기 포함 조회)
 - CHECK:
-  - `number >= 1`
-  - `(status = 'locked') = (locked_at IS NOT NULL AND locked_version_id IS NOT NULL)`
-  - `status <> 'locked' OR locked_version_id = current_version_id`
-  - `(status = 'generating') = (pre_job_status IS NOT NULL)`, `pre_job_status IS NULL OR pre_job_status IN ('beats_approved','in_review','editing','blocked')`
-  - `(status = 'discarded') = (discarded_at IS NOT NULL)`
-  - `status <> 'pending' OR (current_beats_version_id IS NULL AND current_version_id IS NULL)`
-  - `status = 'pending' OR current_beats_version_id IS NOT NULL`
-  - `status NOT IN ('checking','in_review','editing','blocked','locked') OR current_version_id IS NOT NULL`
+  - `episodes_number_ck`: `number >= 1`
+  - `episodes_locked_ck`: `(status = 'locked') = (locked_at IS NOT NULL AND locked_version_id IS NOT NULL)`
+  - `episodes_locked_current_ck`: `status <> 'locked' OR locked_version_id = current_version_id`
+  - `episodes_generating_ck`: `(status = 'generating') = (pre_job_status IS NOT NULL)`, `episodes_pre_job_status_ck`: `pre_job_status IS NULL OR pre_job_status IN ('beats_approved','in_review','editing','blocked')`
+  - `episodes_discarded_ck`: `(status = 'discarded') = (discarded_at IS NOT NULL)`
+  - `episodes_pending_versions_ck`: `status <> 'pending' OR (current_beats_version_id IS NULL AND current_version_id IS NULL)`
+  - `episodes_beats_required_ck`: `status = 'pending' OR current_beats_version_id IS NOT NULL`
+  - `episodes_current_version_required_ck`: `status NOT IN ('checking','in_review','editing','blocked','locked') OR current_version_id IS NOT NULL`
 - 트리거: `episodes_delete_guard`(9.3) — `OLD.status <> 'pending'`이면 DELETE 거절.
 - 회차 제목은 저장하지 않는다(⑤ 승인본에서 파싱, 04 FR-201).
 
@@ -576,13 +576,17 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 | `instruction` | text | Y | null | 0~4,000자 |
 | `warnings` | jsonb | N | `'[]'` | `unknown_character`·`unknown_foreshadowing`·`dead_character`·`target_sum_mismatch`(04 FR-210) |
 | `basis_snapshot` | jsonb | Y | null | AI 버전: `{ documents: { <type>: <approved_version_id> ×6 }, storyStateAsOf }`. 사람 버전: 직전 비트 버전 값 복사 |
-| `job_id` | uuid | Y | null | FK `jobs` RESTRICT |
+| `job_id` | uuid | Y | null | FK `jobs` RESTRICT(T-104가 추가, 1.4·D-435) |
 | `model` | text | Y | null | |
 | `input_filter_result` | jsonb | Y | null | 06 FR-411 |
 | `created_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `episode_beats_versions_ep_no_uq UNIQUE(episode_id, version_no)`, `episode_beats_versions_id_ep_uq UNIQUE(id, episode_id)`.
-- CHECK: `beat_count BETWEEN 1 AND 10`, `jsonb_typeof(beats) = 'array' AND jsonb_array_length(beats) = beat_count`, `source <> 'ai_generate' OR (created_by = 'ai' AND job_id IS NOT NULL)`, `source <> 'human_edit' OR created_by = 'human'`. 3~6개 조건은 저장 제약이 아니다(`G-BEATS`가 승인·생성에서 검사, 04 FR-210).
+- CHECK:
+  - `episode_beats_versions_beat_count_ck`: `beat_count BETWEEN 1 AND 10`, `episode_beats_versions_beats_ck`: `jsonb_typeof(beats) = 'array' AND jsonb_array_length(beats) = beat_count`
+  - `episode_beats_versions_ai_created_by_ck`: `source <> 'ai_generate' OR created_by = 'ai'`, `episode_beats_versions_job_id_ck`: `source <> 'ai_generate' OR job_id IS NOT NULL`, `episode_beats_versions_human_created_by_ck`: `source <> 'human_edit' OR created_by = 'human'`
+  - `episode_beats_versions_hash_ck`: `content_hash ~ '^[0-9a-f]{64}$'`, `episode_beats_versions_instruction_len_ck`: `char_length(instruction) <= 4000`, `episode_beats_versions_version_no_ck`: `version_no >= 1`(1.1 공통 규칙·설명 열 상한, D-412·D-436)
+  - 3~6개 조건은 저장 제약이 아니다(`G-BEATS`가 승인·생성에서 검사, 04 FR-210).
 - 트리거: `forbid_update_delete`.
 
 ### 5.11 `episode_versions`
@@ -611,18 +615,19 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 | `context_manifest` | jsonb | Y | null | 04 FR-221 `{ items[], reductions[], inputTokens }`. AI 버전만 |
 | `length_adjustments` | jsonb | Y | null | 04 FR-232 `{ initialCharCount, attempts[] }`. AI 버전만 |
 | `reverted_from_version_id` | uuid | Y | null | FK `episode_versions(id)` RESTRICT |
-| `job_id` | uuid | Y | null | FK `jobs` RESTRICT |
+| `job_id` | uuid | Y | null | FK `jobs` RESTRICT(T-104가 추가, 1.4·D-435) |
 | `model` | text | Y | null | |
 | `input_filter_result` | jsonb | Y | null | 06 FR-411 |
 | `created_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `episode_versions_ep_no_uq UNIQUE(episode_id, version_no)`, `episode_versions_id_ep_uq UNIQUE(id, episode_id)`, `episode_versions_hash_idx(episode_id, content_hash)`.
 - CHECK:
-  - `char_length(body) <= 30000`, `version_no >= 1`
-  - `cardinality(segments) BETWEEN 1 AND 10 AND cardinality(segments) = cardinality(segment_char_counts)`
-  - `(source = 'ai_regenerate_beat') = (beat_index IS NOT NULL)`, `beat_index IS NULL OR beat_index BETWEEN 1 AND cardinality(segments)`
-  - `(source = 'revert') = (reverted_from_version_id IS NOT NULL)`
-  - `source NOT IN ('ai_generate','ai_regenerate_full','ai_regenerate_beat') OR (created_by = 'ai' AND job_id IS NOT NULL)`, `source <> 'human_edit' OR created_by = 'human'`
+  - `episode_versions_body_len_ck`: `char_length(body) <= 30000`, `episode_versions_version_no_ck`: `version_no >= 1`
+  - `episode_versions_segments_ck`: `cardinality(segments) BETWEEN 1 AND 10`, `episode_versions_segment_char_counts_ck`: `cardinality(segments) = cardinality(segment_char_counts)`
+  - `episode_versions_beat_index_ck`: `(source = 'ai_regenerate_beat') = (beat_index IS NOT NULL)`, `episode_versions_beat_index_range_ck`: `beat_index IS NULL OR beat_index BETWEEN 1 AND cardinality(segments)`
+  - `episode_versions_revert_ck`: `(source = 'revert') = (reverted_from_version_id IS NOT NULL)`
+  - `episode_versions_ai_created_by_ck`: `source NOT IN ('ai_generate','ai_regenerate_full','ai_regenerate_beat') OR created_by = 'ai'`, `episode_versions_job_id_ck`: `source NOT IN ('ai_generate','ai_regenerate_full','ai_regenerate_beat') OR job_id IS NOT NULL`, `episode_versions_human_created_by_ck`: `source <> 'human_edit' OR created_by = 'human'`
+  - `episode_versions_hash_ck`: `content_hash ~ '^[0-9a-f]{64}$'`, `episode_versions_char_count_ck`: `char_count >= 0`, `episode_versions_instruction_len_ck`: `char_length(instruction) <= 4000`(1.1 공통 규칙·설명 열 상한, D-412·D-436)
 - 구간 수 = 비트 수 검증은 `beat_count`가 다른 테이블에 있어 CHECK로 못 하므로 리포지토리 `insertEpisodeVersion()`이 INSERT 전에 검사한다(위반 = 프로그래머 오류 500).
 - 트리거: `forbid_update_delete`.
 
@@ -647,6 +652,7 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 
 - 청크 규칙: 비트 구간 단위, 600자 초과 시 5.7과 같은 경계 규칙.
 - 키·인덱스: `episode_chunks_version_idx(episode_version_id, chunk_index)`, `episode_chunks_owner_idx(owner_id, project_id)`, `episode_chunks_embedding_hnsw USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64)`.
+- CHECK: `episode_chunks_content_len_ck`: `char_length(content) BETWEEN 1 AND 600`, `episode_chunks_offset_ck`: `start_offset >= 0 AND end_offset > start_offset`(5.7과 같음, D-436).
 - 갱신 규칙: TE-17 커밋 후 `embedding_index` 작업이 1회 INSERT(확정본은 불변이라 재색인 없음). `discarded` 회차는 확정본이 없으므로 들어오지 않는다.
 
 ### 5.13 `consistency_check_results`
@@ -659,7 +665,7 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 | `project_id` | uuid | N | — | FK `projects` RESTRICT |
 | `episode_id` | uuid | N | — | FK `episodes` RESTRICT |
 | `episode_version_id` | uuid | N | — | FK `episode_versions` RESTRICT |
-| `job_id` | uuid | N | — | FK `jobs` RESTRICT |
+| `job_id` | uuid | N | — | FK `jobs` RESTRICT(T-104가 추가, 1.4·D-435) |
 | `status` | `consistency_status` | N | — | |
 | `count_high`, `count_medium`, `count_low` | integer | N | 0 | 심각도별 지적 수(저장된 지적 기준) |
 | `truncated` | boolean | N | false | 30건 초과로 잘렸는지 |
@@ -671,7 +677,7 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 
 - 지적을 별도 테이블로 두지 않는 이유: 1회 최대 30건이고 항상 결과와 함께 읽으며, 집계는 KPI-6 1개뿐이다(1.2 기준, D-98). KPI-6 쿼리는 6.8.
 - 키·인덱스: `consistency_results_version_idx(episode_version_id, created_at DESC)`, `consistency_results_project_idx(project_id, created_at)`.
-- CHECK: `jsonb_typeof(findings) = 'array' AND jsonb_array_length(findings) <= 30`, `(status = 'clean') = (jsonb_array_length(findings) = 0)`, `count_high + count_medium + count_low = jsonb_array_length(findings)`, `story_state_as_of >= 0`.
+- CHECK: `consistency_check_results_findings_ck`: `jsonb_typeof(findings) = 'array' AND jsonb_array_length(findings) <= 30`, `consistency_check_results_clean_ck`: `(status = 'clean') = (jsonb_array_length(findings) = 0)`, `consistency_check_results_counts_ck`: `count_high + count_medium + count_low = jsonb_array_length(findings)`, `consistency_check_results_story_state_as_of_ck`: `story_state_as_of >= 0`.
 - 트리거: `forbid_update_delete`.
 
 ### 5.14 `episode_summaries`
@@ -689,11 +695,11 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 | `summary` | text | N | — | 300~600자 |
 | `state_delta` | jsonb | N | — | 04 FR-252 형식, 직렬화 20,000자 이하 |
 | `model` | text | N | — | |
-| `job_id` | uuid | N | — | FK `jobs` RESTRICT |
+| `job_id` | uuid | N | — | FK `jobs` RESTRICT(T-104가 추가, 1.4·D-435) |
 | `created_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `episode_summaries_episode_uq UNIQUE(episode_id)`, `episode_summaries_project_no_uq UNIQUE(project_id, episode_number)`(확정 회차 번호는 유일하고 폐기되지 않음).
-- CHECK: `char_length(headline) BETWEEN 1 AND 80`, `char_length(summary) BETWEEN 300 AND 600`, `char_length(state_delta::text) <= 20000`.
+- CHECK: `episode_summaries_headline_len_ck`: `char_length(headline) BETWEEN 1 AND 80`, `episode_summaries_summary_len_ck`: `char_length(summary) BETWEEN 300 AND 600`, `episode_summaries_state_delta_len_ck`: `char_length(state_delta::text) <= 20000`.
 - 트리거: `forbid_update_delete`.
 
 ### 5.15 `story_states`
@@ -714,7 +720,7 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 | `created_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `story_states_project_asof_uq UNIQUE(project_id, as_of_episode)`(최신·특정 시점 조회 모두 이 인덱스), `story_states_summary_uq UNIQUE(source_summary_id)`.
-- CHECK: `as_of_episode >= 1`, `last_fact_no >= 0`, `char_length(characters::text) + char_length(facts::text) + char_length(foreshadowing::text) <= 1000000`(스냅샷 1행 최대 약 1MB, 10.3).
+- CHECK: `story_states_as_of_episode_ck`: `as_of_episode >= 1`, `story_states_last_fact_no_ck`: `last_fact_no >= 0`, `story_states_size_ck`: `char_length(characters::text) + char_length(facts::text) + char_length(foreshadowing::text) <= 1000000`(스냅샷 1행 최대 약 1MB, 10.3).
 - 트리거: `forbid_update_delete`.
 
 ### 5.16 `plan_revisions`
@@ -1483,7 +1489,8 @@ export const episodes = pgTable('episodes', { /* 5.9 컬럼 */ }, (t) => [
 2. **custom 마이그레이션**: drizzle-kit이 만들지 못하는 SQL(확장, 트리거·함수, 그 밖의 DDL)은 `pnpm drizzle-kit generate --custom --name=<요약>`으로 빈 파일을 만들어 작성한다. 초기 순서:
    - `0000_extensions.sql`(custom): `CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm;`
    - `0001_init_schema.sql`(generate, T-102): enum 전부와 5.1~5.8 테이블(인덱스·CHECK·FK 포함, 1.4 유예 FK 제외)
-   - T-103·T-104 테이블: 머지 순서대로 다음 번호를 generate로 만든다(T-104 쪽이 1.4 유예 FK 3개를 추가)
+   - `0002_episodes_schema.sql`(generate, T-103): 5.9~5.15 테이블(인덱스·CHECK·FK 포함, 1.4 유예 FK 5개 제외)
+   - T-104 테이블: 다음 번호를 generate로 만든다(1.4 유예 FK 8개를 함께 추가)
    - `NNNN_integrity_triggers.sql`(custom, T-105): 9장 함수·트리거 전부. T-105 시점의 다음 번호다(D-410)
 3. **전진 전용**: down 마이그레이션을 만들지 않는다. 되돌리려면 새 마이그레이션을 추가한다. 이미 커밋·적용된 마이그레이션 파일은 고치지 않는다.
 4. **enum 변경**: 값 추가는 `ALTER TYPE … ADD VALUE '<값>'`를 별도 마이그레이션 파일 1개로(같은 트랜잭션에서 새 값을 쓰지 않는다). 상태 enum(4.1)은 02를 먼저 고친다. 값 삭제·이름 변경은 "새 enum 생성 → 컬럼 전환 → 옛 enum 삭제" 2단계(`01-architecture` 7.7 파괴적 변경 규칙).
