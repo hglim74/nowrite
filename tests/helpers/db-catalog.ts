@@ -139,7 +139,9 @@ const BUILTIN_TYPES: Readonly<Record<string, ColumnTypeSpec>> = {
   uuid: { dataType: 'uuid', udtName: 'uuid', formatType: 'uuid' },
   text: { dataType: 'text', udtName: 'text', formatType: 'text' },
   'text[]': { dataType: 'ARRAY', udtName: '_text', formatType: 'text[]' },
+  smallint: { dataType: 'smallint', udtName: 'int2', formatType: 'smallint' },
   integer: { dataType: 'integer', udtName: 'int4', formatType: 'integer' },
+  'integer[]': { dataType: 'ARRAY', udtName: '_int4', formatType: 'integer[]' },
   bigint: { dataType: 'bigint', udtName: 'int8', formatType: 'bigint' },
   boolean: { dataType: 'boolean', udtName: 'bool', formatType: 'boolean' },
   jsonb: { dataType: 'jsonb', udtName: 'jsonb', formatType: 'jsonb' },
@@ -187,7 +189,8 @@ const QUOTED = /^'.*'$/s;
 export function normalizeSpecDefault(cell: string, typeCell: string): string | null {
   const value = stripCode(cell);
   if (NO_DEFAULT.has(value)) return null;
-  if (value === 'now()' || NUMBER.test(value)) return value;
+  if (value === 'now()' || value === 'true' || value === 'false' || NUMBER.test(value))
+    return value;
   if (QUOTED.test(value)) return `${value}::${normalizeSpecType(typeCell).formatType}`;
   throw new Error(`[db-catalog] 알 수 없는 기본값 표기: ${cell}`);
 }
@@ -215,22 +218,25 @@ export interface ParsedIndex {
   columns: string[];
   // `WITH (m='16', ef_construction='64')` 같은 저장 옵션. 없으면 null.
   with: string | null;
+  // 부분 인덱스 조건을 normalizeCheckDef로 맞춘 값. 예 `status <> 'discarded'`. 없으면 null.
+  where: string | null;
 }
 
 const INDEX_DEF =
-  /^CREATE (UNIQUE )?INDEX (\S+) ON (?:\S+) USING (\w+) \((.*?)\)(?: WITH \((.*)\))?$/;
+  /^CREATE (UNIQUE )?INDEX (\S+) ON (?:\S+) USING (\w+) \((.*?)\)(?: WITH \((.*?)\))?(?: WHERE (.*))?$/;
 
-// pg_indexes.indexdef 한 줄을 이름·유일·방식·열·옵션으로 나눈다. 식 인덱스(괄호 중첩)는 07 5.x에 없어 다루지 않는다.
+// pg_indexes.indexdef 한 줄을 이름·유일·방식·열·옵션·부분 조건으로 나눈다. 식 인덱스(괄호 중첩)는 07 5.x에 없어 다루지 않는다.
 export function parseIndexDef(definition: string): ParsedIndex {
   const match = INDEX_DEF.exec(definition);
   if (match === null) throw new Error(`[db-catalog] 인덱스 정의를 해석하지 못함: ${definition}`);
-  const [, unique, name = '', method = '', columns = '', options] = match;
+  const [, unique, name = '', method = '', columns = '', options, where] = match;
   return {
     name,
     unique: unique !== undefined,
     method,
     columns: columns.split(',').map((column) => column.trim()),
     with: options ?? null,
+    where: where === undefined ? null : normalizeCheckDef(where),
   };
 }
 
