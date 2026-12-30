@@ -1,12 +1,30 @@
-// 스토리 상태 테이블(07 5.8, 형식 12.2, 파일 위치 12.1). `episode_summaries`·`story_states`는 T-103이 더한다.
+// 스토리 상태 테이블(07 5.8·5.14·5.15, 형식 12.2, 파일 위치 12.1).
+// episodes.ts만 한 방향으로 import한다(D-437).
 import { sql } from 'drizzle-orm';
-import { check, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { ownerId } from './auth';
-import { createdAt, emptyJsonbObject, emptyTextArray } from './columns';
+import { createdAt, emptyJsonbArray, emptyJsonbObject, emptyTextArray } from './columns';
 import { documentVersions } from './documents';
 import { characterRoleEnum, dictionaryEntryKindEnum, documentTypeEnum } from './enums';
-import type { DictionaryAttributes } from './json-types';
+import { episodes, episodeVersions } from './episodes';
+import type {
+  DictionaryAttributes,
+  StateDelta,
+  StoryCharacter,
+  StoryFact,
+  StoryForeshadowing,
+  StoryTimeline,
+} from './json-types';
 import { projects } from './projects';
 
 // 07 5.8. 설정 사전(03 FR-160). ②③ 승인 트랜잭션에서 출처별로 전체 교체하는 파생 색인이라 updated_at이 없다.
@@ -57,6 +75,81 @@ export const dictionaryEntries = pgTable(
     check(
       'dictionary_entries_normalized_aliases_ck',
       sql`cardinality(${t.aliases}) = cardinality(${t.normalizedAliases})`,
+    ),
+  ],
+);
+
+// 07 5.14. 확정 회차 요약(04 FR-252). append-only(트리거 forbid_update_delete는 T-105).
+export const episodeSummaries = pgTable(
+  'episode_summaries',
+  {
+    id: uuid().primaryKey(),
+    ownerId: ownerId(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'restrict' }),
+    episodeId: uuid()
+      .notNull()
+      .references(() => episodes.id, { onDelete: 'restrict' }),
+    // 확정 당시 번호
+    episodeNumber: integer().notNull(),
+    // = 회차 locked_version_id
+    episodeVersionId: uuid()
+      .notNull()
+      .references(() => episodeVersions.id, { onDelete: 'restrict' }),
+    headline: text().notNull(),
+    summary: text().notNull(),
+    stateDelta: jsonb().$type<StateDelta>().notNull(),
+    model: text().notNull(),
+    // FK jobs(id) RESTRICT는 T-104가 테이블과 함께 추가한다(D-435)
+    jobId: uuid().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('episode_summaries_episode_uq').on(t.episodeId),
+    // 확정 회차 번호는 유일하고 폐기되지 않는다
+    uniqueIndex('episode_summaries_project_no_uq').on(t.projectId, t.episodeNumber),
+    check('episode_summaries_headline_len_ck', sql`char_length(${t.headline}) BETWEEN 1 AND 80`),
+    check('episode_summaries_summary_len_ck', sql`char_length(${t.summary}) BETWEEN 300 AND 600`),
+    check('episode_summaries_state_delta_len_ck', sql`char_length(${t.stateDelta}::text) <= 20000`),
+  ],
+);
+
+// 07 5.15. as_of별 불변 스냅샷(04 FR-253, D-67, 저장 전략 10장). append-only(트리거는 T-105).
+// as_of 0은 저장하지 않는다.
+export const storyStates = pgTable(
+  'story_states',
+  {
+    id: uuid().primaryKey(),
+    ownerId: ownerId(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'restrict' }),
+    // 반영된 마지막 확정 회차 번호
+    asOfEpisode: integer().notNull(),
+    // 병합한 요약
+    sourceSummaryId: uuid()
+      .notNull()
+      .references(() => episodeSummaries.id, { onDelete: 'restrict' }),
+    characters: jsonb().$type<StoryCharacter[]>().notNull().default(emptyJsonbArray),
+    facts: jsonb().$type<StoryFact[]>().notNull().default(emptyJsonbArray),
+    // 떡밥 실제 처리 상태만(예정 회차·내용 없음)
+    foreshadowing: jsonb().$type<StoryForeshadowing[]>().notNull().default(emptyJsonbArray),
+    timeline: jsonb().$type<StoryTimeline>().notNull().default(emptyJsonbObject),
+    // 지금까지 부여한 마지막 K- 번호(다음 번호 = +1)
+    lastFactNo: integer().notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // 최신·특정 시점 조회 모두 이 인덱스를 쓴다
+    uniqueIndex('story_states_project_asof_uq').on(t.projectId, t.asOfEpisode),
+    uniqueIndex('story_states_summary_uq').on(t.sourceSummaryId),
+    check('story_states_as_of_episode_ck', sql`${t.asOfEpisode} >= 1`),
+    check('story_states_last_fact_no_ck', sql`${t.lastFactNo} >= 0`),
+    // 스냅샷 1행 최대 약 1MB(10.3)
+    check(
+      'story_states_size_ck',
+      sql`char_length(${t.characters}::text) + char_length(${t.facts}::text) + char_length(${t.foreshadowing}::text) <= 1000000`,
     ),
   ],
 );
