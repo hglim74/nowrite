@@ -30,4 +30,4 @@ branch: feat/T-108-owner-scope-repository
 - spec/01-architecture.md 3.3, 7.8
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-30 시작
