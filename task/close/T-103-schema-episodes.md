@@ -31,4 +31,4 @@ branch: feat/T-103-schema-episodes
 - decisions.md D-435~D-447
 
 ## 작업 기록
-- 2026-12-30 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-30 시작 / PR #19 / 머지 커밋 해시는 머지 후 decisions.md에 기록(D-348 방식)
