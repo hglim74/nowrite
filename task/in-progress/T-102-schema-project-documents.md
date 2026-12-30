@@ -31,4 +31,4 @@ branch: feat/T-102-schema-project-documents
 - spec/12-nfr.md NFR-901
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-30 시작 / PR #번호 / 머지 커밋 해시
