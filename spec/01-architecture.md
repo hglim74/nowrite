@@ -420,7 +420,9 @@ nowrite/
 │       ├── http/
 │       │   ├── route.ts                # withRoute(): 세션·zod·에러→HTTP 매핑·requestId
 │       │   └── errors.ts               # 도메인 에러 → { status, body } 변환표
-│       ├── errors.ts                   # DomainError 기반 클래스 계층(7.3)
+│       ├── errors.ts                   # DomainError 기반 클래스 계층(7.3) + ExternalError(Retryable/NonRetryable, 6.1-4)
+│       ├── lib/
+│       │   └── clock.ts                # Clock(now·sleep) + systemClock(14 2.4, D-387)
 │       ├── domain/
 │       │   ├── auth/
 │       │   ├── project/
@@ -458,11 +460,17 @@ nowrite/
 │       │       ├── index-embeddings.ts
 │       │       └── …
 │       ├── llm/
-│       │   ├── index.ts
-│       │   ├── client.ts               # LlmClient 인터페이스 + Anthropic 구현
-│       │   ├── fake-client.ts          # 테스트·E2E용 고정 응답 구현
-│       │   ├── models.ts               # 작업 종류 → 모델 ID(D-16, 환경 변수로 교체)
-│       │   ├── caching.ts              # cache_control 블록 구성
+│       │   ├── index.ts                # createLlmClient(LLM_PROVIDER로 구현 선택) + 공개 API re-export
+│       │   ├── client.ts               # LlmClient 인터페이스·타입(09 12.1)
+│       │   ├── anthropic-client.ts     # Anthropic SDK 구현(스트리밍·대체 모델·무응답 감시)
+│       │   ├── fake-client.ts          # 테스트·E2E용 고정 응답 구현(14 3.1)
+│       │   ├── models.ts               # 작업 종류 → 모델 ID·effort·maxTokens·캐시 TTL(D-16, 환경 변수로 교체)
+│       │   ├── caching.ts              # 블록 A·B 구성, cache_control 변환(09 9장)
+│       │   ├── system-block-sources.ts # 블록 A 원문 출처(T-202가 실제 원문으로 교체, D-386)
+│       │   ├── retry.ts                # withRetry: 일시 오류 재시도 2·8·30초 + llm.call 로그(09 5.1·11.1)
+│       │   ├── structured.ts           # generateValidated: 출력 검증 재요청(09 10.3)
+│       │   ├── usage.ts                # UsageAccumulator → jobs.usage(09 11.2)
+│       │   ├── pricing.ts              # 가격표·PRICING_VERSION·비용 추정(09 11.2)
 │       │   ├── prompts/                # 작업별 프롬프트 템플릿(Step 11)
 │       │   ├── output-schemas/         # 작업별 출력 zod 스키마(Step 11)
 │       │   └── genre-templates/        # romance-fantasy.ts, modern-fantasy.ts, wuxia.ts, fantasy.ts (D-11)
@@ -487,14 +495,19 @@ nowrite/
 │   │   └── config/
 │   │       └── dependency-cruiser.test.ts  # 3.3 규칙별 위반 예제 검출 회귀
 │   ├── integration/                    # 실제 Postgres·Redis + 가짜 LLM (*.test.ts)
-│   │   └── db/                         # 07 5장 스키마 ↔ DB 카탈로그 대조(컬럼·CHECK·인덱스·FK, D-413)
+│   │   ├── db/                         # 07 5장 스키마 ↔ DB 카탈로그 대조(컬럼·CHECK·인덱스·FK, D-413)
+│   │   └── llm/                        # 재시도 대기·llm.call 로그 수·캐시 무효화 fake 테스트(NFR-301·603·205, D-406)
 │   ├── e2e/                            # Playwright (*.spec.ts)
 │   │   ├── global-setup.ts             # 템플릿 DB → nowrite_e2e 복제(14 7.1)
 │   │   └── fixtures.ts                 # test·expect re-export, network-guard localhost-only auto fixture
 │   ├── fixtures/                       # LLM 고정 응답 JSON, 샘플 문서·회차 텍스트
+│   │   ├── llm/t201/                   # T-201 LLM 계층 테스트 전용 픽스처 세트(default·alt, D-392)
 │   │   └── depcruise/src/              # 3.3 의존 규칙 위반·허용 import 예제(lint:deps 대상 밖)
 │   └── helpers/                        # 테스트 공통 장치(14 2장), 팩토리 함수
 │       ├── assert-fake.ts              # fake가 아닌 공급자면 테스트 전 실패(globalSetup, D-300)
+│       ├── fake-clock.ts               # FakeClock(advance·sleeps, 14 2.4)
+│       ├── fake-llm.ts                 # createFakeLlmStack(FakeLlmClient + withRetry + FakeClock, D-406)
+│       ├── memory-logger.ts            # 메모리 스트림 pino(로그 줄 검사용)
 │       ├── network-guard.ts            # net 연결 차단(deny-all / localhost-only, D-301)
 │       ├── no-io.ts                    # unit setupFile: pg·ioredis 생성 금지 + deny-all
 │       ├── spec-table.ts               # 명세 마크다운 절·표 파서(명세 표 ↔ 코드 상수 1:1 테스트, D-369)
@@ -626,6 +639,8 @@ export interface LlmResult<T = unknown> {
   refusalCategory?: string | null;
   usage: LlmUsage;
   durationMs: number;
+  requestId?: string | null;            // 응답 request-id(12-nfr 7.4 requestIdAnthropic, D-390)
+  ttfbMs?: number | null;               // 첫 스트림 이벤트까지 걸린 시간(12-nfr 7.4, D-390)
 }
 
 export interface LlmClient {

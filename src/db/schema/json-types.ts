@@ -602,6 +602,18 @@ export interface JobUsageByModel {
   cacheWrite5mTokens: number;
   cacheWrite1hTokens: number;
   webSearchRequests: number;
+  /** 장문 단가 구간(Haiku 요청 입력 합 > 100K) 호출분. 위 토큰 합에 이미 포함된 부분집합이다(D-394). */
+  longContext?: JobUsageLongContext;
+}
+
+/** `JobUsageByModel.longContext`: 장문 단가를 적용할 호출의 토큰 합(09 11.2, D-394). */
+export interface JobUsageLongContext {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWrite5mTokens: number;
+  cacheWrite1hTokens: number;
 }
 
 /** `jobs.usage`: 작업 단위 LLM 사용량(09 11.2, D-126). */

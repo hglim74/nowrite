@@ -5,14 +5,17 @@ import {
   ConflictError,
   DomainError,
   ERROR_CODES,
+  ExternalError,
   ForbiddenError,
   formatJobErrorMessage,
   GateError,
   GoneError,
   JOB_ERROR_CODES,
+  NonRetryableExternalError,
   NotFoundError,
   PayloadTooLargeError,
   RateLimitError,
+  RetryableExternalError,
   ServiceUnavailableError,
   UnauthenticatedError,
   ValidationError,
@@ -321,5 +324,59 @@ describe('zod → VALIDATION_ERROR(08 1.5)', () => {
     expect(formatFieldPath([])).toBe('');
     expect(formatFieldPath([0, 'title'])).toBe('[0].title');
     expect(formatFieldPath(['a', 1, 2, 'b'])).toBe('a[1][2].b');
+  });
+});
+
+describe('외부 호출 에러(01 6.1-4, 09 5.1, D-388)', () => {
+  it('LLM_UNAVAILABLE RetryableExternalError는 reason과 cause(status·type·retryAfterMs)를 보존한다', () => {
+    const original = new Error('overloaded');
+    const error = new RetryableExternalError('http_529', {
+      status: 529,
+      type: 'overloaded_error',
+      retryAfterMs: 15_000,
+      original,
+    });
+    expect(error).toBeInstanceOf(ExternalError);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(DomainError);
+    expect(error.name).toBe('RetryableExternalError');
+    expect(error.retryable).toBe(true);
+    expect(error.reason).toBe('http_529');
+    expect(error.status).toBe(529);
+    expect(error.retryAfterMs).toBe(15_000);
+    expect(error.cause).toEqual({
+      status: 529,
+      type: 'overloaded_error',
+      retryAfterMs: 15_000,
+      original,
+    });
+    expect(error.message).toBe('external call failed: http_529');
+  });
+
+  it('LLM_REFUSED NonRetryableExternalError(refused)는 거절 범주를 cause에 싣는다', () => {
+    const error = new NonRetryableExternalError('refused', { refusalCategory: 'cyber' });
+    expect(error.retryable).toBe(false);
+    expect(error.name).toBe('NonRetryableExternalError');
+    expect(error.cause).toEqual({ refusalCategory: 'cyber' });
+    expect(error.status).toBeUndefined();
+    expect(error.details).toBeUndefined();
+  });
+
+  it('OUTPUT_SCHEMA_INVALID llm_output_invalid는 위반 목록을 cause가 아닌 details에 싣는다(09 10.3)', () => {
+    const violations = [{ kind: 'schema', path: 'beats[0]' }];
+    const error = new NonRetryableExternalError('llm_output_invalid', {
+      message: '출력 검증 3회 실패',
+      details: { violations },
+    });
+    expect(error.message).toBe('출력 검증 3회 실패');
+    expect(error.details).toEqual({ violations });
+    expect(error.cause).toEqual({});
+  });
+
+  it('NFR-301 연결 오류처럼 status가 없는 일시 오류도 만들 수 있다', () => {
+    const error = new RetryableExternalError('connection');
+    expect(error.status).toBeUndefined();
+    expect(error.retryAfterMs).toBeUndefined();
+    expect(error.cause).toEqual({});
   });
 });

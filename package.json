@@ -28,6 +28,7 @@
     "prepare": "husky"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@tanstack/react-query": "5.109.0",
     "bullmq": "6.9.3",
     "class-variance-authority": "0.7.1",

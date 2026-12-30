@@ -389,6 +389,9 @@ pino JSON 한 줄(01 7.5). 공통 필수 필드와 이벤트별 필드는 다음
 | `llm.call` | info | LLM 호출 1회(09 11.1 필드 전부) |
 | `llm.retry` | warn | 호출 재시도(대기 ms, 원인 HTTP 상태) |
 | `llm.cache_miss_unexpected` | warn | 09 9.5 |
+| `llm.pricing_unknown_model` | warn | 가격표에 없는 모델이 있어 `costEstimateUsd = null`(09 11.2, `models`, `pricingVersion`) |
+| `llm.output_invalid` | debug | 출력 검증 3회 실패(09 10.3, `task`, 위반 최대 20건, 응답 앞 2,000자 `responseHead`). 원문이 들어가므로 debug 수준에서만 남긴다 |
+| `llm.routing_table` | info | LLM 클라이언트 생성 시 1회 `task → model, effort` 표(09 8.2, `provider`, `routes`) |
 | `web_search.call` | info | 검색 1회(`queryLength`, `hits`, `durationMs`, 질의 원문은 남기지 않음) |
 | `gate.rejected` | warn | 도메인 가드 거절 |
 | `auth.login_failed` / `auth.login_locked` | warn | 5.1 |
@@ -410,7 +413,7 @@ pino JSON 한 줄(01 7.5). 공통 필수 필드와 이벤트별 필드는 다음
 
 ### 7.4 LLM 호출 로그(NFR-603)
 - 필드: 09 11.1 그대로(`model`은 응답의 실제 모델 ID, 대체 모델 사용 시 그 ID, D-131) + `requestIdAnthropic`(응답 헤더 `request-id`, 장애 문의용).
-- 지연 분해: `durationMs`(전체), `ttfbMs`(첫 스트림 이벤트까지, 스트리밍 호출만).
+- 지연 분해: `durationMs`(전체), `ttfbMs`(첫 스트림 이벤트까지, 스트리밍 호출만). 두 값은 `LlmResult.requestId`·`ttfbMs`(09 12.1, D-390)에서 읽고, 없거나 실패 호출이면 `null`이다.
 - 통합 테스트: fake 클라이언트 호출 수 = `llm.call` 줄 수(실패 호출 포함).
 
 ### 7.5 로그 보존·수집(NFR-604)
