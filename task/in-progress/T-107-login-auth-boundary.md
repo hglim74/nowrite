@@ -36,4 +36,4 @@ branch: feat/T-107-login-auth-boundary
 - spec/01-architecture.md 5.4
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-31 시작 / PR #번호 / 머지 커밋 해시
