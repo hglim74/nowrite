@@ -1131,7 +1131,8 @@ export const DIRECT_DEPENDENCIES: Record<DocumentType, readonly DocumentType[]> 
   episode_outline: ['arc_structure'],
   style_guide: ['project_brief', 'characters'],
 };
-export function transitiveDependents(type: DocumentType): DocumentType[] { /* 상수에서 BFS */ }
+export const DOCUMENT_TOPOLOGICAL_ORDER: readonly DocumentType[]; // Kahn, 동률은 DOCUMENT_TYPES 순서(D-616)
+export function transitiveDependents(type: DocumentType): DocumentType[] { /* 상수에서 역방향 BFS, 결과는 위상 순서 */ }
 ```
 
 ### 7.2 근거 기록 위치

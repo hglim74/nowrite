@@ -375,7 +375,7 @@
 
   - 비교 시 공백·줄바꿈은 03 FR-125 정규화 후 문자열로 비교한다.
   - **사람 편집**(TD-05)과 그 제출(TD-06)은 보존 규칙을 강제하지 않는다. 대신 같은 검사를 경고 `locked_range_modified`(위반 줄 목록)로 구조 경고에 추가해 에디터·제출 확인 모달에 표시한다("확정된 회차 범위의 구성이 바뀌었습니다: 아크 1 범위 1-25 → 1-30"). 경고는 제출·승인을 막지 않는다(03 FR-110 원칙).
-  - 결과 버전은 일반 ④ 버전이다(`source = ai_generate`/`ai_revise`, `instruction`에 "회차 조정 {revisionId} 재구성" 기록). 이후 검사 → 승인(TD-11)은 03 FR-128·FR-130과 같다. 승인 시 내용이 바뀌었으므로 ⑤의 `stale_source`가 ④로 갱신되고(TD-13, `stale_reason`은 `plan_revision` 유지) 진행 중 회차는 TE-18로 `beats_draft`가 된다.
+  - 결과 버전은 일반 ④ 버전이다(`source = ai_generate`/`ai_revise`, `instruction`에 "회차 조정 {revisionId} 재구성" 기록). 이후 검사 → 승인(TD-11)은 03 FR-128·FR-130과 같다. 승인 시 내용이 바뀌었으므로 ⑤에 TD-13이 적용되지만 `plan_revision` 사유의 stale이라 `stale_reason`·`stale_source`(PlanRevision ID)는 그대로 유지되고(D-619, FR-350 결과 버전 기록 기준) 진행 중 회차는 TE-18로 `beats_draft`가 된다.
 
 **수용 기준**
 - AC-341-1: L=40, 근거 ④ 아크 1(1~25), 재구성 결과에서 아크 1 핵심 목표 문장이 바뀜 → 재시도, 소진 시 `jobs.status = failed`, 오류 코드 `LOCKED_RANGE_MODIFIED`, ④ 상태 `stale` 유지.
