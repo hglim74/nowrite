@@ -4,7 +4,7 @@ import { Queue, Worker } from 'bullmq';
 
 import { getDb } from '@/db/client';
 import { env } from '@/server/config/env';
-import { publishEvent } from '@/server/infra/events';
+import { createProjectEventPublisher } from '@/server/events/publisher';
 import { logger } from '@/server/infra/logger';
 import { createRedis, getRedis } from '@/server/infra/redis';
 import { APP_VERSION } from '@/server/infra/version';
@@ -92,8 +92,7 @@ async function main(): Promise<void> {
     queue: queuePort,
     clock: systemClock,
     logger,
-    publish: (projectId, type, data, now) =>
-      publishEvent(projectId, type, data, { redis: heartbeatRedis, now }),
+    publish: createProjectEventPublisher({ redis: heartbeatRedis }),
     intervalMs: env.WORKER_RECONCILE_INTERVAL_MS,
   });
 

@@ -1,6 +1,6 @@
 import 'server-only';
 
-// 커밋 후 발행용 Redis Streams 이벤트 모듈(01 2.3-5·7.1, 08 5.2, D-24). SSE·페이로드 스키마는 T-110이 얹는다.
+// 커밋 후 발행용 Redis Streams 이벤트 모듈(01 2.3-5·7.1, 08 5.2, D-24). SSE는 `server/events/sse.ts`, 페이로드 스키마는 `server/events/schemas.ts`다.
 // 이벤트에는 본문·원고 텍스트를 넣지 않는다(01 7.5, 08 5.2). 클라이언트는 받은 뒤 API로 다시 읽는다.
 import { logger } from './logger';
 import { ensureRedisConnected, getRedis, type RedisLike } from './redis';
@@ -81,7 +81,7 @@ export async function publishEvent(
 
 export interface ReadEventsOptions {
   redis?: EventRedisLike;
-  // 지정하면 XREAD BLOCK. 공유 command 클라이언트를 막지 않도록 T-110이 createRedis('blocking')을 넘긴다.
+  // 지정하면 XREAD BLOCK. 공유 command 클라이언트를 막지 않도록 SSE 핸들러는 createRedis('blocking')을 넘긴다.
   blockMs?: number;
   count?: number;
 }
@@ -101,6 +101,37 @@ export async function readEvents(
   if (reply === null) return [];
 
   return reply.flatMap(([, entries]) => entries.map(([id, fields]) => parseEntry(id, fields)));
+}
+
+type XRangeReply = [id: string, fields: string[]][];
+
+// S-01 재생 판정용(08 5.5-2). 가장 오래된·최신 Stream ID만 읽는다.
+export interface StreamBoundsRedisLike extends RedisLike {
+  xrange(key: string, start: string, end: string, count: 'COUNT', n: number): Promise<XRangeReply>;
+  xrevrange(
+    key: string,
+    end: string,
+    start: string,
+    count: 'COUNT',
+    n: number,
+  ): Promise<XRangeReply>;
+}
+
+export interface StreamBounds {
+  // 스트림이 비었거나 키가 없으면 둘 다 null.
+  first: string | null;
+  last: string | null;
+}
+
+export async function readStreamBounds(
+  projectId: string,
+  redis: StreamBoundsRedisLike,
+): Promise<StreamBounds> {
+  const key = eventStreamKey(projectId);
+  await ensureRedisConnected(redis);
+  const [oldest] = await redis.xrange(key, '-', '+', 'COUNT', 1);
+  const [newest] = await redis.xrevrange(key, '+', '-', 'COUNT', 1);
+  return { first: oldest?.[0] ?? null, last: newest?.[0] ?? null };
 }
 
 function parseEntry(id: string, fields: string[]): StreamEvent {

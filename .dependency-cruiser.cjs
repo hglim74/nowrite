@@ -73,9 +73,12 @@ module.exports = {
       name: 'client-no-server',
       severity: 'error',
       comment:
-        "src/components는 src/server를 import하지 않는다(예외: 클라이언트 폼용 도메인 schemas.ts, 7.4). 'use client' 파일은 src/server 진입 파일의 import 'server-only'가 빌드에서 막는다(D-324).",
-      from: { path: '^src/components/' },
-      to: { path: '^src/server/', pathNot: '^src/server/domain/[^/]+/schemas\\.ts$' },
+        "src/components·src/hooks는 src/server를 import하지 않는다(예외: 클라이언트 폼용 도메인 schemas.ts·SSE 이벤트 events/schemas.ts, 7.4·D-702). 'use client' 파일은 src/server 진입 파일의 import 'server-only'가 빌드에서 막는다(D-324).",
+      from: { path: '^src/(components|hooks)/' },
+      to: {
+        path: '^src/server/',
+        pathNot: '^src/server/(domain/[^/]+|events)/schemas\\.ts$',
+      },
     },
     {
       name: 'lib-pure',

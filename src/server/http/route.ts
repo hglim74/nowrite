@@ -157,10 +157,11 @@ async function readJsonBody(request: Request): Promise<unknown> {
 }
 
 // Response.redirect 등은 헤더가 불변이라 새 Response로 감싼다.
+// Cache-Control은 기본 no-store이고, SSE(08 5.1)·다운로드(C-10)처럼 핸들러가 정한 값은 그대로 둔다(D-704).
 function withCommonHeaders(response: Response, requestId: string): Response {
   const headers = new Headers(response.headers);
   headers.set('X-Request-Id', requestId);
-  headers.set('Cache-Control', 'no-store');
+  if (!headers.has('Cache-Control')) headers.set('Cache-Control', 'no-store');
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

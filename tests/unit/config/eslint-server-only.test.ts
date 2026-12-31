@@ -13,7 +13,8 @@ RuleTester.describe = describe;
 RuleTester.it = it;
 
 const SERVER_DIR = 'src/server';
-const SCHEMAS_FILE = /^src\/server\/domain\/[^/]+\/schemas\.ts$/;
+// 도메인 schemas.ts(클라이언트 폼)와 events/schemas.ts(클라이언트 SSE 구독, D-702)
+const SCHEMAS_FILE = /^src\/server\/(domain\/[^/]+|events)\/schemas\.ts$/;
 // next.config.ts가 Next 밖 Node에서 로드하므로 server-only를 두지 않는다(D-698).
 const NEXT_CONFIG_FILE = 'src/server/http/security-headers.ts';
 const isExempt = (path: string) => SCHEMAS_FILE.test(path) || path === NEXT_CONFIG_FILE;
@@ -74,6 +75,7 @@ describe('T-112 NFR-401 src/server 진입 파일 server-only 가드(01 3.3-5)', 
   it('T-112 NFR-401: domain/*/schemas.ts(클라이언트 폼)·security-headers.ts(next.config.ts)는 server-only를 import하지 않는다(01 7.4)', () => {
     const exempt = serverFiles.filter(isExempt);
     expect(exempt).toContain(NEXT_CONFIG_FILE);
+    expect(exempt).toContain('src/server/events/schemas.ts');
     expect(exempt.length).toBeGreaterThan(1);
     expect(exempt.filter((path) => readFileSync(path, 'utf8').includes("'server-only'"))).toEqual(
       [],

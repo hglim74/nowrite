@@ -64,18 +64,27 @@ export default defineConfig([
     },
   },
   // 01 3.3-5·7.4, D-569·D-698. src/server 파일은 첫 줄에 import 'server-only'를 둔다. 클라이언트 폼이 import하는
-  // 도메인 schemas.ts와 next.config.ts가 Next 밖 Node에서 로드하는 security-headers.ts는 예외이고,
+  // 도메인 schemas.ts, 클라이언트 SSE 구독이 import하는 events/schemas.ts(D-702)와 next.config.ts가 Next 밖 Node에서
+  // 로드하는 security-headers.ts는 예외이고,
   // 반대로 server-only를 import하지 못하게 막는다.
   {
     files: ['src/server/**/*.{ts,tsx}'],
-    ignores: ['src/server/domain/*/schemas.ts', 'src/server/http/security-headers.ts'],
+    ignores: [
+      'src/server/domain/*/schemas.ts',
+      'src/server/events/schemas.ts',
+      'src/server/http/security-headers.ts',
+    ],
     plugins: { nowrite },
     rules: {
       'nowrite/server-only-first': 'error',
     },
   },
   {
-    files: ['src/server/domain/*/schemas.ts', 'src/server/http/security-headers.ts'],
+    files: [
+      'src/server/domain/*/schemas.ts',
+      'src/server/events/schemas.ts',
+      'src/server/http/security-headers.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -84,7 +93,7 @@ export default defineConfig([
             {
               name: 'server-only',
               message:
-                'schemas.ts(클라이언트 폼)·security-headers.ts(next.config.ts)는 server-only를 import하지 않는다(01 7.4, D-698).',
+                'schemas.ts(클라이언트 폼·SSE 구독)·security-headers.ts(next.config.ts)는 server-only를 import하지 않는다(01 7.4, D-698·D-702).',
             },
           ],
         },
