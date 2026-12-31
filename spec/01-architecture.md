@@ -316,6 +316,9 @@ nowrite/
 ├── docker/
 │   └── postgres/
 │       └── init.sql                    # CREATE EXTENSION vector; CREATE DATABASE nowrite_test;
+├── eslint-rules/                       # 로컬 ESLint 플러그인 nowrite(7.8, D-473)
+│   ├── index.mjs                       # 플러그인 객체 { meta: { name: 'nowrite' }, rules }
+│   └── no-unscoped-select.mjs          # 헬퍼 없는 Drizzle 조회 금지(NFR-409, D-479)
 ├── docs/                               # (선택) 운영 메모. 명세는 spec/에만 둔다
 │   └── setup.md                        # 개발 환경 런북(15 2.1, T-011)
 ├── spec/                               # 명세 문서(이 문서 포함)
@@ -397,7 +400,8 @@ nowrite/
 │   │   ├── utils.ts                    # cn()(clsx + tailwind-merge, shadcn/ui 기본 위치)
 │   │   └── api-client.ts               # 클라이언트용 fetch 래퍼(에러 JSON → ApiError, fetch 실패·시간 초과 → NetworkError, D-351)
 │   ├── db/
-│   │   ├── client.ts                   # Drizzle + node-postgres Pool, Tx 타입
+│   │   ├── client.ts                   # Drizzle + node-postgres Pool, Db·Tx·DbOrTx 타입
+│   │   ├── owner-scope.ts              # 소유자 범위 조회 헬퍼 ownedBy·scoped·findOwned·getOwnedOrThrow(7.7, NFR-409, D-471·D-477)
 │   │   ├── schema/                     # 파일별 테이블 배치는 07 12.1이 원본
 │   │   │   ├── enums.ts                # pgEnum 정의(02 9.1 상태 코드값과 1:1, 07 4.3)
 │   │   │   ├── json-types.ts           # JSONB 컬럼 TS 타입(타입만, 런타임 코드 없음, 07 12.1)
@@ -509,13 +513,15 @@ nowrite/
 ├── tests/
 │   ├── unit/                           # 순수 함수·상태 머신·판정 로직 (*.test.ts)
 │   │   ├── config/
-│   │   │   └── dependency-cruiser.test.ts  # 3.3 규칙별 위반 예제 검출 회귀
+│   │   │   ├── dependency-cruiser.test.ts  # 3.3 규칙별 위반 예제 검출 회귀
+│   │   │   └── eslint-owner-scope.test.ts  # nowrite/no-unscoped-select 위반·허용 예제 회귀(NFR-409, D-481)
+│   │   ├── db/owner-scope.test.ts      # 헬퍼 생성 SQL의 owner_id 조건·타입 거부(가짜 pg 클라이언트, D-478)
 │   │   ├── app/api/                    # Route Handler 단위 테스트(서비스 모킹, D-465)
 │   │   ├── scripts/                    # scripts/lib CLI 단위 테스트(D-466)
 │   │   └── server/domain/<module>/     # 도메인 모듈 단위 테스트
 │   ├── integration/                    # 실제 Postgres·Redis + 가짜 LLM (*.test.ts)
 │   │   ├── api/                        # API 계약 테스트 <module>.contract.test.ts(14 5.1)
-│   │   ├── db/                         # 07 5장 스키마 ↔ DB 카탈로그 대조(컬럼·CHECK·인덱스·FK, D-413)
+│   │   ├── db/                         # 07 5장 스키마 ↔ DB 카탈로그 대조(컬럼·CHECK·인덱스·FK, D-413), owner-scope.test.ts 사용자 2명 소유자 격리(NFR-409, D-482)
 │   │   ├── domain/                     # 도메인 서비스 + 실제 DB(예: auth-sessions.test.ts)
 │   │   ├── scripts/                    # CLI 자식 프로세스 실행 테스트(owner:create·reset-password)
 │   │   └── llm/                        # 재시도 대기·llm.call 로그 수·캐시 무효화 fake 테스트(NFR-301·603·205, D-406)
@@ -524,7 +530,8 @@ nowrite/
 │   │   └── fixtures.ts                 # test·expect re-export, network-guard localhost-only auto fixture
 │   ├── fixtures/                       # LLM 고정 응답 JSON, 샘플 문서·회차 텍스트
 │   │   ├── llm/t201/                   # T-201 LLM 계층 테스트 전용 픽스처 세트(default·alt, D-392)
-│   │   └── depcruise/src/              # 3.3 의존 규칙 위반·허용 import 예제(lint:deps 대상 밖)
+│   │   ├── depcruise/src/              # 3.3 의존 규칙 위반·허용 import 예제(lint:deps 대상 밖)
+│   │   └── eslint/owner-scope/         # no-unscoped-select 위반·허용 예제(pnpm lint 대상 밖, globalIgnores)
 │   └── helpers/                        # 테스트 공통 장치(14 2장), 팩토리 함수
 │       ├── assert-fake.ts              # fake가 아닌 공급자면 테스트 전 실패(globalSetup, D-300)
 │       ├── auth.ts                     # installTestAuth(): fork DB·접두 Redis·FakeClock auth 서비스 주입(D-467)
@@ -821,7 +828,12 @@ export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
   | 운영 행 | UPDATE·DELETE 가능 | 없음 | `users`, `sessions`, `jobs`, `review_log_exports` |
   | 파생 색인·캐시 | 원본에서 다시 만들 수 있음. 교체 시 DELETE | 없음 | `dictionary_entries`, `document_chunks`, `episode_chunks`, `text_index_sources`, `text_shingles`, `proper_noun_search_cache` |
 - append-only·제한 갱신 테이블의 리포지토리에는 삭제 함수를 만들지 않고, append-only 테이블에는 수정 함수도 만들지 않는다.
-- 모든 조회 쿼리는 `owner_id = :ownerId` 조건을 포함한다(리포지토리 함수의 첫 인자가 `ownerId`).
+- 모든 조회 쿼리는 `owner_id = :ownerId` 조건을 포함한다(리포지토리 함수의 첫 인자가 `ownerId`). 이 조건은 `@/db/owner-scope` 헬퍼로만 붙인다(T-108, D-471·D-477).
+  - 조회: `scoped(db, ownerId).select(fields?).from(table, ...conds)`·`selectDistinct`·`count`. `from()`이 돌려주는 빌더에는 `where()`가 없어 소유자 조건을 덮어쓸 수 없다. 추가 조건은 `from`의 가변 인자로 넘긴다.
+  - 단건: `findOwned(db, ownerId, table, id)` → 행 또는 `null`, `getOwnedOrThrow(db, ownerId, table, id, notFoundCode)` → 없거나 다른 소유자면 같은 `NotFoundError`(존재 여부 비노출, 7.3).
+  - 갱신·삭제·조인 조건: `ownedBy(table, ownerId, ...conds)`. 조인은 기준 테이블의 `owner_id`만 강제하고 조인 대상에도 `ownedBy`를 권고한다(D-472).
+  - `owner_id`가 없는 테이블(`OwnedTable` 타입이 거부)은 `users`·`sessions`뿐이고, 이 두 테이블은 auth 리포지토리(`src/server/domain/auth/repository.ts`)에서만 직접 조회한다.
+  - 소유자와 무관한 시스템 범위 조회(reconciler 스캔 등)는 `// eslint-disable-next-line nowrite/no-unscoped-select -- <사유>`로 예외 처리하고 사유를 반드시 적는다(D-473). 정적 검사는 7.8 `nowrite/no-unscoped-select`.
 
 ### 7.8 린트·포맷 설정
 - ESLint(`eslint.config.mjs`): `typescript-eslint`의 `strictTypeChecked` + `stylisticTypeChecked`, `eslint-config-next`(core-web-vitals), 추가 규칙:
@@ -829,12 +841,13 @@ export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
   - `no-console: error`(`scripts/**` 제외 — 로그는 pino 사용)
   - `import/order`: builtin → external → `@/` 내부 → 상대 경로, 그룹 사이 빈 줄
   - `@typescript-eslint/consistent-type-imports: error`
+  - `nowrite/no-unscoped-select: error`(로컬 플러그인 `eslint-rules/`, 7.7·NFR-409, D-473·D-479): 수신 객체 타입이 Drizzle `PgDatabase`·`PgTransaction` 계열이면 `select`·`selectDistinct`·`selectDistinctOn`·`$count`·`query.<table>.findFirst/findMany`(`with(cte).select()` 포함)를 오류로 잡는다. 타입 정보가 없으면 `db`·`tx`·`getDb()` 이름으로 판정한다. raw SQL `execute()`는 범위 밖이다. 적용 `src/**/*.{ts,tsx}`·`worker/**/*.ts`·`scripts/**/*.ts`, 제외 `src/db/owner-scope.ts`(헬퍼 자체)·`src/server/domain/auth/repository.ts`(`users`·`sessions`, 07 1.1)·`tests/**`. 위반 픽스처 `tests/fixtures/eslint/**`는 `globalIgnores`로 빼고 회귀 테스트만 검사한다(D-480·D-481)
   - 테스트 건너뜀·집중 금지(14 1.1-5): `tests/**/*.test.ts`에 `vitest/no-disabled-tests`·`vitest/no-focused-tests`, `tests/e2e/**/*.spec.ts`에 `playwright/no-skipped-test`·`playwright/no-focused-test`(모두 `error`)
 - Prettier(`.prettierrc.json`):
   ```json
   { "printWidth": 100, "singleQuote": true, "semi": true, "trailingComma": "all", "arrowParens": "always", "endOfLine": "lf" }
   ```
-- lint-staged: `*.{ts,tsx}` → `eslint --fix --max-warnings 0` + `prettier --write`, `*.{json,md,css,yml}` → `prettier --write`.
+- lint-staged: `*.{ts,tsx}` → `eslint --fix --max-warnings 0 --no-warn-ignored`(`globalIgnores` 대상 파일 경고 억제, D-485) + `prettier --write`, `*.{json,md,css,yml}` → `prettier --write`.
 - `spec/**/*.md`는 Prettier 대상에서 제외한다(`.prettierignore`). 명세 문서의 표 정렬을 바꾸지 않기 위해서다.
 
 ### 7.9 커밋·브랜치 규칙

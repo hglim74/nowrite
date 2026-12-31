@@ -520,7 +520,7 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 |---|---|---|---|
 | 1 | 설치 | `pnpm install --frozen-lockfile` | |
 | 2 | 포맷 | `pnpm format:check` | |
-| 3 | 린트 | `pnpm lint` · `pnpm lint:deps` | ESLint 규칙에 `vitest/no-disabled-tests`·`vitest/no-focused-tests`·`playwright/no-skipped-test`·`playwright/no-focused-test` 오류. 3.3 규칙 회귀는 `tests/unit/config/dependency-cruiser.test.ts`(01 3.3) |
+| 3 | 린트 | `pnpm lint` · `pnpm lint:deps` | ESLint 규칙에 `vitest/no-disabled-tests`·`vitest/no-focused-tests`·`playwright/no-skipped-test`·`playwright/no-focused-test` 오류. 3.3 규칙 회귀는 `tests/unit/config/dependency-cruiser.test.ts`(01 3.3). 로컬 규칙 `nowrite/no-unscoped-select` 회귀는 `tests/unit/config/eslint-owner-scope.test.ts`(NFR-409, 01 7.8) |
 | 4 | 타입 | `pnpm typecheck` | |
 | 5 | 비밀값·의존성 | `gitleaks detect --source . --redact` · `pnpm audit --prod --audit-level high` | NFR-404·408, DoD-14. gitleaks는 버전·sha256 고정 릴리스 바이너리로 전체 이력(`fetch-depth: 0`)을 검사하고 `.gitleaks.toml`은 기본 규칙 확장 |
 | 6 | 프롬프트 통제 | `tsx scripts/check-prompt-version.ts` | 10 10.3-1 |

@@ -4,6 +4,8 @@ import nextVitals from 'eslint-config-next/core-web-vitals';
 import playwright from 'eslint-plugin-playwright';
 import tseslint from 'typescript-eslint';
 
+import nowrite from './eslint-rules/index.mjs';
+
 // 01 7.2·7.8, D-211. eslint-config-next/typescript는 @typescript-eslint 플러그인 중복 정의를 피하려고 쓰지 않는다.
 export default defineConfig([
   globalIgnores([
@@ -19,6 +21,8 @@ export default defineConfig([
     '.model-cache/**',
     'coverage/**',
     'reports/**',
+    // no-unscoped-select 위반 예제 픽스처. 회귀 테스트가 ignore: false로 직접 검사한다(14 9.3-3).
+    'tests/fixtures/eslint/**',
   ]),
   // next 설정의 files에 .cjs가 없어 import 플러그인이 빠지므로 .dependency-cruiser.cjs도 검사하도록 더한다(D-324).
   ...nextVitals.map((config) =>
@@ -47,6 +51,16 @@ export default defineConfig([
           'newlines-between': 'always',
         },
       ],
+    },
+  },
+  // 01 7.7·7.8, 12 5.8 NFR-409, D-473. 조회는 @/db/owner-scope 헬퍼를 거쳐 owner_id 조건을 강제한다.
+  // 헬퍼 자체와 auth 리포지토리(users·sessions는 소유자 컬럼이 없다, 07 1.1)는 제외하고, tests/**는 검증용 직접 조회를 허용한다.
+  {
+    files: ['src/**/*.{ts,tsx}', 'worker/**/*.ts', 'scripts/**/*.ts'],
+    ignores: ['src/db/owner-scope.ts', 'src/server/domain/auth/repository.ts'],
+    plugins: { nowrite },
+    rules: {
+      'nowrite/no-unscoped-select': 'error',
     },
   },
   {

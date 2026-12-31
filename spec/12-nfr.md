@@ -313,6 +313,8 @@ SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY usd) AS p50,
 
 ### 5.8 소유자 범위 격리(NFR-409)
 - 모든 리포지토리 함수 첫 인자 `ownerId`(01 7.7). MVP는 사용자 1명이지만, 통합 테스트는 사용자 2명을 시드해 사용자 B 세션으로 사용자 A의 프로젝트·보고서·작업·내보내기 ID에 접근 → 404(존재 여부 비노출)인지 확인한다. 대상: 08의 리소스 경로 전체.
+- 강제 수단(T-108): 조회·갱신의 `owner_id` 조건은 `@/db/owner-scope` 헬퍼(`scoped`·`findOwned`·`getOwnedOrThrow`·`ownedBy`)로만 붙이고, 헬퍼를 거치지 않은 Drizzle 조회(`db.select()` 계열·relational `query`)는 ESLint 규칙 `nowrite/no-unscoped-select`가 오류로 잡는다(01 7.7·7.8, D-473). 예외는 `users`·`sessions`(auth 리포지토리)와 사유를 적은 disable 주석뿐이다. 회귀 테스트는 `tests/unit/config/eslint-owner-scope.test.ts`.
+- 검증 범위: T-108 통합 테스트(`tests/integration/db/owner-scope.test.ts`)는 사용자 2명 시드 DB에서 B의 `ownerId`로 A의 프로젝트·문서·회차를 조회하면 `getOwnedOrThrow` → HTTP 변환이 404·도메인 코드(`PROJECT_NOT_FOUND`·`DOCUMENT_NOT_FOUND`·`EPISODE_NOT_FOUND`)를 내고, 없는 ID와 응답 본문(requestId 제외)이 같으며, `ownedBy` 갱신이 0건임을 확인한다. 08 리소스 경로 전체의 HTTP 수준 검증은 각 API 작업의 계약 테스트(14 5.1)가 맡는다(D-474).
 
 ---
 
