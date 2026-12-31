@@ -80,6 +80,14 @@ describe('A-01 POST /api/auth/login', () => {
     expect(user?.lastLoginAt?.getTime()).toBe(auth.clock.now());
   });
 
+  it('A-01: 대문자 loginId(OWNER)로 로그인 → 200, 저장된 소문자 loginId를 돌려준다(D-567)', async () => {
+    const response = await login({ loginId: 'OWNER', password: TEST_OWNER_PASSWORD }, nextIp());
+
+    expect(response.status).toBe(200);
+    const body = sessionBodySchema.parse(await response.json());
+    expect(body.user).toEqual({ id: ownerId, loginId: 'owner' });
+  });
+
   it('A-01 INVALID_CREDENTIALS: 없는 계정과 틀린 비밀번호의 응답이 같다', async () => {
     const unknown = await login({ loginId: 'nobody', password: TEST_OWNER_PASSWORD }, nextIp());
     const wrong = await ownerLogin(nextIp(), 'wrong-password-123');

@@ -188,6 +188,24 @@ describe('auth 서비스 로그인(08 3.1 A-01)', () => {
     expect(Array.from(store.sessions[0]?.userAgent ?? '')).toHaveLength(USER_AGENT_MAX_LENGTH);
   });
 
+  it('A-01 대문자 loginId(Owner)로 로그인하면 소문자 계정을 조회하고 실패 로그 해시도 소문자 기준이다(D-567)', async () => {
+    const { service, seedOwner, memory } = setup();
+    await seedOwner();
+
+    await expect(service.login(loginInput({ loginId: 'Owner' }))).resolves.toMatchObject({
+      user: { loginId: 'owner' },
+    });
+    await expect(
+      service.login(loginInput({ loginId: 'OWNER', password: 'wrong-password' })),
+    ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    await expect(
+      service.login(loginInput({ loginId: 'owner', password: 'wrong-password' })),
+    ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    const hashes = memory.lines('auth.login_failed').map((line) => line.loginIdSha256);
+    expect(hashes).toHaveLength(2);
+    expect(hashes[0]).toBe(hashes[1]);
+  });
+
   it('INVALID_CREDENTIALS 없는 계정과 틀린 비밀번호는 같은 코드·메시지이고 둘 다 해시 검증을 거친다', async () => {
     const { service, hasher, limiter, seedOwner } = setup();
     await seedOwner();
@@ -331,6 +349,21 @@ describe('auth 서비스 소유자 관리(01 5.4 CLI)', () => {
     expect((short as Error).message).toMatch(/at least 12/);
     expect((short as Error).message).not.toContain('short-pw');
     expect(store.users).toHaveLength(0);
+  });
+
+  it('T-106 createOwner·resetPassword는 loginId를 소문자로 바꿔 저장·조회한다(07 5.1, D-567)', async () => {
+    const { service, store } = setup();
+
+    await expect(service.createOwner('Owner.Main', PASSWORD)).resolves.toEqual({
+      id: 'id-1',
+      loginId: 'owner.main',
+    });
+    expect(store.users[0]?.loginId).toBe('owner.main');
+    await expect(service.resetPassword('OWNER.MAIN', 'brand new password')).resolves.toEqual({
+      deletedSessions: 0,
+    });
+    expect(store.users[0]?.passwordHash).toBe('hashed:brand new password');
+    await expect(service.resetPassword('Owner!', PASSWORD)).rejects.toThrow(/loginId/);
   });
 
   it('NFR-402 비밀번호 재설정은 해시를 바꾸고 그 사용자 세션을 모두 지운다', async () => {

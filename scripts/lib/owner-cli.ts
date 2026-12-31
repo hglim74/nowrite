@@ -2,7 +2,7 @@
 // 인자·입력 검증 실패와 서비스 오류는 메시지만 stderr에 쓰고 1을 돌려준다(D-458). 비밀번호 값은 출력하지 않는다.
 import type { z } from 'zod';
 
-import { loginIdSchema, newPasswordSchema } from '@/server/domain/auth/schemas';
+import { loginIdSchema, newPasswordSchema, normalizeLoginId } from '@/server/domain/auth/schemas';
 
 export interface OwnerCliIo {
   readPassword: () => Promise<string>;
@@ -23,7 +23,7 @@ const issueMessages = (error: z.ZodError): string => error.issues.map((i) => i.m
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-// 인자 검증 → 비밀번호 입력·검증 → 실행 순서. 처음 실패한 단계에서 멈춘다.
+// 인자 소문자 변환·검증(07 5.1, D-567) → 비밀번호 입력·검증 → 실행 순서. 처음 실패한 단계에서 멈춘다.
 async function runOwnerCommand(
   command: string,
   argv: readonly string[],
@@ -34,7 +34,7 @@ async function runOwnerCommand(
     io.stderr(`usage: pnpm ${command} <loginId>`);
     return 1;
   }
-  const loginId = loginIdSchema.safeParse(argv[0]);
+  const loginId = loginIdSchema.safeParse(normalizeLoginId(argv[0] ?? ''));
   if (!loginId.success) {
     io.stderr(`invalid loginId: ${issueMessages(loginId.error)}`);
     return 1;

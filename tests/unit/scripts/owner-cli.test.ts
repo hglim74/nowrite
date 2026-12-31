@@ -28,8 +28,16 @@ describe('owner:create CLI(01 5.4)', () => {
     expect(deps.err).toEqual([]);
   });
 
+  it('T-106 대문자 loginId 인자는 소문자로 바꿔 만들고 저장된 값을 출력한다(07 5.1, D-567)', async () => {
+    const deps = io();
+    const createOwner = vi.fn((loginId: string) => Promise.resolve({ id: 'u1', loginId }));
+    await expect(runCreateOwner(['Owner'], { ...deps, createOwner })).resolves.toBe(0);
+    expect(createOwner).toHaveBeenCalledWith('owner', PASSWORD);
+    expect(deps.out).toEqual(['owner created: owner']);
+  });
+
   it('NFR-402 인자 개수가 다르거나 loginId 규칙(07 5.1)에 어긋나면 비밀번호를 묻지 않고 1', async () => {
-    for (const argv of [[], ['a', 'b'], ['Owner'], ['ab'], ['a'.repeat(51)]]) {
+    for (const argv of [[], ['a', 'b'], ['Owner!'], ['ab'], ['a'.repeat(51)]]) {
       const deps = io();
       const createOwner = vi.fn();
       await expect(runCreateOwner(argv, { ...deps, createOwner })).resolves.toBe(1);

@@ -18,6 +18,9 @@ export const loginRequestSchema = z.strictObject({
 
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
+// 07 5.1 "(소문자로 저장)". A-01 조회·CLI 저장 전에 같은 함수로 맞춘다(D-567). locale 영향이 없는 toLowerCase다.
+export const normalizeLoginId = (value: string): string => value.toLowerCase();
+
 export const loginIdSchema = z
   .string()
   .min(LOGIN_ID_MIN_LENGTH)

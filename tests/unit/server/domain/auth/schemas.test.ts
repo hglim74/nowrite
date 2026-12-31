@@ -6,6 +6,7 @@ import {
   loginIdSchema,
   loginRequestSchema,
   newPasswordSchema,
+  normalizeLoginId,
 } from '@/server/domain/auth/schemas';
 
 describe('A-01 로그인 요청 스키마(08 3.1)', () => {
@@ -45,6 +46,15 @@ describe('loginId 규칙(07 5.1 users_login_id_ck)', () => {
     for (const bad of ['ab', 'a'.repeat(51), 'Owner', 'own er', 'owner!', '오너오너']) {
       expect(loginIdSchema.safeParse(bad).success).toBe(false);
     }
+  });
+});
+
+describe('loginId 정규화(07 5.1 소문자 저장)', () => {
+  it('T-106 normalizeLoginId는 소문자로만 바꾸고 다른 문자는 그대로 둔다(D-567)', () => {
+    expect(normalizeLoginId('Owner.Main_1')).toBe('owner.main_1');
+    expect(normalizeLoginId('owner')).toBe('owner');
+    expect(normalizeLoginId(' Owner!')).toBe(' owner!');
+    expect(loginIdSchema.safeParse(normalizeLoginId('OWNER')).success).toBe(true);
   });
 });
 

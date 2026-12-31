@@ -15,7 +15,7 @@ import { buildClearedSessionCookie, buildSessionCookie, readSessionToken } from 
 import { createRedisLoginLimiter, type LoginLimiter } from './login-limiter';
 import { hashPassword, verifyPassword } from './password';
 import * as repository from './repository';
-import { loginIdSchema, newPasswordSchema } from './schemas';
+import { loginIdSchema, newPasswordSchema, normalizeLoginId } from './schemas';
 import { generateSessionToken, hashSessionToken } from './token';
 import type { AuthUser, SessionUser } from './types';
 
@@ -117,7 +117,9 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
   };
 
   return {
-    async login({ loginId, password, ip, userAgent }) {
+    async login({ loginId: rawLoginId, password, ip, userAgent }) {
+      // 대소문자만 다른 입력도 같은 계정으로 본다(07 5.1, D-567). 로그 해시도 정규화 값 기준이다.
+      const loginId = normalizeLoginId(rawLoginId);
       // 잠금 중이면 비밀번호를 검사하지 않는다(D-454).
       const status = await limiter.check(ip);
       if (status.locked) {
@@ -190,7 +192,8 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       return session;
     },
 
-    async createOwner(loginId, password) {
+    async createOwner(rawLoginId, password) {
+      const loginId = normalizeLoginId(rawLoginId);
       assertValid(loginIdSchema, loginId);
       assertValid(newPasswordSchema, password);
       const passwordHash = await hasher.hash(password);
@@ -203,7 +206,9 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       });
     },
 
-    async resetPassword(loginId, password) {
+    async resetPassword(rawLoginId, password) {
+      const loginId = normalizeLoginId(rawLoginId);
+      assertValid(loginIdSchema, loginId);
       assertValid(newPasswordSchema, password);
       const passwordHash = await hasher.hash(password);
       // 해시 갱신과 그 사용자 세션 전부 삭제를 한 트랜잭션으로(12 5.1, D-170).
