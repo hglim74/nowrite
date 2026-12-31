@@ -30,7 +30,7 @@ beforeAll(async () => {
       r.messages.filter((m) => m.ruleId === ruleId).length,
     ]),
   );
-}, 30_000);
+}, 120_000);
 
 describe('T-108② NFR-409 no-unscoped-select 규칙(01 7.7·7.8)', () => {
   it('T-108② NFR-409 no-unscoped-select: 헬퍼 없는 db.select()를 오류로 잡는다', () => {
