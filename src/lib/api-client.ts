@@ -2,6 +2,10 @@
 // lib-pure 규칙 때문에 서버 `ErrorBody`·`ErrorCode`를 import하지 않고 같은 구조를 여기서 검증한다(D-351).
 import { z } from 'zod';
 
+// zod 4는 첫 객체 파싱 때 `Function("")`로 eval 가능 여부를 떠보는데, nonce CSP(12 5.2, `'unsafe-eval'` 없음)에서는
+// 이 시도가 CSP 위반으로 보고된다. 브라우저 번들의 zod 진입점인 이 모듈에서 JIT를 끈다(D-646).
+z.config({ jitless: true });
+
 export const DEFAULT_TIMEOUT_MS = 30_000;
 
 // 에러 스키마가 아닌 비 2xx 응답(프록시 HTML 등)에 쓰는 클라이언트 전용 코드. 08 6.1 카탈로그에는 없다(D-351).

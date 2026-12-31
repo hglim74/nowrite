@@ -10,10 +10,13 @@ export const LOGIN_ID_PATTERN = /^[a-z0-9_.-]+$/;
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 128;
 
-// 08 3.1 A-01 본문 그대로. 로그인에서는 길이 규칙을 드러내지 않는다(D-457).
+// 08 3.1 A-01 본문 그대로. 로그인에서는 길이 규칙을 드러내지 않는다(D-457). 로그인 폼 `maxLength`도 이 값을 쓴다.
+export const LOGIN_ID_MAX_INPUT = 100;
+export const PASSWORD_MAX_INPUT = 200;
+
 export const loginRequestSchema = z.strictObject({
-  loginId: z.string().min(1).max(100),
-  password: z.string().min(1).max(200),
+  loginId: z.string().min(1).max(LOGIN_ID_MAX_INPUT),
+  password: z.string().min(1).max(PASSWORD_MAX_INPUT),
 });
 
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
