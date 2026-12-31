@@ -28,7 +28,7 @@ branch: feat/T-108-owner-scope-repository
 - spec/15-roadmap-tasks.md 3.1 T-108, 4.4 P-2
 - spec/12-nfr.md 5.8
 - spec/01-architecture.md 3.3, 7.8
-- decisions.md D-470~D-485, D-573~D-578
+- decisions.md D-470~D-485, D-573~D-580
 
 ## 작업 기록
-- 2026-12-30 시작 / 2026-12-31 PR #20(T-106) squash merge 결과 `origin/main` `99d25ab` 위로 rebase(D-476·D-577), PR 번호는 PR을 열 때 기입
+- 2026-12-30 시작 / PR #21 / 2026-12-31 PR #20(T-106) squash merge 결과 `origin/main` `99d25ab` 위로 rebase(D-476·D-577)
