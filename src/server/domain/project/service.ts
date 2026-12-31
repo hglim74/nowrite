@@ -18,6 +18,7 @@ import { dispatchJobs, type DispatchRef, getQueuePort, type QueuePort } from '@/
 import { type Clock, systemClock } from '@/server/lib/clock';
 
 import { registerInputFilterJob } from './input-filter';
+import { lockProjectForChange } from './lock';
 import {
   type EpisodeRowsChange,
   findArchiveBlockers,
@@ -26,7 +27,6 @@ import {
   insertSettingsRevision,
   listProjectCards,
   loadProjectDerived,
-  lockProject,
   type ProjectPatch,
   type ProjectRow,
   type ProjectsCursor,
@@ -393,14 +393,6 @@ export function createProjectService({
     }
   }
 
-  // 08 1.4 순서 1·2: projects FOR UPDATE → 404 → (보관 해제가 아니면) 409 PROJECT_ARCHIVED.
-  async function lockForChange(tx: Tx, ownerId: string, projectId: string, allowArchived = false) {
-    const project = await lockProject(tx, ownerId, projectId);
-    if (project === null) throw new NotFoundError('PROJECT_NOT_FOUND');
-    if (!allowArchived && project.archivedAt !== null) throw new ConflictError('PROJECT_ARCHIVED');
-    return project;
-  }
-
   async function updateProject(
     ownerId: string,
     projectId: string,
@@ -410,7 +402,7 @@ export function createProjectService({
     const nowMs = clock.now();
     const now = new Date(nowMs);
     const result = await db.transaction(async (tx) => {
-      const project = await lockForChange(tx, ownerId, projectId);
+      const project = await lockProjectForChange(tx, ownerId, projectId);
       if (body.baseSettingsRev !== undefined && body.baseSettingsRev !== project.settingsRev) {
         throw new ConflictError('VERSION_CONFLICT', {
           details: { settingsRev: project.settingsRev },
@@ -493,7 +485,7 @@ export function createProjectService({
   async function archiveProject(ownerId: string, projectId: string) {
     const now = new Date(clock.now());
     const changed = await db.transaction(async (tx) => {
-      const project = await lockForChange(tx, ownerId, projectId, true);
+      const project = await lockProjectForChange(tx, ownerId, projectId, true);
       if (project.archivedAt !== null) return false;
       const blockers = await findArchiveBlockers(tx, ownerId, projectId);
       if (blockers.jobs.length > 0 || blockers.generatingPlanRevision) {
@@ -516,7 +508,7 @@ export function createProjectService({
   async function unarchiveProject(ownerId: string, projectId: string) {
     const now = new Date(clock.now());
     const changed = await db.transaction(async (tx) => {
-      const project = await lockForChange(tx, ownerId, projectId, true);
+      const project = await lockProjectForChange(tx, ownerId, projectId, true);
       if (project.archivedAt === null) return false;
       await updateProjectRow(tx, ownerId, projectId, { archivedAt: null, updatedAt: now });
       return true;

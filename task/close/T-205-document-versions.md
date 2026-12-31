@@ -25,10 +25,10 @@ branch: feat/T-205-document-versions
   - 에디터 화면(버전 목록·되돌리기 UI)은 T-212
 
 ## 완료 조건
-- [ ] 해당 FR AC 전부 통과
-- [ ] 같은 해시 저장 시 `200 { changed: false }`(D-53)
-- [ ] 버전 행 UPDATE 경로 0(T-105 트리거 테스트 재사용)
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] 해당 FR AC 전부 통과
+- [x] 같은 해시 저장 시 `200 { changed: false }`(D-53)
+- [x] 버전 행 UPDATE 경로 0(T-105 트리거 테스트 재사용)
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.2 T-205, 4.4 P-3
@@ -41,4 +41,4 @@ branch: feat/T-205-document-versions
 - decisions.md D-53, D-138
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작. A(파서·구조 검사, D-715)·B(버전 저장·D-04~D-07, D-716) 완료 / PR #번호 / 머지 커밋 해시

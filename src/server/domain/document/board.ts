@@ -2,12 +2,12 @@ import 'server-only';
 
 // 문서 보드 요약(08 3.3 `DocumentSummary`, 03 FR-150·151). P-01·P-03의 `project.documents`·`writingGate`를 만든다.
 // 프로젝트 행 필드는 project 모듈이 만들고, 둘을 합치는 일은 호출자(라우트)가 한다(D-708).
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { type DbOrTx, getDb } from '@/db/client';
 import { scoped } from '@/db/owner-scope';
-import { copyrightReports, documents, documentVersions } from '@/db/schema';
+import { documents, documentVersions } from '@/db/schema';
 import {
   DOCUMENT_TYPES,
   type CopyrightVerdict,
@@ -18,6 +18,7 @@ import {
 import { type JobSummary, listProjectJobs } from '@/server/jobs/queue';
 
 import { canReconfirm, DIRECT_DEPENDENCIES } from './dependencies';
+import { latestVerdictsOf } from './version-repository';
 import { evaluateWritingGate, type WritingGate } from './writing-gate';
 
 // 02 6.2 대상 버전 기준 판정 상태
@@ -165,22 +166,12 @@ export async function buildDocumentBoard(
       and(eq(approved.id, documents.approvedVersionId), eq(approved.ownerId, ownerId)),
     );
 
-  // 현재 버전 대상 최신 보고서(02 6.2). copyright_reports_doc_version_idx 순서와 같다.
-  const versionIds = rows.flatMap((row) =>
-    row.currentVersionId === null ? [] : [row.currentVersionId],
+  // 현재 버전 대상 최신 보고서(02 6.2).
+  const latestVerdict = await latestVerdictsOf(
+    db,
+    ownerId,
+    rows.flatMap((row) => (row.currentVersionId === null ? [] : [row.currentVersionId])),
   );
-  const latestVerdict = new Map<string, CopyrightVerdict>();
-  if (versionIds.length > 0) {
-    const reports = await scoped(db, ownerId)
-      .select({ versionId: copyrightReports.documentVersionId, verdict: copyrightReports.verdict })
-      .from(copyrightReports, inArray(copyrightReports.documentVersionId, versionIds))
-      .orderBy(desc(copyrightReports.createdAt), desc(copyrightReports.id));
-    for (const report of reports) {
-      if (report.versionId !== null && !latestVerdict.has(report.versionId)) {
-        latestVerdict.set(report.versionId, report.verdict);
-      }
-    }
-  }
 
   const byType = new Map(rows.map((row) => [row.type, row]));
   const ordered = DOCUMENT_TYPES.map((type) => {

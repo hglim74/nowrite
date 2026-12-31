@@ -51,3 +51,29 @@ export {
   type DocumentSummary,
   type StaleInfo,
 } from './board';
+export {
+  analyzeDocument,
+  parseDocument,
+  validateDocumentStructure,
+  type DocumentParsed,
+  type StructureCheckProject,
+} from './structure';
+export {
+  createDocumentVersionService,
+  decodeVersionsCursor,
+  documentContentHash,
+  encodeVersionsCursor,
+  getDocumentVersion,
+  getDocumentVersionService,
+  listDocumentVersions,
+  loadDocumentSummary,
+  revertDocument,
+  saveDocumentContent,
+  type DocumentVersionItem,
+  type DocumentVersionList,
+  type DocumentVersionService,
+  type DocumentVersionServiceDeps,
+  type DocumentVersionView,
+  type LoadDocumentSummary,
+  type SavedDocumentVersion,
+} from './version-service';
