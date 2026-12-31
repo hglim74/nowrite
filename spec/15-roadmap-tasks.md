@@ -145,13 +145,14 @@ ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT USAGE, SE
 | T-104 | 스키마: `plan_revisions`·`approvals`·`copyright_reports`·`copyright_findings`·`copyright_settings_history`·`text_index_sources`·`text_shingles`·`proper_noun_search_cache`·`jobs`·`review_log_exports` | FR-470, NFR-901 | T-101 | 07 5.16~5.25 일치, `jobs` 부분 유일 인덱스(D-96) 존재 | M |
 | T-105 | DB 트리거·제약(append-only 11개, `plan_revisions` 제한 갱신, `projects`·`documents` DELETE 금지, `episodes` `pending`만 DELETE, `approvals` 게이트 트리거 D-95) | FR-471, NFR-501, NFR-502, NFR-504 | T-102, T-103, T-104 | `tests/integration/db/triggers.test.ts`: 11개 테이블 각각 `nowrite_app`으로 UPDATE·DELETE → `append_only_table` 오류(EC-CR-18), `block` 보고서 대상 `approvals` INSERT 거부, 사유 9자 `warn` 승인 INSERT 거부 | L |
 | T-106 | 인증 도메인·API(`auth` 모듈, argon2id, 세션 SHA-256 저장·최대 10개, IP당 15분 5회 제한, A-01~A-03, `scripts/create-owner.ts`·비밀번호 재설정 CLI) | NFR-401, NFR-402, NFR-403 | T-102, T-004 | 통합 테스트: 6번째 실패 로그인 429, 세션 11개째 생성 시 가장 오래된 세션 삭제, DB에 토큰 원문 0건. `pnpm owner:create owner`로 계정 생성 후 A-01 200 | L |
-| T-107 | 로그인 화면·인증 경계(`/login` 5.0, `(app)/layout.tsx` `requireOwner`, Origin 검사, 보안 헤더 CSP·`frame-ancestors`·`nosniff`·`Referrer-Policy`·운영 HSTS, 요청 본문 1MiB 413) | NFR-401, NFR-405(413), NFR-406 | T-106, T-009 | 라우트 목록 자동 테스트: `/api/auth/login`·`/api/health` 외 전 라우트 무세션 401/리다이렉트(NFR-401), Origin 불일치 403, 1MiB+1B 본문 413 | M |
+| T-107 | 로그인 화면·인증 경계(`/login` 5.0, `(app)/layout.tsx` `requireOwner`, Origin 검사, 보안 헤더 CSP·`frame-ancestors`·`nosniff`·`Referrer-Policy`·운영 HSTS, 요청 본문 1MiB 413) | NFR-401, NFR-405(413), NFR-406 | T-106, T-009 | 라우트 목록 자동 테스트: `/api/auth/login`·`/api/auth/logout`·`/api/health` 외 전 라우트 무세션 401/리다이렉트(NFR-401), Origin 불일치 403, 1MiB+1B 본문 413 | M |
 | T-108 | 소유자 범위 리포지토리 규약(모든 조회에 `owner_id` 조건을 강제하는 헬퍼 + 정적 검사) | NFR-409, NFR-901 | T-102 | 사용자 2명 시드 통합 테스트에서 타 소유자 ID 접근 404, ESLint 커스텀 규칙(또는 dependency-cruiser)이 헬퍼 없는 `db.select()` 사용을 실패로 잡음 | S |
 | T-109 | 작업 등록·실행 기반(`jobs/queue.ts` 커밋 후 `queue.add`, `payloads.ts`, reconciler 60초 재등록·타임아웃 처리, J-01~J-03 조회·취소, `QueuePort`·`Clock` 주입) | NFR-303, NFR-304, NFR-305 | T-104, T-006 | 통합 테스트: 워커 SIGKILL 후 `running` 작업이 (타임아웃+180초) 안에 종료 상태(FakeClock), `FLUSHALL` 후 `queued` 120초 안 재등록, 취소 API 202 + `job.failed(status=canceled)` | L |
 | T-110 | SSE(S-01, Redis Stream `nowrite:events:{projectId}`, `Last-Event-ID` 재생, `retry: 3000`, 30분 연결 종료, `use-project-events.ts`·`[projectId]/layout.tsx` 연결 1개) | NFR-109, NFR-902 | T-109, T-106 | 14 5.4 SSE 이벤트 테스트 통과, `createSseHandler({ maxConnectionMs: 1000 })`로 재연결·재생 검증(EC-SYS-12) | M |
 | T-111 | 테스트 팩토리·시나리오 기반(`tests/helpers/factories.ts` `seedOwner`, `worker.ts#drainJobs`, `runJobStep`, `spawn-worker.ts`, `FakeClock`) | — | T-106, T-109 | 예제 통합 테스트 3개(드레인·단계 실행·자식 프로세스)가 통과. 이후 빌더(`seedProject` 등)는 각 도메인 작업에서 추가한다 | M |
+| T-112 | `server-only` 진입 파일 가드(01 3.3-5: `src/server/**` 진입 파일 첫 줄 `import 'server-only'`, `schemas.ts` 예외, tsup·Vitest·tsx 대체, D-569) | NFR-401 | T-106 | `src/server/**` 진입 파일 누락 0건을 자동 검사하고 `pnpm build`·`test`·`test:integration`·`owner:create`가 통과 | S |
 
-**M1 종료 조건**: T-101~T-111 전부 `close/`, NFR-303·304·305·401·402·403·405·406·409·501·504 통합 테스트 통과.
+**M1 종료 조건**: T-101~T-112 전부 `close/`, NFR-303·304·305·401·402·403·405·406·409·501·504 통합 테스트 통과.
 
 ### 3.2 M2 — 문서 파이프라인
 

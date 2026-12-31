@@ -20,7 +20,7 @@ import {
   UnauthenticatedError,
   ValidationError,
 } from '@/server/errors';
-import { formatFieldPath, fromZodError, toErrorResponse } from '@/server/http/errors';
+import { errorHeaders, formatFieldPath, fromZodError, toErrorResponse } from '@/server/http/errors';
 
 import { extractCodes, parseMarkdownTable, readSpecSection } from '../../helpers/spec-table';
 
@@ -293,6 +293,38 @@ describe('도메인 에러 → HTTP 봉투(01 7.3, 08 1.5)', () => {
   it('INTERNAL_ERROR Error가 아닌 throw 값도 500으로 바꾼다', () => {
     expect(toErrorResponse('boom', REQUEST_ID).status).toBe(500);
     expect(toErrorResponse(undefined, REQUEST_ID).body.error.code).toBe('INTERNAL_ERROR');
+  });
+});
+
+describe('errorHeaders(08 A-01)', () => {
+  it('TOO_MANY_LOGIN_ATTEMPTS details.retryAfterSec → Retry-After 헤더', () => {
+    const error = new RateLimitError('TOO_MANY_LOGIN_ATTEMPTS', {
+      details: { retryAfterSec: 120 },
+    });
+    expect(errorHeaders(error)).toEqual({ 'Retry-After': '120' });
+  });
+
+  it.each([
+    ['retryAfterSec 없음', new RateLimitError()],
+    [
+      'retryAfterSec 0',
+      new RateLimitError('TOO_MANY_LOGIN_ATTEMPTS', { details: { retryAfterSec: 0 } }),
+    ],
+    [
+      'retryAfterSec 소수',
+      new RateLimitError('TOO_MANY_LOGIN_ATTEMPTS', { details: { retryAfterSec: 1.5 } }),
+    ],
+    [
+      'retryAfterSec 문자열',
+      new RateLimitError('TOO_MANY_LOGIN_ATTEMPTS', { details: { retryAfterSec: '9' } }),
+    ],
+    [
+      '429가 아닌 에러',
+      new UnauthenticatedError('INVALID_CREDENTIALS', { details: { retryAfterSec: 5 } }),
+    ],
+    ['DomainError가 아님', new Error('boom')],
+  ])('TOO_MANY_LOGIN_ATTEMPTS %s → 헤더 없음', (_name, error) => {
+    expect(errorHeaders(error)).toEqual({});
   });
 });
 

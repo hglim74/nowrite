@@ -34,7 +34,7 @@
 - 시각은 ISO 8601 UTC(`2026-12-28T05:05:00.000Z`). 화면 KST 변환은 클라이언트가 한다(06 FR-470).
 
 ### 1.3 인증·보안
-- 단일 소유자 세션 쿠키 `nowrite_session`(`01-architecture` 5.4). `POST /api/auth/login`, `GET /api/health` 외 모든 엔드포인트는 세션 필수 → 없거나 만료면 `401 UNAUTHENTICATED`.
+- 단일 소유자 세션 쿠키 `nowrite_session`(`01-architecture` 5.4). `POST /api/auth/login`, `POST /api/auth/logout`(세션이 없어도 204, A-02), `GET /api/health` 외 모든 엔드포인트는 세션 필수 → 없거나 만료면 `401 UNAUTHENTICATED`.
 - 상태 변경 메서드(POST/PUT/PATCH/DELETE)는 `Origin` 헤더가 `APP_BASE_URL`과 다르면 `403 FORBIDDEN`(CSRF 방어, `withRoute`).
 - 다른 `owner_id`의 리소스와 없는 리소스는 구별하지 않고 `404 *_NOT_FOUND`(`01-architecture` 7.3).
 - 모든 응답 헤더에 `X-Request-Id`(UUIDv7). 에러 본문의 `requestId`와 같다.

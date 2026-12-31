@@ -322,6 +322,11 @@ nowrite/
 ├── task/                               # 작업 단위(backlog/open/in-progress/close), 형식은 Step 16
 ├── scripts/
 │   ├── create-owner.ts                 # 소유자 계정 생성 CLI (pnpm owner:create)
+│   ├── reset-password.ts               # 비밀번호 재설정 CLI, 그 사용자 세션 전부 삭제 (pnpm owner:reset-password, 12 5.1)
+│   ├── lib/
+│   │   ├── owner-cli.ts                # runCreateOwner·runResetPassword(의존 주입, 종료 코드 반환, D-466)
+│   │   ├── read-password.ts            # TTY 숨김 입력 2회·비TTY stdin 첫 줄(D-455)
+│   │   └── close-connections.ts        # CLI 종료 시 Redis·Pool 정리
 │   └── seed-dev.ts                     # 개발용 샘플 프로젝트 생성 (pnpm db:seed)
 ├── worker/
 │   └── index.ts                        # 워커 진입점: 큐별 Worker 생성, reconciler 시작, SIGTERM 처리
@@ -353,7 +358,8 @@ nowrite/
 │   │   └── api/
 │   │       ├── health/route.ts         # DB·Redis 연결 확인
 │   │       ├── auth/login/route.ts
-│   │       ├── auth/logout/route.ts
+│   │       ├── auth/logout/route.ts    # auth: 'none'(세션 없어도 204, D-450)
+│   │       ├── auth/session/route.ts   # A-03 세션 확인
 │   │       ├── projects/route.ts       # 목록·생성
 │   │       └── projects/[projectId]/
 │   │           ├── route.ts            # 조회·설정 변경
@@ -424,7 +430,17 @@ nowrite/
 │       ├── lib/
 │       │   └── clock.ts                # Clock(now·sleep) + systemClock(14 2.4, D-387)
 │       ├── domain/
-│       │   ├── auth/
+│       │   ├── auth/                   # document와 같은 공개 규칙(index.ts·schemas.ts만 외부 import)
+│       │   │   ├── index.ts            # 공개 API(login·logout·getSessionUser·resolveSession·createOwner·resetPassword)
+│       │   │   ├── service.ts          # createAuthService(deps)·getAuthService() 기본 인스턴스(D-463)
+│       │   │   ├── repository.ts       # users·sessions 쿼리, 세션 상한 10개 정리(D-462)
+│       │   │   ├── password.ts         # argon2id 해시·검증(파라미터 상수, NFR-402·D-456)
+│       │   │   ├── token.ts            # 32바이트 세션 토큰·SHA-256 해시
+│       │   │   ├── cookie.ts           # nowrite_session 쿠키 생성·만료·읽기
+│       │   │   ├── client-ip.ts        # 클라이언트 IP 결정(5.4, D-452)
+│       │   │   ├── login-limiter.ts    # Redis 로그인 실패 제한기(5.4, D-454)
+│       │   │   ├── schemas.ts          # A-01 요청·loginId·새 비밀번호 zod 스키마
+│       │   │   └── types.ts
 │       │   ├── project/
 │       │   ├── document/
 │       │   │   ├── index.ts            # 공개 API(이 파일만 외부에서 import)
@@ -492,10 +508,16 @@ nowrite/
 │               └── index.ts
 ├── tests/
 │   ├── unit/                           # 순수 함수·상태 머신·판정 로직 (*.test.ts)
-│   │   └── config/
-│   │       └── dependency-cruiser.test.ts  # 3.3 규칙별 위반 예제 검출 회귀
+│   │   ├── config/
+│   │   │   └── dependency-cruiser.test.ts  # 3.3 규칙별 위반 예제 검출 회귀
+│   │   ├── app/api/                    # Route Handler 단위 테스트(서비스 모킹, D-465)
+│   │   ├── scripts/                    # scripts/lib CLI 단위 테스트(D-466)
+│   │   └── server/domain/<module>/     # 도메인 모듈 단위 테스트
 │   ├── integration/                    # 실제 Postgres·Redis + 가짜 LLM (*.test.ts)
+│   │   ├── api/                        # API 계약 테스트 <module>.contract.test.ts(14 5.1)
 │   │   ├── db/                         # 07 5장 스키마 ↔ DB 카탈로그 대조(컬럼·CHECK·인덱스·FK, D-413)
+│   │   ├── domain/                     # 도메인 서비스 + 실제 DB(예: auth-sessions.test.ts)
+│   │   ├── scripts/                    # CLI 자식 프로세스 실행 테스트(owner:create·reset-password)
 │   │   └── llm/                        # 재시도 대기·llm.call 로그 수·캐시 무효화 fake 테스트(NFR-301·603·205, D-406)
 │   ├── e2e/                            # Playwright (*.spec.ts)
 │   │   ├── global-setup.ts             # 템플릿 DB → nowrite_e2e 복제(14 7.1)
@@ -505,6 +527,7 @@ nowrite/
 │   │   └── depcruise/src/              # 3.3 의존 규칙 위반·허용 import 예제(lint:deps 대상 밖)
 │   └── helpers/                        # 테스트 공통 장치(14 2장), 팩토리 함수
 │       ├── assert-fake.ts              # fake가 아닌 공급자면 테스트 전 실패(globalSetup, D-300)
+│       ├── auth.ts                     # installTestAuth(): fork DB·접두 Redis·FakeClock auth 서비스 주입(D-467)
 │       ├── fake-clock.ts               # FakeClock(advance·sleeps, 14 2.4)
 │       ├── fake-llm.ts                 # createFakeLlmStack(FakeLlmClient + withRetry + FakeClock, D-406)
 │       ├── memory-logger.ts            # 메모리 스트림 pino(로그 줄 검사용)
@@ -559,13 +582,14 @@ nowrite/
 | `db:studio` | `drizzle-kit studio` | DB 탐색 |
 | `db:seed` | `tsx scripts/seed-dev.ts` | 개발용 샘플 데이터 |
 | `owner:create` | `tsx scripts/create-owner.ts` | 소유자 계정 생성(로그인 ID 인자, 비밀번호는 프롬프트 입력) |
+| `owner:reset-password` | `tsx scripts/reset-password.ts` | 비밀번호 재설정(로그인 ID 인자, 비밀번호는 프롬프트 입력, 그 사용자 세션 전부 삭제, 12 5.1) |
 
 ---
 
 ## 5. 주요 구성 요소 규칙
 
 ### 5.1 Route Handler 작성 규칙
-- 모든 `/api/*` 핸들러는 `withRoute()`로 감싼다. `withRoute`가 하는 일: ① `requestId`(UUIDv7) 생성·응답 헤더 `X-Request-Id`, ② 세션 확인(`auth: 'required'`가 기본, `/api/auth/login`·`/api/health`만 `'none'`), ③ params/query/body zod 파싱, ④ 상태 변경 메서드(POST/PUT/PATCH/DELETE)의 `Origin` 헤더가 `APP_BASE_URL`과 다르면 403, ⑤ 예외를 7.3의 에러 응답으로 변환, ⑥ 요청 로그 1줄.
+- 모든 `/api/*` 핸들러는 `withRoute()`로 감싼다. `withRoute`가 하는 일: ① `requestId`(UUIDv7) 생성·응답 헤더 `X-Request-Id`, ② 세션 확인(`auth: 'required'`가 기본, `/api/auth/login`·`/api/auth/logout`·`/api/health`만 `'none'`, 로그아웃은 세션이 없어도 204라서다(08 A-02, D-450)), ③ params/query/body zod 파싱, ④ 상태 변경 메서드(POST/PUT/PATCH/DELETE)의 `Origin` 헤더가 `APP_BASE_URL`과 다르면 403, ⑤ 예외를 7.3의 에러 응답으로 변환, ⑥ 요청 로그 1줄.
 - 상태 변경은 **Route Handler로만** 한다. Server Actions는 쓰지 않는다(D-23). 이유: Step 9에서 REST 계약과 에러 코드를 문서화하고, 통합 테스트에서 HTTP 단위로 검증하기 위해서다.
 - LLM 작업을 시작하는 엔드포인트는 `202 Accepted`와 `{ jobId }`만 돌려준다.
 
@@ -581,9 +605,13 @@ nowrite/
 
 ### 5.4 인증 방식(단일 소유자, D-05)
 - 계정 생성은 웹 화면이 아니라 CLI(`pnpm owner:create <loginId>`)로만 한다. `users`에 이미 1명이 있으면 CLI는 오류로 끝난다.
+- loginId는 소문자로 정규화해 조회·저장한다. A-01 로그인과 `owner:create`·`owner:reset-password`가 같은 `normalizeLoginId`(`schemas.ts`)를 쓴다(07 5.1, D-567·D-570).
 - 비밀번호: 최소 12자, argon2id(`@node-rs/argon2` 기본 파라미터) 해시 저장.
+- CLI 비밀번호 입력: `owner:create`·`owner:reset-password`는 TTY면 숨김 입력 2회(확인), TTY가 아니면 stdin 첫 줄로 받는다. 인자·환경 변수로는 받지 않는다(셸 기록·프로세스 목록 노출 방지, D-455).
 - 세션: 로그인 성공 시 32바이트 난수 토큰을 만들어 쿠키 `nowrite_session`(HttpOnly, `SameSite=Lax`, `Path=/`, 운영 환경 `Secure`)에 넣고, DB `sessions`에는 토큰의 SHA-256 해시와 만료 시각(`SESSION_TTL_HOURS`, 기본 168시간)을 저장한다.
 - 로그인 실패 제한: 같은 IP에서 15분 동안 5회 실패하면 15분간 로그인 요청에 429를 돌려준다(Redis 키 `nowrite:login-fail:{ip}`, TTL 900초).
+- 실패 제한 창: 고정 창이다. 첫 실패에 `INCR` + `EXPIRE NX 900`, 카운트 ≥ 5면 비밀번호를 검사하지 않고 429이며 `retryAfterSec`·`Retry-After`는 키 PTTL을 초 단위로 올림(1~900)한다. 로그인 성공은 카운터를 지우지 않는다(D-453·D-454).
+- 클라이언트 IP: `X-Forwarded-For`의 마지막 값(같은 호스트 리버스 프록시가 붙인 값, 8.3) → `X-Real-IP` → `'unknown'` 순으로 정한다. 앞쪽 XFF 값은 위조할 수 있어 쓰지 않으며, IP 형식이 아니면 `sessions.ip`에 null로 저장한다(D-452).
 
 ---
 

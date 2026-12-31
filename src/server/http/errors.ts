@@ -63,3 +63,13 @@ export const toErrorResponse = (error: unknown, requestId: string): ErrorRespons
   const { status, message } = ERROR_CODES.INTERNAL_ERROR;
   return { status, body: { error: { code: 'INTERNAL_ERROR', message, requestId } } };
 };
+
+// 429 응답의 `Retry-After` 헤더(08 A-01). `details.retryAfterSec`가 양의 정수일 때만 붙인다.
+export const errorHeaders = (error: unknown): Record<string, string> => {
+  if (!(error instanceof DomainError) || error.status !== 429) return {};
+  const retryAfterSec = error.details?.retryAfterSec;
+  if (typeof retryAfterSec !== 'number' || !Number.isInteger(retryAfterSec) || retryAfterSec < 1) {
+    return {};
+  }
+  return { 'Retry-After': String(retryAfterSec) };
+};

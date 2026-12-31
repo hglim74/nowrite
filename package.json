@@ -25,10 +25,12 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx scripts/seed-dev.ts",
     "owner:create": "tsx scripts/create-owner.ts",
+    "owner:reset-password": "tsx scripts/reset-password.ts",
     "prepare": "husky"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",
+    "@node-rs/argon2": "2.2.2",
     "@tanstack/react-query": "5.109.0",
     "bullmq": "6.9.3",
     "class-variance-authority": "0.7.1",

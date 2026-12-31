@@ -1,22 +1,23 @@
-// 모든 /api 핸들러가 쓰는 공통 래퍼(01 7.3, 08 1.3·1.5, D-262). 인증·Origin·본문 크기는 T-106·T-107이 얹는다.
+// 모든 /api 핸들러가 쓰는 공통 래퍼(01 7.3, 08 1.3·1.5, D-262). 기본 인스턴스는 auth 세션 해석기를 쓴다(T-106, D-451).
+// Origin·본문 크기는 T-107이 얹는다.
 import { connection } from 'next/server';
 import { uuidv7 } from 'uuidv7';
 import type { z } from 'zod';
 
+import { resolveSession as resolveAuthSession, type SessionUser } from '@/server/domain/auth';
 import { UnauthenticatedError, ValidationError } from '@/server/errors';
 import { logger as defaultLogger, type Logger } from '@/server/infra/logger';
 
-import { fromZodError, toErrorResponse } from './errors';
+import { errorHeaders, fromZodError, toErrorResponse } from './errors';
 
 export type AuthMode = 'none' | 'required';
 
-export interface Session {
-  ownerId: string;
-}
+// 쿠키로 찾은 유효 세션(D-451).
+export type Session = SessionUser;
 
 export type ResolveSession = (request: Request) => Promise<Session>;
 
-// T-106이 세션 해석기를 연결하기 전까지는 항상 401인 안전한 기본값(D-262).
+// 해석기를 주입하지 않은 createWithRoute의 안전한 기본값. 항상 401(D-262).
 export const rejectAllSessions: ResolveSession = () =>
   Promise.reject(new UnauthenticatedError('UNAUTHENTICATED'));
 
@@ -49,6 +50,7 @@ export interface RouteContext<
   query: Parsed<Q>;
   body: Parsed<B>;
   ownerId: A extends 'required' ? string : null;
+  session: A extends 'required' ? Session : null;
   logger: Logger;
 }
 
@@ -165,12 +167,13 @@ export function createWithRoute({
           query: query as Parsed<Q>,
           body: body as Parsed<B>,
           ownerId: (session?.ownerId ?? null) as RouteContext<A, P, Q, B>['ownerId'],
+          session: session as RouteContext<A, P, Q, B>['session'],
           logger: child,
         });
       } catch (error) {
         failure = error;
         const { status, body } = toErrorResponse(error, requestId);
-        response = json(status, body);
+        response = json(status, body, { headers: errorHeaders(error) });
       }
 
       response = withCommonHeaders(response, requestId);
@@ -194,4 +197,6 @@ export function createWithRoute({
   };
 }
 
-export const withRoute = createWithRoute();
+export const withRoute = createWithRoute({
+  resolveSession: (request) => resolveAuthSession(request),
+});
