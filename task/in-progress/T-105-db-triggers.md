@@ -37,4 +37,4 @@ branch: feat/T-105-db-triggers
 - decisions.md D-95
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작 / PR #번호 / 머지 커밋 해시

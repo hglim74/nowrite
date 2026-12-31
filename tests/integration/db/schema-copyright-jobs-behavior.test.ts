@@ -1,5 +1,5 @@
 // 07 5.16~5.25 부분 유일 인덱스·CASCADE·CHECK·0004 FK 동작 통합 테스트(T-104, 12.3-8).
-// 부분 유일 인덱스마다 위반 1개를 둔다. 트리거(approvals_gate_check 등)는 T-105 범위라 여기서는 없다.
+// 부분 유일 인덱스마다 위반 1개를 둔다. 트리거(approvals_gate_check 등)의 검사는 T-105 `triggers.test.ts`에 있다.
 // 오류가 난 트랜잭션은 이어서 쓸 수 없으므로 위반 문장은 각 withRollback의 마지막에 둔다.
 import { randomUUID } from 'node:crypto';
 
@@ -406,6 +406,10 @@ describe('T-104 07 5.16~5.25 제약 동작', () => {
       await client.query(
         `update projects set input_filter_dismissed_report_id = $2 where id = $1`,
         [f.projectId, reportId],
+      );
+      // FK만 보려고 append-only 트리거(07 9.1, T-105)를 이 트랜잭션에서만 끈다(owner 계정, ROLLBACK으로 복구).
+      await client.query(
+        'alter table copyright_reports disable trigger copyright_reports_append_only',
       );
       await expectPgError(
         client.query(`delete from copyright_reports where id = $1`, [reportId]),
