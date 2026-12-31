@@ -39,4 +39,4 @@ branch: feat/T-401-episode-state-machine
 - decisions.md D-41, D-184
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-31 시작 / PR #번호 / 머지 커밋 해시
