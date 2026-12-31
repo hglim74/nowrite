@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 워커 런타임(01 2.4, 01 5.3, 09 2.1, D-289·D-290). 큐별 Worker 생성, 하트비트, 정상 종료를 맡는다.
 // BullMQ·Redis 연결과 신호 처리, 종료 코드는 진입점(`worker/index.ts`)이 주입·처리한다.
 import {

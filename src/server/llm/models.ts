@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 모델 라우팅(09 8.1~8.2, D-16). LlmTask → 모델 환경 변수·기본 effort·maxTokens·캐시 TTL.
 // 모델 ID는 프로세스 시작 시 env.ts가 읽은 LLM_MODEL_* 3개에서 고르고, 프로젝트별 모델 설정은 없다.
 import type { Env } from '@/server/config/env';

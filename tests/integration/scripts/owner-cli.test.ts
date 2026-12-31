@@ -20,6 +20,8 @@ import {
 vi.mock('next/server', () => ({ connection: vi.fn(() => Promise.resolve()) }));
 
 const TSX = resolve('node_modules/.bin/tsx');
+// package.json owner:* 스크립트처럼 server-only를 빈 모듈로 푼다(D-698).
+const SERVER_ONLY_HOOK = resolve('scripts/register-server-only.mjs');
 
 interface CliResult {
   code: number | null;
@@ -30,7 +32,7 @@ interface CliResult {
 // DATABASE_URL·REDIS_URL은 setupFile이 fork별로 바꾼 값을 그대로 물려준다.
 function runCli(script: string, args: string[], stdin: string): Promise<CliResult> {
   return new Promise((done, fail) => {
-    const child = spawn(TSX, [`scripts/${script}`, ...args], {
+    const child = spawn(TSX, ['--import', SERVER_ONLY_HOOK, `scripts/${script}`, ...args], {
       env: process.env,
       stdio: ['pipe', 'pipe', 'pipe'],
     });

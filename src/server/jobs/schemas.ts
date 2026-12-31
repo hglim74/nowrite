@@ -1,3 +1,5 @@
+import 'server-only';
+
 // J-01~J-03 요청 스키마(08 2.7·3.7, 1.6 커서). Route Handler가 직접 import한다.
 import { z } from 'zod';
 

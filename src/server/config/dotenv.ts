@@ -1,3 +1,5 @@
+import 'server-only';
+
 // .env 읽기(D-248). 부작용 없는 모듈이라 env.ts와 migration-env.ts(D-279)가 함께 쓴다. 상대 경로 import만 쓴다.
 import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv as parseDotEnv } from 'node:util';

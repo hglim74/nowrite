@@ -1,3 +1,5 @@
+import 'server-only';
+
 // jobs 행 생성·상태 전이 헬퍼(07 5.24, 09 2.3·5.4·5.5). 시각은 앱 Clock 값을 받는다(D-180).
 // 조회는 소유자 범위 헬퍼를 쓰고, 워커 쪽 전이는 id 조건 UPDATE … RETURNING 한 문장으로 끝낸다.
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';

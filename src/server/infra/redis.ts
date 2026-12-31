@@ -1,3 +1,5 @@
+import 'server-only';
+
 // Redis 클라이언트 팩토리(01 5.1, D-265). import만으로는 접속하지 않는다.
 import { Redis, type RedisOptions } from 'ioredis';
 

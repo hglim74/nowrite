@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 회차 출력 스키마(10 4.1 비트 JSON, 4.2 본문 텍스트).
 import { z } from 'zod';
 

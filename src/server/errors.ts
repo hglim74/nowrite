@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 도메인 에러 계층(01 7.3, 08 6.1). 도메인 서비스는 이 클래스를 throw하고 withRoute가 공통 에러 봉투로 바꾼다.
 import {
   ERROR_CODES,

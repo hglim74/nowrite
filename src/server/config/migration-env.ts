@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 마이그레이션 전용 환경 변수 검증(01 9장, D-174, D-279). drizzle-kit 로더용이라 상대 경로 import만 쓰고 env.ts 전체 검증은 돌리지 않는다.
 import { z } from 'zod';
 

@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 비밀번호 해시(12 5.1, NFR-402). argon2id 파라미터는 라이브러리 기본값에 기대지 않고 상수로 고정한다(D-456).
 import { hash, verify, type Algorithm, type Options } from '@node-rs/argon2';
 

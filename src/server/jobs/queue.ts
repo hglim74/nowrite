@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 작업 등록 공개 API(01 3.3·4장, 09 2.3). 도메인이 import할 수 있는 유일한 jobs 파일이다.
 // 트랜잭션 안에서 createJobRow로 jobs 행을 만들고, 커밋 뒤 dispatchJobs로 BullMQ에 넣는다(01 2.3-2).
 import { type Logger, logger as defaultLogger } from '@/server/infra/logger';

@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 모든 /api 핸들러가 쓰는 공통 래퍼(01 7.3, 08 1.3·1.5, D-262). 기본 인스턴스는 auth 세션 해석기를 쓴다(T-106, D-451).
 // 처리 순서(08 1.4 순서 0): 세션 → Origin(상태 변경 메서드, NFR-406·D-633) → 본문 크기(NFR-405·D-634) → params·query·body zod.
 import { connection } from 'next/server';

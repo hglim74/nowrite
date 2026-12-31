@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 회차 조정안 출력 스키마(10 7.2). 05 FR-322 PlanRevisionOption에서 id(워커 부여)만 뺀 형식
 import { z } from 'zod';
 

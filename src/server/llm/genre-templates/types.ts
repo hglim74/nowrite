@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 장르 템플릿 타입(10 8.1). 스키마 이름은 enums의 `GenreTemplate`(id 코드값 타입)과 겹치지 않게 짓는다(D-582).
 import { z } from 'zod';
 

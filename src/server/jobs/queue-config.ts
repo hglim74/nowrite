@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 큐 이름과 작업 종류별 고정값(01 2.4, 09 1.1·2.1·2.2·5.2). queue.ts가 다시 내보낸다.
 import type { JobTargetType, JobType } from '@/db/schema/enums';
 

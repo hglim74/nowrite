@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 시계 포트(14 2.4, D-180·D-387). 재시도 대기·스트림 무응답·작업 마감처럼 시간에 기대는 판정은
 // Date.now()·setTimeout을 직접 쓰지 않고 이 포트를 주입받는다. 테스트는 tests/helpers/fake-clock.ts를 쓴다.
 

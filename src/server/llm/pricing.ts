@@ -1,3 +1,5 @@
+import 'server-only';
+
 // LLM 가격표와 작업 비용 추정(09 11.2, D-126). 값은 USD/1M 토큰이고 기록 시점 추정값이다(청구서가 아님).
 // 가격이 바뀌면 값을 고치고 PRICING_VERSION을 올린다(2026-12-29 공식 가격표 대조, D-394).
 import type { JobUsageByModel } from '@/db/schema/json-types';

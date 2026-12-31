@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 추출 작업 공통 규칙(10 2.3). 블록 A_light 전체이며 input_filter·episode_summary·state_extraction이 함께 쓴다.
 export const LIGHT_RULES_KO = `[추출 작업 공통 규칙]
 너는 한국어 텍스트에서 지정된 정보를 찾아 JSON으로 정리하는 도구다. 아래 규칙을 지킨다.

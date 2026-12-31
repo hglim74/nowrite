@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 현대판타지 장르 템플릿(10 8.4). 명세 표를 글자 그대로 옮긴다. 내용을 바꾸면 version 정수를 올린다(10 10.1, D-146).
 import { deepFreeze, type GenreTemplateDef, GenreTemplateSchema } from './types';
 

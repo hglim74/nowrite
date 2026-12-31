@@ -1,3 +1,5 @@
+import 'server-only';
+
 // users·sessions 쿼리(07 5.1·5.2). 첫 인자는 Db 또는 트랜잭션이고, 시각은 앱 Clock 값을 받는다(14 1.1-5).
 import { and, count, desc, eq, gt, lte, notInArray } from 'drizzle-orm';
 

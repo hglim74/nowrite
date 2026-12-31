@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 페이지용 소유자 확인(01 3장, 11 2.1, NFR-401, D-638). `(app)/layout.tsx`가 부른다.
 // API는 withRoute 세션 해석기(D-451)를 쓰고, 이 함수는 서버 컴포넌트에서 무세션이면 `/login`으로 보낸다.
 import { headers } from 'next/headers';

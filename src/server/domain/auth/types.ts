@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 인증 도메인 공개 타입(08 3.1 A-01·A-03 응답의 원천).
 
 export interface AuthUser {

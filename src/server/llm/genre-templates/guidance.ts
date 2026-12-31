@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 장르 템플릿을 P-DOC·P-BEAT·P-BODY 작업 지시 끝에 붙일 문자열로 만든다(10 8.1 쓰는 곳 표, 8.7).
 import type { DocumentType } from '@/db/schema/enums';
 

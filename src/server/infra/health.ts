@@ -1,3 +1,5 @@
+import 'server-only';
+
 // A-04 헬스체크(08 3.1, D-260·D-265). 하트비트 키는 읽기만 하고 기록은 heartbeat.ts(T-006), 누락 로그·알림은 T-605가 맡는다.
 import { z } from 'zod';
 

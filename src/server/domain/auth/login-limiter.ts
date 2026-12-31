@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 로그인 실패 제한(01 5.4, NFR-403). IP당 고정 창 15분에 5회 실패하면 창이 끝날 때까지 잠근다(D-454).
 // 성공 로그인은 카운터를 지우지 않는다. 키는 TTL로만 사라진다(D-453).
 import { ensureRedisConnected, type RedisLike } from '@/server/infra/redis';

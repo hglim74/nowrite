@@ -2,11 +2,15 @@
 // 워커 진입점은 BullMQ 기본 접두(`bull`)·하트비트 키를 그대로 쓰므로, fork끼리 섞이지 않게 fork 전용 Redis DB 번호
 // (1~4, `VITEST_POOL_ID`)를 REDIS_URL로 넘기고 띄우기 전에 비운다(D-697). DATABASE_URL은 fork 복제 DB를 물려받는다.
 import { type ChildProcess, spawn } from 'node:child_process';
+import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { Redis } from 'ioredis';
 
 import { testRedisUrl, testWorkerId } from './redis';
+
+// Next 밖 자식 프로세스에서 server-only를 빈 모듈로 푸는 로더 훅(01 3.3-5, D-698).
+export const SERVER_ONLY_HOOK = resolve('scripts/register-server-only.mjs');
 
 export const SPAWN_READY_TIMEOUT_MS = 20_000;
 
@@ -59,7 +63,7 @@ export async function spawnWorker({
   const redisUrl = spawnRedisUrl();
   await flushRedisDb(redisUrl);
 
-  const child = spawn(process.execPath, ['--import', 'tsx', entry], {
+  const child = spawn(process.execPath, ['--import', 'tsx', '--import', SERVER_ONLY_HOOK, entry], {
     env: { ...process.env, REDIS_URL: redisUrl, ...env },
     stdio: ['ignore', 'pipe', 'inherit'],
   });

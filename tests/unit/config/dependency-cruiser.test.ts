@@ -17,8 +17,11 @@ interface Violation {
 
 let violations: Violation[];
 
+// 패키지 경로는 baseDir 기준 상대 경로·pnpm 저장소 경로로 나오므로 마지막 `node_modules/` 뒤만 남긴다.
+const packagePath = (to: string) => to.replace(/^.*\/node_modules\//, 'node_modules/');
+
 const violationsOf = (rule: string) =>
-  violations.filter((v) => v.rule === rule).map(({ from, to }) => `${from} -> ${to}`);
+  violations.filter((v) => v.rule === rule).map(({ from, to }) => `${from} -> ${packagePath(to)}`);
 
 beforeAll(async () => {
   const options = await extractDepcruiseOptions(resolve('.dependency-cruiser.cjs'));
@@ -67,10 +70,11 @@ describe('T-008③ dependency-cruiser 레이어 규칙(01 3.3)', () => {
     ]);
   });
 
-  it('lib-pure T-008③: src/lib의 다른 src 폴더·Node 내장 모듈 import를 잡는다', () => {
+  it('lib-pure T-008③ T-112: src/lib의 다른 src 폴더·Node 내장 모듈·server-only import를 잡는다', () => {
     expect(violationsOf('lib-pure').sort()).toEqual([
       // `node:` 접두는 떼고 보고된다.
       'src/lib/bad-io.ts -> fs',
+      'src/lib/bad-server-only.ts -> node_modules/server-only/index.js',
       'src/lib/bad.ts -> src/server/config/values.ts',
     ]);
   });

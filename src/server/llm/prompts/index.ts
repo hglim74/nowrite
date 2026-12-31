@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 프롬프트 버전과 레지스트리(10 1.1·1.2, 09 9.4). 템플릿·공통 블록·출력 스키마를 바꾸는 커밋은 PROMPT_VERSION을 올린다(10 10.1).
 import { PromptTemplateError } from './render';
 import type { PromptTemplate } from './types';

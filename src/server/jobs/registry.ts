@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 작업 종류 → 큐·핸들러 매핑(09 1.1, 09 2.1, D-288). BullMQ `job.name`은 `jobs.type`과 같다.
 import { type Job, UnrecoverableError } from 'bullmq';
 
