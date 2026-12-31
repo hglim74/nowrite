@@ -187,14 +187,15 @@ CI에서 검증할 수 없는 "LLM이 실제로 잘 분류·생성하는가"를 
 - 테스트 이름에 전이 ID와 에러 코드를 넣는다(02 9.3 예시 형식). 9.3의 전이·에러 코드 커버리지 리포트가 이 이름을 읽는다.
 
 ### 4.2 stale 전파·의존 그래프
-| 케이스 | 기대 |
-|---|---|
-| `dependencies.ts` 위상 정렬 | ①②③④⑤⑥ 순서. 순환을 넣은 그래프 주입 → `DependencyCycleError`(EC-DOC-04, 앱 시작 검사) |
-| `computeStaleTargets(source, docs)` 문서별 6가지 | 전이적 하위 중 `approved`만 대상(D-34). 예: ② 변경 → ③④⑤⑥, ③ 변경 → ④⑤⑥, ⑥ 변경 → 없음(02 3.1 그래프 그대로) |
-| 내용 해시 같은 재승인 | 대상 0개(02 3.2-1) |
-| `stale` 해소 방식 | `upstream_changed`/`project_settings_changed` → 재확인 허용, `plan_revision` → 재확인 불가(D-35, TD-07 `RECONFIRM_NOT_ALLOWED`) |
-| 프로젝트 설정 변경 | ①만 대상(D-42), `ideaMemo` 포함(D-48) |
-| 회차 리셋 대상 | 문서 새 내용 승인 시 `beats_approved`·`in_review`·`editing`·`blocked` 회차만 `beats_draft`(D-40), `locked`·`pending` 제외 |
+| 케이스 | 파일 | 기대 |
+|---|---|---|
+| `dependencies.ts` 위상 정렬 | `tests/unit/document/dependencies.test.ts` | ①②③④⑤⑥ 순서. 순환을 넣은 그래프 주입 → `DependencyCycleError`(EC-DOC-04, 앱 시작 검사) |
+| `computeStaleTargets(source, docs, { previousHash, nextHash })` 문서별 6가지 | `tests/unit/document/stale-propagation.test.ts` | 전이적 하위 중 `approved` → `transition`(TD-13), 이미 `stale` → `update_source`, 나머지 제외(D-34·D-615). 예: ② 변경 → ③④⑤⑥, ③ 변경 → ④⑤⑥, ⑥ 변경 → 없음(02 3.1 그래프 그대로) |
+| 내용 해시 같은 재승인·첫 승인(직전 해시 null) | `tests/unit/document/stale-propagation.test.ts` | 대상 0개(02 3.2-1) |
+| `stale` 해소 방식 | `tests/unit/document/dependencies.test.ts` | `upstream_changed`/`project_settings_changed` → 재확인 허용, `plan_revision` → 재확인 불가(D-35, TD-07 `RECONFIRM_NOT_ALLOWED`) |
+| 프로젝트 설정 변경 | `tests/unit/document/stale-propagation.test.ts` | ①만 대상(D-42), `ideaMemo` 포함(D-48) |
+| 회차 리셋 대상 | `tests/unit/document/stale-propagation.test.ts` | 문서 새 내용 승인 시 `beats_approved`·`in_review`·`editing`·`blocked` 회차만 `beats_draft`(D-40), `locked`·`pending` 제외 |
+| 집필 게이트 판정 `evaluateWritingGate` | `tests/unit/document/writing-gate.test.ts` | 6종 모두 `approved`일 때만 `open`, `blockingDocuments`는 위상 순서이고 `stale`이면 `staleReason` 포함(02 4장, 03 FR-151, D-617) |
 
 ### 4.3 글자 수 계산(`src/lib/char-count.ts`)
 | 입력 | 기대 | 근거 |

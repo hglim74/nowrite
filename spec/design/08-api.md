@@ -130,7 +130,9 @@ export const DerivedVerdict = z.enum(['not_checked', 'checking', 'pass', 'warn',
 export const DisabledReason = z.object({ code: z.string(), message: z.string() });
 export const WritingGate = z.object({
   open: z.boolean(),
-  blockedBy: z.array(z.object({ type: DocumentType, status: DocumentStatus })), // 03 FR-151
+  blockingDocuments: z.array(z.object({                              // 03 FR-151, 위상 순서(D-617)
+    type: DocumentType, status: DocumentStatus, staleReason: StaleReason.optional(), // stale일 때만
+  })),
 });
 ```
 - `allowedActions`(문서·회차·회차 조정 조회 응답): 지금 가드를 모두 통과하는 행위 이름 배열과, 통과하지 못한 행위별 `disabledReasons: Record<action, DisabledReason>`. `code`는 그 행위를 실제로 요청했을 때 받을 에러 코드와 같다. 서버는 요청 때 가드를 다시 평가한다(02 6.3).
@@ -419,7 +421,7 @@ export const GenerateDocumentBody = z.discriminatedUnion('mode', [
               "staleDocuments": ["characters", "arc_structure", "episode_outline", "style_guide"],
               "resetEpisodes": [{ "number": 12, "from": "in_review" }],
               "dictionaryUpdated": true,
-              "writingGate": { "open": false, "blockedBy": [ … ] } } }
+              "writingGate": { "open": false, "blockingDocuments": [{ "type": "characters", "status": "stale", "staleReason": "upstream_changed" }, …] } } }
 ```
 - 가드: 404 → 409 `PROJECT_ARCHIVED` → `G-NOJOB` 409 `JOB_ALREADY_RUNNING` → `G-NO-EPISODE-JOB` 409 `EPISODE_JOB_RUNNING` → 상태(`blocked` 422 `COPYRIGHT_BLOCKED`, 그 외 ≠ `in_review` 409 `DOCUMENT_INVALID_TRANSITION`) → 409 `VERSION_CONFLICT`(`reportId` 불일치) → `G-REPORT` 422 `COPYRIGHT_REPORT_MISSING`/`COPYRIGHT_BLOCKED` → `G-REASON` 422 `WARN_REASON_REQUIRED`(`details = { minLength: 10, actualLength }`) → `G-DEPS` 422 `DOCUMENT_DEPENDENCY_NOT_APPROVED` → `G-BASIS` 422 `DOCUMENT_BASIS_OUTDATED`(`details.outdated = [{ type, basisVersionId, currentApprovedVersionId }]`)
 
@@ -827,7 +829,7 @@ export const Resync = z.object({ reason: z.enum(['stream_trimmed', 'invalid_last
 | `COPYRIGHT_REPORT_MISSING` | 422 | `GateError` | 현재 버전 보고서 없음 | — | D-10, E-16 |
 | `COPYRIGHT_BLOCKED` | 422 | `GateError` | 최신 판정 `block`, `blocked` 상태 승인·확정 | `{ reportId }` | D-10, E-16 |
 | `WARN_REASON_REQUIRED` | 422 | `GateError` | `warn` 사유 10자 미만 | `{ minLength: 10, actualLength, reportId }` | D-10, E-16 |
-| `WRITING_GATE_CLOSED` | 422 | `GateError` | `G-GATE` | `documents: [{ type, status }]` | E-03, E-05, E-09, E-10, E-13, E-16 |
+| `WRITING_GATE_CLOSED` | 422 | `GateError` | `G-GATE` | `documents: [{ type, status, staleReason? }]`(`WritingGate.blockingDocuments`와 같은 배열, 03 FR-151) | E-03, E-05, E-09, E-10, E-13, E-16 |
 | `EPISODE_ORDER_VIOLATION` | 422 | `GateError` | `G-ORDER` | `{ requiredLockedNumber }` | E-03, E-09, E-16 |
 | `STORY_STATE_NOT_READY` | 422 | `GateError` | `G-STATE-READY` | `{ episodeNumber, failed: boolean }` | E-03, E-09 |
 | `BEATS_INVALID` | 422 | `GateError` | `G-BEATS` | `violations: [{ code, beatIndex?, field?, actual? }]` | E-05, E-09 |

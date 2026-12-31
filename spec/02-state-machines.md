@@ -93,7 +93,7 @@
 | TD-10 | `copyright_check` | `check_failed` (워커: 재시도 소진·비재시도 오류·취소) | — | `check_entry` 값(`draft` 또는 `stale`) | `jobs.status = failed`/`canceled`, 보고서는 만들지 않음. 사용자는 TD-06/TD-07로 다시 요청 |
 | TD-11 | `in_review` | `approve` (사용자) | `G-NOJOB` → `G-NO-EPISODE-JOB` → `G-REPORT` → `G-REASON` → `G-DEPS` → `G-BASIS` | `approved` | `Approval`(target=`document`, decision=`approve`, approver=소유자, reason, `copyright_report_id`=최신 보고서) 생성, `approved_version_id = current_version_id`, `approved_content_hash` 갱신, `stale_reason = null`. 승인 내용 해시가 이전 `approved_content_hash`와 다르고 이전 값이 null이 아니면 **stale 전파(3.2)** 와 **진행 중 회차 리셋(TE-18)** 을 같은 트랜잭션에서 실행 |
 | TD-12 | `in_review` | `request_changes` (사용자: "수정 요청") | `G-NOJOB` → `reason` ≤ 2,000자(선택 입력) | `draft` | `Approval`(decision=`request_changes`, reason) 생성. 이후 TD-01(재생성) 또는 TD-05(직접 편집) |
-| TD-13 | `approved` | `upstream_approved_changed` (시스템, 3.2 전파) | 이 문서가 변경 문서의 전이적 하위 문서다 | `stale` | `stale_reason = upstream_changed`, `stale_source` = 변경 문서 type. 이미 `stale`이면 상태는 그대로 두고 `stale_source`만 갱신 |
+| TD-13 | `approved` | `upstream_approved_changed` (시스템, 3.2 전파) | 이 문서가 변경 문서의 전이적 하위 문서다 | `stale` | `stale_reason = upstream_changed`, `stale_source` = 변경 문서 type. 이미 `stale`이면 상태는 그대로 두고 `stale_source`만 갱신(사유가 `plan_revision`이면 사유·출처도 그대로, D-619) |
 | TD-14 | `approved` (①만) | `project_settings_changed` (시스템: 장르·키워드·금지 요소·장르 템플릿 변경) | 문서 type = `project_brief` | `stale` | `stale_reason = project_settings_changed`, 프로젝트 설정 리비전 +1(D-42). 하위 문서는 ①이 새 내용으로 다시 승인될 때 TD-13으로 전파 |
 | TD-15 | `approved`, `stale` (④·⑤만) | `plan_revision_approved` (시스템, TP-03) | 문서 type ∈ {`arc_structure`, `episode_outline`} | `stale` | `stale_reason = plan_revision`(이미 `stale`이어도 덮어씀), `stale_source` = PlanRevision ID. 이 사유의 stale은 TD-07 재확인 불가, 새 버전(TD-01/TD-05) 필수(D-35) |
 
@@ -191,7 +191,7 @@ flowchart LR
 1. **전파 시점**: 문서 X가 TD-11로 승인될 때, 새 승인 내용 해시가 X의 직전 `approved_content_hash`와 **다르고** 직전 값이 null이 아닐 때만 전파한다.
    - 처음 승인(직전 값 null): 하위 문서는 X 승인 전에는 생성될 수 없으므로(`G-DEPS`) 전파할 대상이 없다.
    - 내용 유지 재확인(TD-07 → TD-11)이나 예전 승인본과 같은 내용으로 되돌린 뒤 승인: 해시가 같으므로 전파하지 않는다.
-2. **전파 대상**: X의 **전이적 하위 문서 전체**(3.1 표) 중 상태가 `approved`인 문서 → TD-13으로 `stale`. 이미 `stale`인 문서는 `stale_source`만 갱신한다.
+2. **전파 대상**: X의 **전이적 하위 문서 전체**(3.1 표) 중 상태가 `approved`인 문서 → TD-13으로 `stale`. 이미 `stale`인 문서는 `stale_source`만 갱신한다. 단, 사유가 `plan_revision`이면 사유·출처를 그대로 둔다(D-619).
 3. **비승인 하위 문서**(`draft`, `copyright_check`, `in_review`, `blocked`)는 상태를 바꾸지 않는다. 대신 승인 시 `G-DEPS`·`G-BASIS`가 옛 근거로 만든 내용의 승인을 막는다(D-34).
 4. **전파는 X의 승인 트랜잭션 안에서** 끝난다. 하위 문서마다 별도 작업을 만들지 않는다.
 5. **회차 영향**: 같은 트랜잭션에서 진행 중 회차를 TE-18로 `beats_draft`로 되돌린다(5장).
@@ -533,21 +533,42 @@ Step 8은 위 값과 1:1로 같은 enum을 만들고, 값을 추가·삭제하�
 ### 9.3 구현 형태
 ```ts
 // src/server/domain/document/state-machine.ts (episode·plan-revision도 같은 형태)
+// 가드 판정에 필요한 값은 이벤트에 싣는다(D-613).
 export type DocumentEvent =
   | { type: 'generate_requested'; mode: 'generate' | 'revise' }
-  | { type: 'generation_succeeded'; basisFresh: boolean; matchesBlockedHash: boolean }
-  | { type: 'human_edit_saved' } | { type: 'reverted' }
+  | { type: 'generation_succeeded'; mode: 'generate' | 'revise'; basis: DocumentBasis;
+      basisFresh: boolean; matchesBlockedHash: boolean }   // mode·basis는 TD-01 작업 payload 값
+  | { type: 'generation_failed'; canceled: boolean }
+  | { type: 'human_edit_saved'; charCount: number } | { type: 'reverted'; charCount: number }
   | { type: 'submit' } | { type: 'reconfirm' }
-  | { type: 'check_completed'; verdict: 'pass' | 'warn' | 'block' } | { type: 'check_failed' }
+  | { type: 'check_completed'; verdict: 'pass' | 'warn' | 'block'; reportVersionId: string }
+  | { type: 'check_failed'; canceled: boolean }
   | { type: 'approve'; reason?: string } | { type: 'request_changes'; reason?: string }
-  | { type: 'upstream_approved_changed' } | { type: 'project_settings_changed' }
-  | { type: 'plan_revision_approved' };
+  | { type: 'upstream_approved_changed'; source: DocumentType }
+  | { type: 'project_settings_changed' }
+  | { type: 'plan_revision_approved'; planRevisionId: string };
 
 // 가드에 필요한 사실(ctx)은 서비스가 트랜잭션 안에서 조회해 넘긴다. 함수는 DB를 모른다.
+export interface DocumentGuardContext {
+  hasActiveJob: boolean;                 // G-NOJOB
+  hasRunningEpisodeJob: boolean;         // G-NO-EPISODE-JOB
+  documents: Record<DocumentType, { status: DocumentStatus; approvedVersionId: string | null }>; // G-DEPS·G-BASIS
+  projectSettingsRev: number;            // ①의 G-BASIS
+  currentVersion: { id: string; charCount: number; contentHash: string } | null;
+  blockedContentHashes: readonly string[];                       // G-NOT-BLOCKED-HASH
+  latestReport: { id: string; verdict: CopyrightVerdict } | null; // G-REPORT(현재 버전 대상 최신)
+}
+
+export function initialDocumentStates(): DocumentStateSnapshot[]; // TD-00(6종 draft, 위상 순서)
 export function transitionDocument(
   doc: DocumentStateSnapshot, event: DocumentEvent, ctx: DocumentGuardContext,
 ): Result<{ next: DocumentStatus; effects: DocumentEffect[] }, GuardFailure>;
 ```
+- 실패는 `GuardFailure { code: ErrorCode; details? }`로 돌려주고 throw하지 않는다. `DocumentEffect`는 2.3 "부수효과" 열을 판별 유니언으로 옮긴 것이고, 서비스가 같은 트랜잭션에서 실행한다(큐 등록은 커밋 후, 1.2-3)(D-612).
+- 가드 평가 순서는 1.3이다. 단, 워커 결과(TD-02~TD-04, TD-08~TD-10)와 시스템 전파(TD-13~TD-15) 이벤트는 자기 작업이 곧 활성 작업이므로 `G-NOJOB`을 보지 않는다(D-612).
+- TD-00은 이전 상태가 없으므로 `transitionDocument`가 아니라 `initialDocumentStates()`로 만든다(D-614).
+- TD-08/09에서 보고서 대상 버전이 현재 버전과 다르면 실패가 아니라 상태 변화 없이 보고서 저장·작업 종료 효과만 돌려준다. TD-13의 "전이적 하위가 아님", TD-14의 type ≠ ①, TD-15의 type ∉ {④,⑤}는 `DOCUMENT_INVALID_TRANSITION`이다(D-614·D-619).
+- TD-14의 설정 리비전 +1(D-42)은 ① 상태와 무관하게 일어나야 하므로 문서 전이 효과가 아니라 프로젝트 도메인이 맡는다. 대상 문서는 `computeSettingsChangeTargets`, 3.2 전파 대상은 `computeStaleTargets`가 위상 순서로 계산한다(D-614·D-615). 집필 게이트(4장)는 `writing-gate.ts`의 `evaluateWritingGate`가 판정한다.
 - 전이 표의 각 행은 단위 테스트 1개 이상과 대응한다(행 ID를 테스트 이름에 넣는다. 예: `TD-11 warn 판정은 사유 10자 미만이면 WARN_REASON_REQUIRED`). Step 15가 추적 표를 만든다.
 
 ---

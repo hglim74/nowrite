@@ -334,7 +334,7 @@ nowrite/
 │   │   └── close-connections.ts        # CLI 종료 시 Redis·Pool 정리
 │   └── seed-dev.ts                     # 개발용 샘플 프로젝트 생성 (pnpm db:seed)
 ├── worker/
-│   └── index.ts                        # 워커 진입점: 큐별 Worker 생성, reconciler 시작, SIGTERM 처리
+│   └── index.ts                        # 워커 진입점: 문서 의존 그래프 검사(D-616), 큐별 Worker 생성, reconciler 시작, SIGTERM 처리
 ├── src/
 │   ├── app/
 │   │   ├── layout.tsx                  # 루트 레이아웃(한국어 lang="ko")
@@ -386,6 +386,7 @@ nowrite/
 │   │   ├── copyright/
 │   │   ├── plan-revision/
 │   │   └── usage/                      # 사용량·운영 화면(11 5.10)
+│   ├── instrumentation.ts              # Next register(): nodejs 런타임에서 문서 의존 그래프 검사(EC-DOC-04, D-616)
 │   ├── hooks/
 │   │   └── use-project-events.ts       # EventSource 구독 → TanStack Query 무효화
 │   ├── lib/                            # 브라우저·서버 공용 순수 코드
@@ -454,6 +455,7 @@ nowrite/
 │       │   │   ├── repository.ts       # Drizzle 쿼리
 │       │   │   ├── state-machine.ts    # 전이표·가드(순수 함수, Step 3)
 │       │   │   ├── dependencies.ts     # 6종 의존 그래프·stale 전파(document 전용)
+│       │   │   ├── writing-gate.ts     # 집필 게이트 순수 판정 evaluateWritingGate(02 4장, D-611)
 │       │   │   ├── schemas.ts          # zod 입력 스키마(Route Handler와 공유)
 │       │   │   ├── errors.ts           # 모듈 전용 에러 코드
 │       │   │   └── types.ts

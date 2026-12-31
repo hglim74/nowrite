@@ -11,17 +11,25 @@ import { SHUTDOWN_GRACE_MS, startWorkerRuntime, type WorkerRuntime } from '@/ser
 // 런타임 제한(30초)을 넘겨도 프로세스가 남지 않게 하는 안전장치의 여유 시간이다.
 const FORCE_EXIT_MARGIN_MS = 2_000;
 
-// Worker·Queue가 함께 쓰는 연결이다. Worker는 blocking 연결을 따로 복제한다(D-292).
-const connection = createRedis('bullmq');
-const heartbeatRedis = getRedis();
-
-async function closeRedis(): Promise<void> {
-  await Promise.all([connection.quit(), heartbeatRedis.quit()]);
+// EC-DOC-04: 의존 그래프에 순환이 있으면 연결을 만들기 전에 끝낸다(D-616). document 모듈은 불러올 때
+// 위상 순서를 계산하므로 정적 import면 로그 없이 죽는다. 그래서 여기서 동적으로 불러 실패를 기록한다.
+async function checkDocumentGraph(): Promise<void> {
+  try {
+    const { assertDocumentGraph } = await import('@/server/domain/document');
+    assertDocumentGraph();
+  } catch (error: unknown) {
+    logger.fatal({ event: 'worker.error', err: error }, 'document dependency graph check failed');
+    process.exit(1);
+  }
 }
 
 let stopping = false;
 
-function onSignal(runtime: WorkerRuntime, signal: NodeJS.Signals): void {
+function onSignal(
+  runtime: WorkerRuntime,
+  closeRedis: () => Promise<void>,
+  signal: NodeJS.Signals,
+): void {
   // 두 번째 신호는 무시한다. 기본 동작(즉시 종료)을 막으려고 리스너는 계속 남겨 둔다.
   if (stopping) return;
   stopping = true;
@@ -41,6 +49,15 @@ function onSignal(runtime: WorkerRuntime, signal: NodeJS.Signals): void {
 }
 
 async function main(): Promise<void> {
+  await checkDocumentGraph();
+
+  // Worker·Queue가 함께 쓰는 연결이다. Worker는 blocking 연결을 따로 복제한다(D-292).
+  const connection = createRedis('bullmq');
+  const heartbeatRedis = getRedis();
+  const closeRedis = async (): Promise<void> => {
+    await Promise.all([connection.quit(), heartbeatRedis.quit()]);
+  };
+
   const runtime = await startWorkerRuntime({
     concurrency: {
       generation: env.WORKER_CONCURRENCY_GENERATION,
@@ -63,7 +80,7 @@ async function main(): Promise<void> {
 
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.on(signal, () => {
-      onSignal(runtime, signal);
+      onSignal(runtime, closeRedis, signal);
     });
   }
 }
