@@ -36,4 +36,4 @@ branch: feat/T-110-sse-events
 - spec/13-edge-cases-acceptance.md 2.5 EC-SYS-12
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작 / PR #번호 / 머지 커밋 해시
