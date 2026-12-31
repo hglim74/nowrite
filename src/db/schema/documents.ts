@@ -24,6 +24,7 @@ import {
   documentVersionSourceEnum,
   staleReasonEnum,
 } from './enums';
+import { jobs } from './jobs';
 import type { DocumentBasis, InputFilterResult, StructureWarning } from './json-types';
 import { projects } from './projects';
 
@@ -47,7 +48,7 @@ export const documents = pgTable(
     checkEntry: documentStatusEnum(),
     staleReason: staleReasonEnum(),
     staleSourceDocumentType: documentTypeEnum(),
-    // FK plan_revisions(id) RESTRICT는 T-104가 테이블과 함께 추가한다(D-409)
+    // FK plan_revisions(id) RESTRICT는 0004 custom 마이그레이션이 붙인다(D-543, 파일 순환 회피)
     staleSourcePlanRevisionId: uuid(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -124,8 +125,8 @@ export const documentVersions = pgTable(
       onDelete: 'restrict',
     }),
     basisSnapshot: jsonb().$type<DocumentBasis>(),
-    // FK jobs(id) RESTRICT는 T-104가 테이블과 함께 추가한다(D-409)
-    jobId: uuid(),
+    // FK jobs(id) RESTRICT: T-104(D-409)
+    jobId: uuid().references(() => jobs.id, { onDelete: 'restrict' }),
     model: text(),
     structureWarnings: jsonb().$type<StructureWarning[]>().notNull().default(emptyJsonbArray),
     inputFilterResult: jsonb().$type<InputFilterResult>(),

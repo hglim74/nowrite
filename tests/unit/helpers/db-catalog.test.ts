@@ -55,6 +55,15 @@ describe('db-catalog 07 표 기호 정규화', () => {
     expect(normalizeSpecDefault(cell, typeCell)).toBe(expected);
   });
 
+  it('FR-492 jsonb 기본값을 PG jsonb 출력 형식으로 맞춘다', () => {
+    expect(normalizeSpecDefault(`\`'{"status":"not_checked","provider":"none"}'\``, 'jsonb')).toBe(
+      `'{"status": "not_checked", "provider": "none"}'::jsonb`,
+    );
+    expect(normalizeSpecDefault(`'{"bb":[1,{"y":"it''s","x":null}],"a":true}'`, 'jsonb')).toBe(
+      `'{"a": true, "bb": [1, {"x": null, "y": "it''s"}]}'::jsonb`,
+    );
+  });
+
   it('T-102 D-413 알 수 없는 기본값 표기는 예외', () => {
     expect(() => normalizeSpecDefault('gen_random_uuid()', 'uuid')).toThrow(
       '알 수 없는 기본값 표기',
@@ -137,6 +146,30 @@ describe('db-catalog pg_indexes.indexdef 파싱', () => {
         "CREATE UNIQUE INDEX episodes_one_in_progress_uq ON public.episodes USING btree (project_id) WHERE (status <> ALL (ARRAY['pending'::episode_status, 'locked'::episode_status]))",
       ).where,
     ).toBe("status <> ALL ARRAY['pending', 'locked']");
+  });
+
+  it('NFR-901 parseIndexDef가 INCLUDE 열을 include로 나눈다', () => {
+    expect(
+      parseIndexDef(
+        'CREATE INDEX text_shingles_lookup_idx ON public.text_shingles USING btree (owner_id, hash) INCLUDE (project_id, source_type, source_version_id, normalized_offset)',
+      ),
+    ).toEqual({
+      name: 'text_shingles_lookup_idx',
+      unique: false,
+      method: 'btree',
+      columns: ['owner_id', 'hash'],
+      with: null,
+      where: null,
+      include: ['project_id', 'source_type', 'source_version_id', 'normalized_offset'],
+    });
+  });
+
+  it('NFR-901 INCLUDE 없는 인덱스에는 include 키가 없다', () => {
+    const parsed = parseIndexDef(
+      "CREATE INDEX jobs_running_idx ON public.jobs USING btree (started_at) WHERE (status = 'running'::job_status)",
+    );
+    expect(parsed).not.toHaveProperty('include');
+    expect(parsed.where).toBe("status = 'running'");
   });
 
   it('T-102 D-413 gin_trgm_ops', () => {

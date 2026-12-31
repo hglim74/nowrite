@@ -185,13 +185,39 @@ const NO_DEFAULT = new Set(['', '(앱)', '—', '-', 'null']);
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const QUOTED = /^'.*'$/s;
 
+// PG jsonb 출력은 객체 키를 UTF-8 바이트 길이 → 바이트 순으로 정렬하고 `", "`·`": "`로 구분한다(D-549).
+const compareJsonbKeys = (a: string, b: string): number => {
+  const left = Buffer.from(a, 'utf8');
+  const right = Buffer.from(b, 'utf8');
+  return left.length - right.length || Buffer.compare(left, right);
+};
+
+const formatJsonb = (value: unknown): string => {
+  if (Array.isArray(value)) return `[${value.map(formatJsonb).join(', ')}]`;
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value).sort(([a], [b]) => compareJsonbKeys(a, b));
+    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}: ${formatJsonb(item)}`).join(', ')}}`;
+  }
+  return JSON.stringify(value);
+};
+
+// `'{"a":1}'` 같은 SQL 따옴표 리터럴을 PG jsonb 출력 형식의 따옴표 리터럴로 바꾼다. 리터럴 안 `''`는 작은따옴표 하나다.
+const toPgJsonbLiteral = (quoted: string): string => {
+  const json: unknown = JSON.parse(quoted.slice(1, -1).replaceAll("''", "'"));
+  return `'${formatJsonb(json).replaceAll("'", "''")}'`;
+};
+
 // 07 표 "기본값" 칸 → information_schema.columns.column_default. 타입 칸은 리터럴 캐스트를 정하는 데 쓴다.
 export function normalizeSpecDefault(cell: string, typeCell: string): string | null {
   const value = stripCode(cell);
   if (NO_DEFAULT.has(value)) return null;
   if (value === 'now()' || value === 'true' || value === 'false' || NUMBER.test(value))
     return value;
-  if (QUOTED.test(value)) return `${value}::${normalizeSpecType(typeCell).formatType}`;
+  if (QUOTED.test(value)) {
+    const { formatType } = normalizeSpecType(typeCell);
+    if (formatType === 'jsonb') return `${toPgJsonbLiteral(value)}::jsonb`;
+    return `${value}::${formatType}`;
+  }
   throw new Error(`[db-catalog] 알 수 없는 기본값 표기: ${cell}`);
 }
 
@@ -220,23 +246,27 @@ export interface ParsedIndex {
   with: string | null;
   // 부분 인덱스 조건을 normalizeCheckDef로 맞춘 값. 예 `status <> 'discarded'`. 없으면 null.
   where: string | null;
+  // `INCLUDE (…)` 열. INCLUDE가 있을 때만 키가 생긴다(D-549).
+  include?: string[];
 }
 
 const INDEX_DEF =
-  /^CREATE (UNIQUE )?INDEX (\S+) ON (?:\S+) USING (\w+) \((.*?)\)(?: WITH \((.*?)\))?(?: WHERE (.*))?$/;
+  /^CREATE (UNIQUE )?INDEX (\S+) ON (?:\S+) USING (\w+) \((.*?)\)(?: INCLUDE \((.*?)\))?(?: WITH \((.*?)\))?(?: WHERE (.*))?$/;
 
-// pg_indexes.indexdef 한 줄을 이름·유일·방식·열·옵션·부분 조건으로 나눈다. 식 인덱스(괄호 중첩)는 07 5.x에 없어 다루지 않는다.
+// pg_indexes.indexdef 한 줄을 이름·유일·방식·열·INCLUDE·옵션·부분 조건으로 나눈다. 식 인덱스(괄호 중첩)는 07 5.x에 없어 다루지 않는다.
 export function parseIndexDef(definition: string): ParsedIndex {
   const match = INDEX_DEF.exec(definition);
   if (match === null) throw new Error(`[db-catalog] 인덱스 정의를 해석하지 못함: ${definition}`);
-  const [, unique, name = '', method = '', columns = '', options, where] = match;
+  const [, unique, name = '', method = '', columns = '', include, options, where] = match;
+  const splitColumns = (list: string): string[] => list.split(',').map((column) => column.trim());
   return {
     name,
     unique: unique !== undefined,
     method,
-    columns: columns.split(',').map((column) => column.trim()),
+    columns: splitColumns(columns),
     with: options ?? null,
     where: where === undefined ? null : normalizeCheckDef(where),
+    ...(include === undefined ? {} : { include: splitColumns(include) }),
   };
 }
 

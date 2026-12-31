@@ -22,6 +22,20 @@
       "when": 1798602265409,
       "tag": "0002_episodes_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798699956170,
+      "tag": "0003_copyright_jobs_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798699970149,
+      "tag": "0004_copyright_jobs_extras",
+      "breakpoints": true
     }
   ]
 }
