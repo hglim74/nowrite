@@ -150,8 +150,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE nowrite_owner IN SCHEMA public GRANT USAGE, SE
 | T-109 | 작업 등록·실행 기반(`jobs/queue.ts` 커밋 후 `queue.add`, `payloads.ts`, reconciler 60초 재등록·타임아웃 처리, J-01~J-03 조회·취소, `QueuePort`·`Clock` 주입) | NFR-303, NFR-304, NFR-305 | T-104, T-006 | 통합 테스트: 워커 SIGKILL 후 `running` 작업이 (타임아웃+180초) 안에 종료 상태(FakeClock), `FLUSHALL` 후 `queued` 120초 안 재등록, 취소 API 202 + `job.failed(status=canceled)` | L |
 | T-110 | SSE(S-01, Redis Stream `nowrite:events:{projectId}`, `Last-Event-ID` 재생, `retry: 3000`, 30분 연결 종료, `use-project-events.ts`·`[projectId]/layout.tsx` 연결 1개) | NFR-109, NFR-902 | T-109, T-106 | 14 5.4 SSE 이벤트 테스트 통과, `createSseHandler({ maxConnectionMs: 1000 })`로 재연결·재생 검증(EC-SYS-12) | M |
 | T-111 | 테스트 팩토리·시나리오 기반(`tests/helpers/factories.ts` `seedOwner`, `worker.ts#drainJobs`, `runJobStep`, `spawn-worker.ts`, `FakeClock`) | — | T-106, T-109 | 예제 통합 테스트 3개(드레인·단계 실행·자식 프로세스)가 통과. 이후 빌더(`seedProject` 등)는 각 도메인 작업에서 추가한다 | M |
+| T-112 | `server-only` 진입 파일 가드(01 3.3-5: `src/server/**` 진입 파일 첫 줄 `import 'server-only'`, `schemas.ts` 예외, tsup·Vitest·tsx 대체, D-569) | NFR-401 | T-106 | `src/server/**` 진입 파일 누락 0건을 자동 검사하고 `pnpm build`·`test`·`test:integration`·`owner:create`가 통과 | S |
 
-**M1 종료 조건**: T-101~T-111 전부 `close/`, NFR-303·304·305·401·402·403·405·406·409·501·504 통합 테스트 통과.
+**M1 종료 조건**: T-101~T-112 전부 `close/`, NFR-303·304·305·401·402·403·405·406·409·501·504 통합 테스트 통과.
 
 ### 3.2 M2 — 문서 파이프라인
 

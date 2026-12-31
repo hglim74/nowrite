@@ -605,6 +605,7 @@ nowrite/
 
 ### 5.4 인증 방식(단일 소유자, D-05)
 - 계정 생성은 웹 화면이 아니라 CLI(`pnpm owner:create <loginId>`)로만 한다. `users`에 이미 1명이 있으면 CLI는 오류로 끝난다.
+- loginId는 소문자로 정규화해 조회·저장한다. A-01 로그인과 `owner:create`·`owner:reset-password`가 같은 `normalizeLoginId`(`schemas.ts`)를 쓴다(07 5.1, D-567·D-570).
 - 비밀번호: 최소 12자, argon2id(`@node-rs/argon2` 기본 파라미터) 해시 저장.
 - CLI 비밀번호 입력: `owner:create`·`owner:reset-password`는 TTY면 숨김 입력 2회(확인), TTY가 아니면 stdin 첫 줄로 받는다. 인자·환경 변수로는 받지 않는다(셸 기록·프로세스 목록 노출 방지, D-455).
 - 세션: 로그인 성공 시 32바이트 난수 토큰을 만들어 쿠키 `nowrite_session`(HttpOnly, `SameSite=Lax`, `Path=/`, 운영 환경 `Secure`)에 넣고, DB `sessions`에는 토큰의 SHA-256 해시와 만료 시각(`SESSION_TTL_HOURS`, 기본 168시간)을 저장한다.

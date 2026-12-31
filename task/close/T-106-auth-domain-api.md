@@ -34,7 +34,7 @@ branch: feat/T-106-auth-domain-api
 - spec/12-nfr.md 5.1
 - spec/design/08-api.md 2.1·3.1 A-01~A-03
 - spec/design/07-data-model.md 5.1·5.2
-- decisions.md D-05, D-450~D-469
+- decisions.md D-05, D-450~D-469, D-566~D-571
 
 ## 작업 기록
 - 2026-12-30 시작 / PR #20 / 머지 커밋 해시는 머지 후 decisions.md에 기록(D-348 방식)
