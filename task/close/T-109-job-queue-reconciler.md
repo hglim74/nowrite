@@ -23,10 +23,10 @@ branch: feat/T-109-job-queue-reconciler
   - 테스트 헬퍼(`drainJobs`·`runJobStep`·`spawn-worker.ts`)는 T-111
 
 ## 완료 조건
-- [ ] 통합 테스트: 워커 SIGKILL 후 `running` 작업이 (타임아웃+180초) 안에 종료 상태(FakeClock)
-- [ ] 통합 테스트: `FLUSHALL` 후 `queued` 120초 안 재등록
+- [x] 통합 테스트: 워커 SIGKILL 후 `running` 작업이 (타임아웃+180초) 안에 종료 상태(FakeClock)
+- [x] 통합 테스트: `FLUSHALL` 후 `queued` 120초 안 재등록
 - [x] 통합 테스트: 취소 API 202 + `job.failed(status=canceled)`
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.1 T-109, 4.4 P-2
@@ -39,3 +39,4 @@ branch: feat/T-109-job-queue-reconciler
 ## 작업 기록
 - 2027-01-01 시작 / PR #번호 / 머지 커밋 해시
 - 2027-01-01 A 단계(재계획 Step 5): payload 스키마, `createJobRow`·`dispatchJobs`, jobs 행 전이 헬퍼, `QueuePort`·`Clock` 주입, J-01~J-03 라우트·서비스와 계약 테스트(D-692·D-693). 취소 API 202 + `job.failed(status=canceled)` 통합 테스트는 `tests/integration/api/jobs.contract.test.ts`. 남은 것: reconciler·SIGKILL·`FLUSHALL` 회복(B 단계).
+- 2027-01-01 B 단계(재계획 Step 6): reconciler(`src/server/jobs/reconciler.ts`, 60초 재등록·타임아웃 처리)를 워커에 연결(D-694). SIGKILL·`FLUSHALL` 회복 통합 테스트는 `tests/integration/chaos/worker-kill.test.ts`·`redis-flush.test.ts`(FakeClock, D-695). 닫으면서 T-203·T-111·T-110·T-209를 `open/`으로 옮겼다.
