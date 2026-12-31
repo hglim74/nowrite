@@ -1,5 +1,23 @@
 // episode 도메인 공개 API(01 3.3 no-cross-module-internals). 모듈 밖에서는 이 파일로만 import한다.
 export {
+  // document의 같은 개념과 구분되도록 모듈 밖 이름에 EPISODE를 붙인다.
+  ALLOWED_STATUSES as EPISODE_ALLOWED_STATUSES,
+  isEpisodeEventAllowed,
+  MAX_EPISODE_BODY_CHARS,
+  planEpisodeRows,
+  TERMINAL_EPISODE_STATUSES,
+  transitionEpisode,
+  USER_EVENT_TYPES as USER_EPISODE_EVENT_TYPES,
+  type EpisodeEffect,
+  type EpisodeEvent,
+  type EpisodeEventType,
+  type EpisodeGenerationMode,
+  type EpisodeGuardContext,
+  type EpisodeStateSnapshot,
+  type EpisodeTransition,
+  type EpisodeTransitionResult,
+} from './state-machine';
+export {
   beatViolations,
   checkBeatsGuard,
   MAX_BEATS,
