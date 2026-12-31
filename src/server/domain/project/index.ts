@@ -5,6 +5,8 @@ import type { CreateProjectBody, ListProjectsQuery, UpdateProjectBody } from './
 import { getProjectService, type ProjectSettingsChangedHook } from './service';
 
 export { registerInputFilterJob, type InputFilterTarget } from './input-filter';
+export { lockProjectForChange, touchProject } from './lock';
+export type { ProjectRow } from './repository';
 export {
   createProjectService,
   defaultProjectTitle,

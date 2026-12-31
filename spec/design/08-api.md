@@ -392,7 +392,7 @@ export const GenerateDocumentBody = z.discriminatedUnion('mode', [
 
 **D-04 `PUT …/documents/{docType}/content`** (TD-05 `human_edit_saved`)
 - 요청: `z.strictObject({ content: z.string().max(200000), baseVersionId: z.uuid().optional() })`
-- 응답 200: `{ changed: true, document: DocumentSummary, version: { id, versionNo } }` 또는 `{ changed: false, document }`(D-53)
+- 응답 200: `{ changed: true, document: DocumentSummary, version: { id, versionNo }, structureWarnings: [{ code, section?, message }] }` 또는 `{ changed: false, document }`(D-53). `structureWarnings`는 새 버전의 FR-110 구조 검사 결과다(03 FR-124 "저장 응답에 구조 검사 경고 포함", D-716)
 - 가드: 404 → 409 `PROJECT_ARCHIVED` → `G-NOJOB` 409 `JOB_ALREADY_RUNNING` → 409 `VERSION_CONFLICT` → 길이 400 `VALIDATION_ERROR`
 - 비고: 허용 상태 `draft`/`in_review`/`approved`/`blocked`/`stale`. `copyright_check`는 검사 작업이 활성이므로 `G-NOJOB`에서 걸린다(02 2.3).
 
