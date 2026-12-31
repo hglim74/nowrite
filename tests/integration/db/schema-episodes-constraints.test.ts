@@ -363,7 +363,16 @@ const setBeatsStatus = (
     [episodeId, beatsId, status],
   );
 
-const insertSummary = (
+// job_id FK는 T-104가 붙였다(D-435). 회차를 대상으로 한 queued 요약 작업 하나를 만든다.
+const insertSummaryJob = (client: Client, f: Fixture, episodeId: string): Promise<string> =>
+  insertOne(
+    client,
+    `insert into jobs (id, owner_id, project_id, type, queue, target_type, target_id, payload)
+     values (gen_random_uuid(), $1, $2, 'episode_summary', 'maintenance', 'episode', $3, '{}')`,
+    [f.userId, f.projectId, episodeId],
+  );
+
+const insertSummary = async (
   client: Client,
   f: Fixture,
   chain: EpisodeChain,
@@ -374,8 +383,16 @@ const insertSummary = (
     client,
     `insert into episode_summaries (id, owner_id, project_id, episode_id, episode_number,
        episode_version_id, headline, summary, state_delta, model, job_id)
-     values (gen_random_uuid(), $1, $2, $3, $4, $5, '한 줄', $6, '{}', 'fake', gen_random_uuid())`,
-    [f.userId, f.projectId, chain.episodeId, number, chain.versionId, summary],
+     values (gen_random_uuid(), $1, $2, $3, $4, $5, '한 줄', $6, '{}', 'fake', $7)`,
+    [
+      f.userId,
+      f.projectId,
+      chain.episodeId,
+      number,
+      chain.versionId,
+      summary,
+      await insertSummaryJob(client, f, chain.episodeId),
+    ],
   );
 
 const insertStoryState = (

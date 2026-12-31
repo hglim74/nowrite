@@ -1,9 +1,13 @@
-import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
+import { getTableConfig, PgDialect, type PgTable } from 'drizzle-orm/pg-core';
 import { toSnakeCase } from 'drizzle-orm/casing';
 import { describe, expect, it } from 'vitest';
 
 import {
+  approvals,
   consistencyCheckResults,
+  copyrightFindings,
+  copyrightReports,
+  copyrightSettingsHistory,
   dictionaryEntries,
   documentChunks,
   documents,
@@ -13,10 +17,16 @@ import {
   episodes,
   episodeSummaries,
   episodeVersions,
+  jobs,
+  planRevisions,
   projects,
   projectSettingsRevisions,
+  properNounSearchCache,
+  reviewLogExports,
   sessions,
   storyStates,
+  textIndexSources,
+  textShingles,
   users,
 } from '@/db/schema';
 
@@ -38,6 +48,16 @@ const TABLES: Record<string, PgTable> = {
   consistency_check_results: consistencyCheckResults,
   episode_summaries: episodeSummaries,
   story_states: storyStates,
+  plan_revisions: planRevisions,
+  approvals,
+  copyright_reports: copyrightReports,
+  copyright_findings: copyrightFindings,
+  copyright_settings_history: copyrightSettingsHistory,
+  text_index_sources: textIndexSources,
+  text_shingles: textShingles,
+  proper_noun_search_cache: properNounSearchCache,
+  jobs,
+  review_log_exports: reviewLogExports,
 };
 
 // T-103 테이블(07 5.9~5.15)
@@ -49,6 +69,20 @@ const T103 = [
   'consistency_check_results',
   'episode_summaries',
   'story_states',
+];
+
+// T-104 테이블(07 5.16~5.25)
+const T104 = [
+  'plan_revisions',
+  'approvals',
+  'copyright_reports',
+  'copyright_findings',
+  'copyright_settings_history',
+  'text_index_sources',
+  'text_shingles',
+  'proper_noun_search_cache',
+  'jobs',
+  'review_log_exports',
 ];
 
 // T-104 테이블로 가는 유예 FK 컬럼(D-435). T-104가 붙이는 FK만 허용한다.
@@ -66,6 +100,8 @@ const DEFERRED_FK_COLUMNS: Record<string, { column: string; foreignTable: string
 // 07 본문이 테이블 이름과 다른 접두를 쓰는 인덱스 이름(07 5.13 consistency_results_*, D-444)
 const NAME_PREFIX: Record<string, string> = {
   consistency_check_results: 'consistency_(check_)?results',
+  // 07 5.23 proper_noun_cache_*(D-548)
+  proper_noun_search_cache: 'proper_noun_(search_)?cache',
 };
 
 // users·sessions를 뺀 도메인 테이블(NFR-901)
@@ -106,7 +142,7 @@ describe('T-102 Drizzle 스키마 정의', () => {
     expect(ownerColumn?.notNull).toBe(true);
   });
 
-  it('T-102 07 1.4 sessions.user_id만 CASCADE, 나머지 FK는 RESTRICT', () => {
+  it('T-104 07 1.4 sessions.user_id·text_shingles.source_version_id만 CASCADE, 나머지 FK는 RESTRICT(D-550)', () => {
     const fks = Object.values(TABLES).flatMap((table) =>
       foreignKeysOf(table).map((fk) => ({ table: getTableConfig(table).name, ...fk })),
     );
@@ -117,6 +153,13 @@ describe('T-102 Drizzle 스키마 정의', () => {
         columns: ['user_id'],
         foreignTable: 'users',
         foreignColumns: ['id'],
+        onDelete: 'cascade',
+      },
+      {
+        table: 'text_shingles',
+        columns: ['source_version_id'],
+        foreignTable: 'text_index_sources',
+        foreignColumns: ['source_version_id'],
         onDelete: 'cascade',
       },
     ]);
@@ -211,4 +254,83 @@ describe('T-103 Drizzle 스키마 정의', () => {
       expect(others).toEqual([]);
     },
   );
+});
+
+// D-435·D-409 유예 FK 중 Drizzle references()로 붙인 6개(D-543)
+const RESOLVED_FKS: Record<string, string> = {
+  'document_versions.job_id': 'jobs',
+  'episodes.discarded_by_plan_revision_id': 'plan_revisions',
+  'episode_beats_versions.job_id': 'jobs',
+  'episode_versions.job_id': 'jobs',
+  'consistency_check_results.job_id': 'jobs',
+  'episode_summaries.job_id': 'jobs',
+};
+
+// 파일 순환을 피해 0004 custom 마이그레이션이 FK를 붙이는 컬럼(D-543)
+const CUSTOM_SQL_FK_COLUMNS = [
+  'projects.input_filter_dismissed_report_id',
+  'documents.stale_source_plan_revision_id',
+];
+
+describe('T-104 Drizzle 스키마 정의', () => {
+  it('T-104 07 5.16~5.25 테이블 10개가 모두 정의됨', () => {
+    expect(T104).toHaveLength(10);
+    for (const name of T104) expect(getTableConfig(TABLES[name]!).name).toBe(name);
+  });
+
+  it('FR-440 text_shingles 복합 PK (source_version_id, normalized_offset), created_at 없음', () => {
+    const config = getTableConfig(textShingles);
+    expect(
+      config.primaryKeys.map((pk) => ({
+        name: pk.getName(),
+        columns: pk.columns.map((c) => toSnakeCase(c.name)),
+      })),
+    ).toEqual([
+      { name: 'text_shingles_pkey', columns: ['source_version_id', 'normalized_offset'] },
+    ]);
+    const columns = config.columns.map((c) => toSnakeCase(c.name));
+    expect(columns).not.toContain('created_at');
+    expect(config.columns.find((c) => c.name === 'hash')?.columnType).toBe('PgBigInt64');
+  });
+
+  it.each(Object.entries(RESOLVED_FKS))(
+    'NFR-901 D-435 유예 FK %s가 %s(id)를 RESTRICT로 가리킴',
+    (key, foreignTable) => {
+      const [tableName, column] = key.split('.') as [string, string];
+      const fks = foreignKeysOf(TABLES[tableName]!).filter(
+        (fk) => fk.columns.length === 1 && fk.columns[0] === column,
+      );
+      expect(fks).toEqual([
+        { columns: [column], foreignTable, foreignColumns: ['id'], onDelete: 'restrict' },
+      ]);
+    },
+  );
+
+  it.each(CUSTOM_SQL_FK_COLUMNS)(
+    'NFR-901 D-543 순환 FK 컬럼 %s에는 Drizzle FK가 없음(0004가 붙인다)',
+    (key) => {
+      const [tableName, column] = key.split('.') as [string, string];
+      const table = TABLES[tableName]!;
+      const def = getTableConfig(table).columns.find((c) => toSnakeCase(c.name) === column);
+      expect(def?.columnType).toBe('PgUUID');
+      expect(foreignKeysOf(table).filter((fk) => fk.columns.includes(column))).toEqual([]);
+    },
+  );
+
+  it('FR-470 jobs_active_target_uq가 활성 상태·대상 type 부분 유일 인덱스(D-96)', () => {
+    const index = getTableConfig(jobs).indexes.find(
+      (i) => i.config.name === 'jobs_active_target_uq',
+    );
+    expect(index?.config.unique).toBe(true);
+    expect(index?.config.columns.map((c) => toSnakeCase((c as { name: string }).name))).toEqual([
+      'target_type',
+      'target_id',
+    ]);
+    const where = new PgDialect({ casing: 'snake_case' }).sqlToQuery(index!.config.where!).sql;
+    expect(where).toMatch(/"status" IN \('queued','running'\)/);
+    expect(where).toMatch(
+      /"type" IN \('document_generation','beat_generation','episode_generation','copyright_check','plan_revision'\)/,
+    );
+    expect(where).not.toContain('consistency_check');
+  });
 });

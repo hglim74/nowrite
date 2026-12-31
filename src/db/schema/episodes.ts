@@ -38,6 +38,8 @@ import type {
   LengthAdjustments,
   LengthResult,
 } from './json-types';
+import { jobs } from './jobs';
+import { planRevisions } from './plan-revisions';
 import { projects } from './projects';
 
 // 07 5.9. 상태 행(pending만 DELETE 가능, 트리거 episodes_delete_guard는 T-105).
@@ -60,8 +62,8 @@ export const episodes = pgTable(
     lockedAt: ts(),
     resetReason: jsonb().$type<EpisodeResetReason>(),
     discardedAt: ts(),
-    // FK plan_revisions(id) RESTRICT는 T-104가 테이블과 함께 추가한다(D-435)
-    discardedByPlanRevisionId: uuid(),
+    // FK plan_revisions(id) RESTRICT: T-104(D-435)
+    discardedByPlanRevisionId: uuid().references(() => planRevisions.id, { onDelete: 'restrict' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -149,8 +151,8 @@ export const episodeBeatsVersions = pgTable(
     instruction: text(),
     warnings: jsonb().$type<BeatWarning[]>().notNull().default(emptyJsonbArray),
     basisSnapshot: jsonb().$type<BeatsBasisSnapshot>(),
-    // FK jobs(id) RESTRICT는 T-104가 테이블과 함께 추가한다(D-435)
-    jobId: uuid(),
+    // FK jobs(id) RESTRICT: T-104(D-435)
+    jobId: uuid().references(() => jobs.id, { onDelete: 'restrict' }),
     model: text(),
     inputFilterResult: jsonb().$type<InputFilterResult>(),
     createdAt: createdAt(),
@@ -215,8 +217,8 @@ export const episodeVersions = pgTable(
     revertedFromVersionId: uuid().references((): AnyPgColumn => episodeVersions.id, {
       onDelete: 'restrict',
     }),
-    // FK jobs(id) RESTRICT는 T-104가 테이블과 함께 추가한다(D-435)
-    jobId: uuid(),
+    // FK jobs(id) RESTRICT: T-104(D-435)
+    jobId: uuid().references(() => jobs.id, { onDelete: 'restrict' }),
     model: text(),
     inputFilterResult: jsonb().$type<InputFilterResult>(),
     createdAt: createdAt(),
@@ -327,8 +329,10 @@ export const consistencyCheckResults = pgTable(
     episodeVersionId: uuid()
       .notNull()
       .references(() => episodeVersions.id, { onDelete: 'restrict' }),
-    // FK jobs(id) RESTRICT는 T-104가 테이블과 함께 추가한다(D-435)
-    jobId: uuid().notNull(),
+    // FK jobs(id) RESTRICT: T-104(D-435)
+    jobId: uuid()
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'restrict' }),
     status: consistencyStatusEnum().notNull(),
     // 심각도별 지적 수(저장된 지적 기준)
     countHigh: integer().notNull().default(0),

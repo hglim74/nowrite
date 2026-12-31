@@ -17,6 +17,7 @@ import { createdAt, emptyJsonbArray, emptyJsonbObject, emptyTextArray } from './
 import { documentVersions } from './documents';
 import { characterRoleEnum, dictionaryEntryKindEnum, documentTypeEnum } from './enums';
 import { episodes, episodeVersions } from './episodes';
+import { jobs } from './jobs';
 import type {
   DictionaryAttributes,
   StateDelta,
@@ -101,8 +102,10 @@ export const episodeSummaries = pgTable(
     summary: text().notNull(),
     stateDelta: jsonb().$type<StateDelta>().notNull(),
     model: text().notNull(),
-    // FK jobs(id) RESTRICT는 T-104가 테이블과 함께 추가한다(D-435)
-    jobId: uuid().notNull(),
+    // FK jobs(id) RESTRICT: T-104(D-435)
+    jobId: uuid()
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'restrict' }),
     createdAt: createdAt(),
   },
   (t) => [

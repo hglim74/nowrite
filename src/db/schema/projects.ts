@@ -25,7 +25,7 @@ export const projects = pgTable(
     copyrightTextWarnChars: integer().notNull(),
     copyrightTextBlockChars: integer().notNull(),
     settingsRev: integer().notNull().default(1),
-    // FK copyright_reports(id) RESTRICT는 T-104가 테이블과 함께 추가한다(07 1.4, D-409)
+    // FK copyright_reports(id) RESTRICT는 0004 custom 마이그레이션이 붙인다(07 1.4, D-543, 파일 순환 회피)
     inputFilterDismissedReportId: uuid(),
     archivedAt: ts(),
     createdAt: createdAt(),
