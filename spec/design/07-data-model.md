@@ -44,7 +44,7 @@
 - `CASCADE`는 2곳뿐이다: `sessions.user_id → users`(세션은 계정에 종속), `text_shingles.source_version_id → text_index_sources`(파생 색인 교체). `copyright_findings → copyright_reports` 등 증빙 테이블은 부모가 삭제 불가이므로 RESTRICT다.
 - `episodes`의 `pending` 행 삭제(TE-20)는 그 행을 참조하는 행이 없을 때만 성공한다. `pending` 회차는 버전·보고서·승인이 없고, `jobs`는 다형 참조(FK 없음, 5.24)라 삭제를 막지 않는다. 다른 상태 회차를 지우려 하면 트리거(9.3)가 먼저 거절한다.
 - `projects.input_filter_dismissed_report_id → copyright_reports`(D-156)는 `copyright_reports.project_id → projects`와 서로 참조하지만, 숨기기 컬럼이 NULL 허용이고 두 테이블 모두 물리 삭제가 없으므로(1.3) 다른 FK와 같이 RESTRICT다. 마이그레이션에서는 두 테이블을 만든 뒤 이 FK를 추가한다.
-- 아직 없는 테이블로 가는 FK는 대상 테이블을 만드는 작업이 추가한다(D-409). T-102(`0001_init_schema`)는 `projects.input_filter_dismissed_report_id`(→ `copyright_reports`), `documents.stale_source_plan_revision_id`(→ `plan_revisions`), `document_versions.job_id`(→ `jobs`)를 FK 없는 nullable `uuid`로 만들고, T-104 마이그레이션이 세 FK(RESTRICT)를 `ALTER TABLE … ADD CONSTRAINT`로 붙인다. T-103(`0002_episodes_schema`)도 같은 방식으로 `episodes.discarded_by_plan_revision_id`(→ `plan_revisions`), `episode_beats_versions.job_id`·`episode_versions.job_id`·`consistency_check_results.job_id`·`episode_summaries.job_id`(→ `jobs`)를 FK 없는 `uuid`로 만들고(NULL 여부는 5.x 표 그대로라 `consistency_check_results.job_id`·`episode_summaries.job_id`는 NOT NULL), T-104가 다섯 FK(RESTRICT)를 붙인다(D-435).
+- 아직 없는 테이블로 가는 FK는 대상 테이블을 만드는 작업이 추가한다(D-409). T-102(`0001_init_schema`)는 `projects.input_filter_dismissed_report_id`(→ `copyright_reports`), `documents.stale_source_plan_revision_id`(→ `plan_revisions`), `document_versions.job_id`(→ `jobs`)를 FK 없는 nullable `uuid`로 만들고, T-104 마이그레이션이 세 FK(RESTRICT)를 `ALTER TABLE … ADD CONSTRAINT`로 붙인다. T-103(`0002_episodes_schema`)도 같은 방식으로 `episodes.discarded_by_plan_revision_id`(→ `plan_revisions`), `episode_beats_versions.job_id`·`episode_versions.job_id`·`consistency_check_results.job_id`·`episode_summaries.job_id`(→ `jobs`)를 FK 없는 `uuid`로 만들고(NULL 여부는 5.x 표 그대로라 `consistency_check_results.job_id`·`episode_summaries.job_id`는 NOT NULL), T-104가 다섯 FK(RESTRICT)를 붙인다(D-435). T-104는 8개 중 순환이 없는 6개를 Drizzle `references()`로 두어 generate 마이그레이션 `0003_copyright_jobs_schema.sql`이 붙이고, 파일 순환을 만드는 2개(`projects.input_filter_dismissed_report_id`, `documents.stale_source_plan_revision_id`)는 Drizzle 컬럼을 FK 없는 `uuid`로 둔 채 custom 마이그레이션 `0004_copyright_jobs_extras.sql`이 `ALTER TABLE … ADD CONSTRAINT projects_input_filter_dismissed_report_fk`·`documents_stale_source_plan_revision_fk`(RESTRICT)로 붙인다(12.2·12.3, D-543).
 - `ON UPDATE`는 지정하지 않는다(PK는 바뀌지 않는다).
 
 ### 1.5 필요한 PostgreSQL 확장
@@ -359,7 +359,7 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 | `copyright_text_warn_chars` | integer | N | — | 20~200. 생성 시 `COPYRIGHT_TEXT_WARN_CHARS`(기본 20) |
 | `copyright_text_block_chars` | integer | N | — | 21~1,000, > warn. 생성 시 `COPYRIGHT_TEXT_BLOCK_CHARS`(기본 50) |
 | `settings_rev` | integer | N | 1 | ① 입력 설정(장르 템플릿·키워드·금지 요소·기획 메모) 리비전(D-58) |
-| `input_filter_dismissed_report_id` | uuid | Y | null | FK `copyright_reports(id)` RESTRICT(T-104가 추가, 1.4·D-409). 입력 필터 경고 숨기기(P-09, D-156): 사용자가 [이 결과 숨기기]를 누른 `project_input` 보고서 ID(06 FR-412). null = 숨기지 않음 |
+| `input_filter_dismissed_report_id` | uuid | Y | null | FK `copyright_reports(id)` RESTRICT(T-104 custom 마이그레이션 `0004`가 추가, 1.4·D-409·D-543). 입력 필터 경고 숨기기(P-09, D-156): 사용자가 [이 결과 숨기기]를 누른 `project_input` 보고서 ID(06 FR-412). null = 숨기지 않음 |
 | `archived_at` | timestamptz | Y | null | 보관 시각(D-51). null = 진행 중 |
 | `created_at` | timestamptz | N | `now()` | |
 | `updated_at` | timestamptz | N | `now()` | 프로젝트 행을 잠그는 모든 상태 변경 트랜잭션에서 갱신(03 FR-104) |
@@ -414,7 +414,7 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 | `check_entry` | `document_status` | Y | null | 검사 진입 전 상태(`draft`/`stale`) |
 | `stale_reason` | `stale_reason` | Y | null | TD-13~15에서 기록, TD-11에서 null |
 | `stale_source_document_type` | `document_type` | Y | null | `stale_reason = upstream_changed`일 때 원인 문서 type |
-| `stale_source_plan_revision_id` | uuid | Y | null | `stale_reason = plan_revision`일 때. FK `plan_revisions(id)` RESTRICT(T-104가 추가, 1.4·D-409) |
+| `stale_source_plan_revision_id` | uuid | Y | null | `stale_reason = plan_revision`일 때. FK `plan_revisions(id)` RESTRICT(T-104 custom 마이그레이션 `0004`가 추가, 1.4·D-409·D-543) |
 | `created_at` | timestamptz | N | `now()` | |
 | `updated_at` | timestamptz | N | `now()` | |
 
@@ -758,12 +758,13 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
   - `plan_revisions_project_idx(project_id, created_at DESC)`(이력 목록 05 FR-351)
   - `plan_revisions_latest_approved_idx(project_id, approved_at DESC) WHERE status = 'approved'`(되돌리기 대상 05 FR-360)
 - CHECK:
-  - `old_total BETWEEN 1 AND 500 AND new_total BETWEEN 1 AND 500 AND old_total <> new_total`
-  - `kind = CASE WHEN new_total > old_total THEN 'extend' ELSE 'shrink' END`
-  - `new_total >= locked_count_at_request`, `locked_count_at_approval IS NULL OR new_total >= locked_count_at_approval`
-  - `(status = 'approved') = (approved_at IS NOT NULL)`, `(status = 'rejected') = (rejected_at IS NOT NULL)`, `(status = 'failed') = (failed_at IS NOT NULL AND failure IS NOT NULL)`
-  - `status = 'generating' OR status = 'failed' OR diff IS NOT NULL`
-  - `reverts_revision_id IS NULL OR job_id IS NULL`
+  - `plan_revisions_totals_ck`: `old_total BETWEEN 1 AND 500 AND new_total BETWEEN 1 AND 500 AND old_total <> new_total`
+  - `plan_revisions_kind_ck`: `kind = CASE WHEN new_total > old_total THEN 'extend'::plan_revision_kind ELSE 'shrink'::plan_revision_kind END`
+  - `plan_revisions_locked_request_ck`: `new_total >= locked_count_at_request`, `plan_revisions_locked_approval_ck`: `locked_count_at_approval IS NULL OR new_total >= locked_count_at_approval`
+  - `plan_revisions_approved_ck`: `(status = 'approved') = (approved_at IS NOT NULL)`, `plan_revisions_rejected_ck`: `(status = 'rejected') = (rejected_at IS NOT NULL)`, `plan_revisions_failed_ck`: `(status = 'failed') = (failed_at IS NOT NULL AND failure IS NOT NULL)`
+  - `plan_revisions_diff_ck`: `status = 'generating' OR status = 'failed' OR diff IS NOT NULL`
+  - `plan_revisions_revert_job_ck`: `reverts_revision_id IS NULL OR job_id IS NULL`
+  - `plan_revisions_instruction_len_ck`: `char_length(instruction) <= 2000`(설명 열 상한, D-412·D-546)
 - 트리거: `plan_revisions_guard`(9.2).
 
 ### 5.17 `approvals`
@@ -790,12 +791,12 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 - 03 인계의 `Approval.version_id`는 대상별 FK 3개(`document_version_id`·`episode_beats_version_id`·`episode_version_id`)로 둔다. API는 `versionId` 하나로 합친다.
 - 키·인덱스: `approvals_project_idx(project_id, created_at DESC)`(검토 기록 승인 이력), `approvals_document_idx(document_id, created_at DESC)`(03 FR-132), `approvals_report_idx(copyright_report_id)`(보고서 → 승인 결합), `approvals_episode_lock_uq UNIQUE(episode_id) WHERE target_type = 'episode'`(확정은 1회), `approvals_plan_revision_uq UNIQUE(plan_revision_id) WHERE target_type = 'plan_revision'`(조정과 1:1, 05 FR-350).
 - CHECK(02 6.4 표를 그대로 옮김):
-  - `target_type <> 'document' OR (decision IN ('approve','request_changes') AND document_id IS NOT NULL AND document_version_id IS NOT NULL AND episode_id IS NULL AND plan_revision_id IS NULL)`
-  - `target_type <> 'document' OR decision <> 'approve' OR copyright_report_id IS NOT NULL`
-  - `target_type <> 'episode_beats' OR (decision = 'approve' AND episode_id IS NOT NULL AND episode_beats_version_id IS NOT NULL AND copyright_report_id IS NULL)`
-  - `target_type <> 'episode' OR (decision = 'approve' AND episode_id IS NOT NULL AND episode_version_id IS NOT NULL AND copyright_report_id IS NOT NULL)`
-  - `target_type <> 'plan_revision' OR (decision IN ('approve','reject') AND plan_revision_id IS NOT NULL AND copyright_report_id IS NULL)`
-  - `reason IS NULL OR char_length(reason) BETWEEN 1 AND 2000`
+  - `approvals_document_ck`: `target_type <> 'document' OR (decision IN ('approve','request_changes') AND document_id IS NOT NULL AND document_version_id IS NOT NULL AND episode_id IS NULL AND plan_revision_id IS NULL)`
+  - `approvals_document_report_ck`: `target_type <> 'document' OR decision <> 'approve' OR copyright_report_id IS NOT NULL`
+  - `approvals_episode_beats_ck`: `target_type <> 'episode_beats' OR (decision = 'approve' AND episode_id IS NOT NULL AND episode_beats_version_id IS NOT NULL AND copyright_report_id IS NULL)`
+  - `approvals_episode_ck`: `target_type <> 'episode' OR (decision = 'approve' AND episode_id IS NOT NULL AND episode_version_id IS NOT NULL AND copyright_report_id IS NOT NULL)`
+  - `approvals_plan_revision_ck`: `target_type <> 'plan_revision' OR (decision IN ('approve','reject') AND plan_revision_id IS NOT NULL AND copyright_report_id IS NULL)`
+  - `approvals_reason_len_ck`: `reason IS NULL OR char_length(reason) BETWEEN 1 AND 2000`
 - 트리거: `forbid_update_delete`, `approvals_gate_check`(BEFORE INSERT, 9.4).
 
 ### 5.18 `copyright_reports`
@@ -842,12 +843,13 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
   - `copyright_reports_input_idx(project_settings_revision_id, created_at DESC) WHERE target_type = 'project_input'`
   - 해시 체인: `copyright_reports_report_hash_uq UNIQUE(report_hash)`, `copyright_reports_chain_head_uq UNIQUE(project_id) WHERE prev_report_hash IS NULL`(프로젝트당 첫 보고서 1개), `copyright_reports_chain_prev_uq UNIQUE(prev_report_hash) WHERE prev_report_hash IS NOT NULL`(체인 분기 금지)
 - CHECK:
-  - `target_type <> 'document' OR (document_id IS NOT NULL AND document_type IS NOT NULL AND document_version_id IS NOT NULL AND episode_id IS NULL AND project_settings_revision_id IS NULL)`
-  - `target_type <> 'episode' OR (episode_id IS NOT NULL AND episode_number IS NOT NULL AND episode_version_id IS NOT NULL AND document_id IS NULL AND project_settings_revision_id IS NULL)`
-  - `target_type <> 'project_input' OR (project_settings_revision_id IS NOT NULL AND document_id IS NULL AND episode_id IS NULL)`
-  - `jsonb_typeof(items) = 'array' AND jsonb_array_length(items) = 6`
-  - `check_completed_at >= check_started_at`, `duration_ms >= 0`
-  - `verdict <> 'block' OR finding_count_block >= 1`
+  - `copyright_reports_document_ck`: `target_type <> 'document' OR (document_id IS NOT NULL AND document_type IS NOT NULL AND document_version_id IS NOT NULL AND episode_id IS NULL AND project_settings_revision_id IS NULL)`
+  - `copyright_reports_episode_ck`: `target_type <> 'episode' OR (episode_id IS NOT NULL AND episode_number IS NOT NULL AND episode_version_id IS NOT NULL AND document_id IS NULL AND project_settings_revision_id IS NULL)`
+  - `copyright_reports_project_input_ck`: `target_type <> 'project_input' OR (project_settings_revision_id IS NOT NULL AND document_id IS NULL AND episode_id IS NULL)`
+  - `copyright_reports_items_ck`: `jsonb_typeof(items) = 'array' AND jsonb_array_length(items) = 6`
+  - `copyright_reports_check_time_ck`: `check_completed_at >= check_started_at`, `copyright_reports_duration_ck`: `duration_ms >= 0`
+  - `copyright_reports_block_count_ck`: `verdict <> 'block' OR finding_count_block >= 1`
+  - `copyright_reports_content_hash_ck`: `content_hash ~ '^[0-9a-f]{64}$'`, `copyright_reports_report_hash_ck`: `report_hash ~ '^[0-9a-f]{64}$'`, `copyright_reports_prev_report_hash_ck`: `prev_report_hash ~ '^[0-9a-f]{64}$'`(NULL이면 통과)(1.1 해시 규칙, D-412·D-546)
 - 트리거: `forbid_update_delete`.
 
 ### 5.19 `copyright_findings`
@@ -875,7 +877,7 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 | `created_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `copyright_findings_report_uq UNIQUE(report_id, ordinal)`, `copyright_findings_project_item_idx(project_id, item_code, verdict)`.
-- CHECK: `(span_start IS NULL) = (span_end IS NULL)`, `span_start IS NULL OR span_end > span_start`, `unlocated = (span_start IS NULL)`, `char_length(excerpt) <= 200`, `char_length(evidence) BETWEEN 1 AND 1000`, `occurrences >= 1`.
+- CHECK: `copyright_findings_span_pair_ck`: `(span_start IS NULL) = (span_end IS NULL)`, `copyright_findings_span_order_ck`: `span_start IS NULL OR span_end > span_start`, `copyright_findings_unlocated_ck`: `unlocated = (span_start IS NULL)`, `copyright_findings_excerpt_len_ck`: `char_length(excerpt) <= 200`, `copyright_findings_evidence_len_ck`: `char_length(evidence) BETWEEN 1 AND 1000`, `copyright_findings_occurrences_ck`: `occurrences >= 1`.
 - 트리거: `forbid_update_delete`.
 
 ### 5.20 `copyright_settings_history`
@@ -893,7 +895,7 @@ CHECK 목록은 제약 이름 `<table>_<요약>_ck`와 식을 함께 적는다. 
 | `created_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `copyright_settings_history_project_idx(project_id, changed_at DESC)`.
-- CHECK: `warn_after BETWEEN 20 AND 200 AND block_after BETWEEN 21 AND 1000 AND warn_after < block_after`, `(warn_before, block_before) <> (warn_after, block_after)`.
+- CHECK: `copyright_settings_history_after_range_ck`: `warn_after BETWEEN 20 AND 200 AND block_after BETWEEN 21 AND 1000 AND warn_after < block_after`, `copyright_settings_history_changed_ck`: `(warn_before, block_before) <> (warn_after, block_after)`(PG는 `warn_before <> warn_after OR block_before <> block_after`로 펼쳐 저장한다. 네 컬럼이 NOT NULL이라 의미가 같다, D-562).
 - 트리거: `forbid_update_delete`.
 
 ### 5.21 `text_index_sources`
@@ -913,7 +915,7 @@ shingle 색인에 들어간 출처 버전 목록(06 FR-440). 파생 색인. 코�
 | `created_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: PK `(source_version_id)`, `text_index_sources_owner_idx(owner_id, project_id, source_type)`, `text_index_sources_document_idx(document_id)`.
-- CHECK: `(source_type = 'document') = (document_id IS NOT NULL)`, `(source_type = 'episode') = (episode_id IS NOT NULL)`.
+- CHECK: `text_index_sources_document_ck`: `(source_type = 'document') = (document_id IS NOT NULL)`, `text_index_sources_episode_ck`: `(source_type = 'episode') = (episode_id IS NOT NULL)`.
 - 갱신 규칙: `text_index` 작업이 새 승인본(또는 확정본)을 INSERT하고, 문서면 같은 트랜잭션에서 `DELETE FROM text_index_sources WHERE document_id = ? AND source_version_id <> ?`(→ shingle CASCADE).
 
 ### 5.22 `text_shingles`
@@ -929,7 +931,8 @@ shingle 색인에 들어간 출처 버전 목록(06 FR-440). 파생 색인. 코�
 | `hash` | bigint | N | — | xxHash64 값을 signed 64비트로 재해석해 저장(D-99) |
 
 - `created_at`이 없는 이유: 파생 행이고 `text_index_sources.indexed_at`이 같은 정보를 가진다(1.1 공통 컬럼 예외, D-99).
-- 키·인덱스: PK `(source_version_id, normalized_offset)`, `text_shingles_lookup_idx(owner_id, hash) INCLUDE (project_id, source_type, source_version_id, normalized_offset)`(06 FR-441 2단계 조회를 인덱스만으로 처리).
+- 키·인덱스: PK `(source_version_id, normalized_offset)`, `text_shingles_lookup_idx(owner_id, hash) INCLUDE (project_id, source_type, source_version_id, normalized_offset)`(06 FR-441 2단계 조회를 인덱스만으로 처리). drizzle-orm index 빌더에 `INCLUDE`가 없어 이 인덱스는 Drizzle 스키마에 두지 않고 custom 마이그레이션 `0004_copyright_jobs_extras.sql`이 만든다(12.3, D-544).
+- FK: `source_version_id → text_index_sources` CASCADE(1.4), `owner_id → users` RESTRICT. `project_id`는 FK를 두지 않는다(파생 대량 행이고 부모 `text_index_sources.project_id`가 FK를 가진다, D-547).
 - 행 수 기준: 출처 1개당 정규화 길이 − 19행. 용량은 11장.
 
 ### 5.23 `proper_noun_search_cache`
@@ -985,10 +988,10 @@ shingle 색인에 들어간 출처 버전 목록(06 FR-440). 파생 색인. 코�
   - `jobs_running_idx(started_at) WHERE status = 'running'`(타임아웃 처리, 02 8장)
   - `jobs_project_created_idx(project_id, created_at DESC)`
 - CHECK:
-  - `queue = CASE WHEN type IN ('document_generation','beat_generation','episode_generation','plan_revision') THEN 'generation'::job_queue WHEN type IN ('copyright_check','consistency_check','input_filter') THEN 'check'::job_queue ELSE 'maintenance'::job_queue END`
-  - 대상 규칙을 같은 CASE 형식으로 1개 CHECK
-  - `(status IN ('succeeded','failed','canceled')) = (finished_at IS NOT NULL)`, `status = 'queued' OR started_at IS NOT NULL OR status = 'canceled'`
-  - `status <> 'failed' OR error IS NOT NULL`
+  - `jobs_queue_ck`: `queue = CASE WHEN type IN ('document_generation','beat_generation','episode_generation','plan_revision') THEN 'generation'::job_queue WHEN type IN ('copyright_check','consistency_check','input_filter') THEN 'check'::job_queue ELSE 'maintenance'::job_queue END`
+  - `jobs_target_ck`: 대상 규칙을 같은 CASE 형식으로 1개 CHECK(`CASE WHEN type = 'document_generation' THEN target_type = 'document' WHEN … ELSE false END`, D-555)
+  - `jobs_finished_ck`: `(status IN ('succeeded','failed','canceled')) = (finished_at IS NOT NULL)`, `jobs_started_ck`: `status = 'queued' OR started_at IS NOT NULL OR status = 'canceled'`
+  - `jobs_error_ck`: `status <> 'failed' OR error IS NOT NULL`
 - `usage` 형식(09 11.2가 원본):
   ```json
   {
@@ -1034,7 +1037,7 @@ shingle 색인에 들어간 출처 버전 목록(06 FR-440). 파생 색인. 코�
 | `updated_at` | timestamptz | N | `now()` | |
 
 - 키·인덱스: `review_log_exports_project_idx(project_id, created_at DESC)`, `review_log_exports_expiry_idx(expires_at) WHERE file_deleted_at IS NULL`.
-- CHECK: `(status = 'ready') = (file_path IS NOT NULL AND sha256 IS NOT NULL AND completed_at IS NOT NULL AND expires_at IS NOT NULL)`, `bytes IS NULL OR bytes <= 209715200`.
+- CHECK: `review_log_exports_ready_ck`: `(status = 'ready') = (file_path IS NOT NULL AND sha256 IS NOT NULL AND completed_at IS NOT NULL AND expires_at IS NOT NULL)`, `review_log_exports_bytes_ck`: `bytes IS NULL OR bytes <= 209715200`, `review_log_exports_sha256_ck`: `sha256 ~ '^[0-9a-f]{64}$'`(1.1 해시 규칙, D-412·D-546).
 - 다운로드 판정: `status = 'ready' AND now() < expires_at AND file_deleted_at IS NULL` → 200, 만료 → 410 `EXPORT_EXPIRED`.
 
 ---
@@ -1420,7 +1423,8 @@ export const documents = pgTable('documents', {
   checkEntry: documentStatusEnum(),
   staleReason: staleReasonEnum(),
   staleSourceDocumentType: documentTypeEnum(),
-  staleSourcePlanRevisionId: uuid().references((): AnyPgColumn => planRevisions.id, { onDelete: 'restrict' }),
+  // FK plan_revisions(id) RESTRICT는 custom 마이그레이션 0004가 붙인다(파일 순환 회피, 1.4·D-543)
+  staleSourcePlanRevisionId: uuid(),
   createdAt: ts().notNull().defaultNow(),
   updatedAt: ts().notNull().defaultNow(),
 }, (t) => [
@@ -1483,7 +1487,7 @@ export const episodes = pgTable('episodes', { /* 5.9 컬럼 */ }, (t) => [
 ]);
 ```
 - `drizzle.config.ts`: `{ schema: './src/db/schema/index.ts', out: './src/db/migrations', dialect: 'postgresql', casing: 'snake_case', strict: true, verbose: true }`.
-- 순환 참조(`documents` ↔ `document_versions`, `documents` → `plan_revisions` → `document_versions`)는 `AnyPgColumn` 반환 타입 지정과 테이블 config의 `foreignKey()`로 푼다. 파일 간 순환 import는 함수 지연 참조(`() => table.id`)라 런타임 문제가 없다.
+- 같은 파일 안 순환 참조(`documents` ↔ `document_versions`, 자기 참조)는 `AnyPgColumn` 반환 타입 지정과 테이블 config의 `foreignKey()`로 푼다. 스키마 파일 간 순환 import는 `01-architecture` 6장 규칙 3 `no-circular`(`lint:deps` error)가 막으므로 만들지 않는다(D-419). 그래서 파일 순환을 만드는 FK 2개(`documents.stale_source_plan_revision_id → plan_revisions`, `projects.input_filter_dismissed_report_id → copyright_reports`)는 Drizzle 컬럼을 FK 없는 `uuid()`로 두고 custom 마이그레이션(12.3-2 `0004`)의 `ALTER TABLE … ADD CONSTRAINT`로 붙인다(1.4, D-543).
 
 ### 12.3 마이그레이션 규칙
 1. **생성**: 스키마 수정 → `pnpm db:generate` → `src/db/migrations/NNNN_<snake_요약>.sql` 검토 → 커밋(`01-architecture` 7.7). 파일 이름 요약은 영어 snake_case(예 `0003_add_review_log_exports`).
@@ -1491,7 +1495,8 @@ export const episodes = pgTable('episodes', { /* 5.9 컬럼 */ }, (t) => [
    - `0000_extensions.sql`(custom): `CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm;`
    - `0001_init_schema.sql`(generate, T-102): enum 전부와 5.1~5.8 테이블(인덱스·CHECK·FK 포함, 1.4 유예 FK 제외)
    - `0002_episodes_schema.sql`(generate, T-103): 5.9~5.15 테이블(인덱스·CHECK·FK 포함, 1.4 유예 FK 5개 제외)
-   - T-104 테이블: 다음 번호를 generate로 만든다(1.4 유예 FK 8개를 함께 추가)
+   - `0003_copyright_jobs_schema.sql`(generate, T-104): 5.16~5.25 테이블(인덱스·CHECK·FK 포함)과 1.4 유예 FK 중 순환이 없는 6개
+   - `0004_copyright_jobs_extras.sql`(custom, T-104): 파일 순환을 만드는 유예 FK 2개(`projects_input_filter_dismissed_report_fk`·`documents_stale_source_plan_revision_fk`, 12.2)와 `text_shingles_lookup_idx`(`INCLUDE`, 5.22). drizzle-kit은 snapshot끼리 비교하므로 이후 generate가 이 DDL을 지우지 않는다(D-544·D-545)
    - `NNNN_integrity_triggers.sql`(custom, T-105): 9장 함수·트리거 전부. T-105 시점의 다음 번호다(D-410)
 3. **전진 전용**: down 마이그레이션을 만들지 않는다. 되돌리려면 새 마이그레이션을 추가한다. 이미 커밋·적용된 마이그레이션 파일은 고치지 않는다.
 4. **enum 변경**: 값 추가는 `ALTER TYPE … ADD VALUE '<값>'`를 별도 마이그레이션 파일 1개로(같은 트랜잭션에서 새 값을 쓰지 않는다). 상태 enum(4.1)은 02를 먼저 고친다. 값 삭제·이름 변경은 "새 enum 생성 → 컬럼 전환 → 옛 enum 삭제" 2단계(`01-architecture` 7.7 파괴적 변경 규칙).
