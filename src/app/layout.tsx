@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
 import { QueryProvider } from '@/components/providers/query-provider';
@@ -11,7 +12,9 @@ export const metadata: Metadata = {
   description: '웹소설 기획·집필 도구',
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  // nonce CSP는 요청마다 렌더해야 붙으므로 모든 페이지를 동적 렌더로 강제한다(12 5.2, D-631).
+  await connection();
   return (
     <html lang="ko" className="h-full">
       <body className="min-h-full flex flex-col bg-background text-foreground antialiased">
