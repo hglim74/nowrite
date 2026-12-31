@@ -24,10 +24,10 @@ branch: feat/T-204-document-state-machine
   - 회차 상태 머신은 T-401
 
 ## 완료 조건
-- [ ] `tests/unit/document/state-machine.test.ts`: 전이 행마다 1개 이상(행 ID 이름)
-- [ ] stale 전파 단위 테스트(14 4.2) 통과
-- [ ] 해당 파일 커버리지 100/100(D-184)
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] `tests/unit/document/state-machine.test.ts`: 전이 행마다 1개 이상(행 ID 이름)
+- [x] stale 전파 단위 테스트(14 4.2) 통과
+- [x] 해당 파일 커버리지 100/100(D-184)
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.2 T-204, 4.4 P-3
@@ -39,3 +39,4 @@ branch: feat/T-204-document-state-machine
 
 ## 작업 기록
 - 2026-12-31 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-31 로컬 CI 재현(14 9.3 1~10단계): unit 64파일 1348건, integration 14파일 154건, e2e 3건, lint:deps 118모듈·286의존 위반 0, 워커 번들 43.61 KB, 취약점 0, 모두 종료 코드 0(D-628). `eslint-owner-scope` 테스트 hook 제한을 120초로 늘림.
