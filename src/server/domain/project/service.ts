@@ -1,30 +1,45 @@
 import 'server-only';
 
-// 프로젝트 서비스(03 FR-103~105, 08 3.2 P-01~P-03). 앱 기본 인스턴스는 getProjectService()가 처음 부를 때 만든다(D-302).
+// 프로젝트 서비스(03 FR-103~108, 08 3.2 P-01~P-06). 앱 기본 인스턴스는 getProjectService()가 처음 부를 때 만든다(D-302).
 // 문서 6종 요약·집필 게이트는 document 모듈이 만든다(01 3.3: project는 document를 import하지 않는다, D-708).
 import { createHash } from 'node:crypto';
 
 import { uuidv7 } from 'uuidv7';
 
-import { type Db, getDb } from '@/db/client';
-import type { GenreTemplate, JobStatus } from '@/db/schema/enums';
+import { type Db, getDb, type Tx } from '@/db/client';
+import type { DocumentStatus, DocumentType, GenreTemplate, JobStatus } from '@/db/schema/enums';
 import { canonicalJson } from '@/lib/canonical-json';
 import { env } from '@/server/config/env';
-import { NotFoundError, ValidationError } from '@/server/errors';
+import { ConflictError, GateError, NotFoundError, ValidationError } from '@/server/errors';
+import { createProjectEventPublisher, type PublishProjectEvent } from '@/server/events/publisher';
+import type { EventData } from '@/server/events/schemas';
 import { type Logger, logger as defaultLogger } from '@/server/infra/logger';
-import { dispatchJobs, getQueuePort, type QueuePort } from '@/server/jobs/queue';
+import { dispatchJobs, type DispatchRef, getQueuePort, type QueuePort } from '@/server/jobs/queue';
 import { type Clock, systemClock } from '@/server/lib/clock';
 
 import { registerInputFilterJob } from './input-filter';
 import {
+  type EpisodeRowsChange,
+  findArchiveBlockers,
   findProject,
   insertProjectAggregate,
+  insertSettingsRevision,
   listProjectCards,
   loadProjectDerived,
+  lockProject,
+  type ProjectPatch,
   type ProjectRow,
   type ProjectsCursor,
+  resizePendingEpisodes,
+  totalEpisodesChangeAllowed,
+  updateProjectRow,
 } from './repository';
-import { allowedCharRange, type CreateProjectBody, type ListProjectsQuery } from './schemas';
+import {
+  allowedCharRange,
+  type CreateProjectBody,
+  type ListProjectsQuery,
+  type UpdateProjectBody,
+} from './schemas';
 
 // 08 3.2 `Project`에서 문서 6종 요약(`documents`)·`writingGate`를 뺀 부분(D-708).
 export interface ProjectCore {
@@ -84,11 +99,43 @@ export interface CreatedProject {
   inputFilterJobId: string;
 }
 
+// TD-14를 실행한 문서(08 5.3 entity.updated 발행용).
+export interface StaledDocument {
+  id: string;
+  type: DocumentType;
+  prevStatus: DocumentStatus;
+}
+
+export interface SettingsChangeTarget {
+  ownerId: string;
+  projectId: string;
+  settingsRev: number;
+  now: Date;
+}
+
+// ① 입력 설정이 바뀐 P-04 트랜잭션 안에서 부르는 TD-14 실행 지점(03 FR-106, 02 9.3 D-614).
+// 01 3.3에서 project는 document를 import할 수 없으므로 라우트가 document의 구현을 넘긴다(D-711).
+export type ProjectSettingsChangedHook = (
+  tx: Tx,
+  target: SettingsChangeTarget,
+) => Promise<StaledDocument[]>;
+
+export type EpisodeRows = EpisodeRowsChange;
+
+// 08 3.2 P-04 응답에서 `project`를 뺀 부분. `changed`는 08 1.5 D-53(변화 없음 200)이다.
+export interface UpdatedProject {
+  changed: boolean;
+  staleDocuments: DocumentType[];
+  inputFilterJobId: string | null;
+  episodeRows: EpisodeRows;
+}
+
 export interface ProjectServiceDeps {
   db: Db;
   queue: QueuePort;
   clock: Clock;
   logger: Logger;
+  publish: PublishProjectEvent;
   // 생성 시 projects.copyright_text_*_chars에 넣는 전역 기본값(03 FR-102, 07 5.3)
   copyrightTextWarnChars: number;
   copyrightTextBlockChars: number;
@@ -98,7 +145,25 @@ export interface ProjectService {
   createProject(ownerId: string, body: CreateProjectBody): Promise<CreatedProject>;
   listProjects(ownerId: string, query: ListProjectsQuery): Promise<ProjectList>;
   getProject(ownerId: string, projectId: string): Promise<ProjectCore>;
+  updateProject(
+    ownerId: string,
+    projectId: string,
+    body: UpdateProjectBody,
+    onSettingsChanged: ProjectSettingsChangedHook,
+  ): Promise<UpdatedProject>;
+  archiveProject(ownerId: string, projectId: string): Promise<{ changed: boolean }>;
+  unarchiveProject(ownerId: string, projectId: string): Promise<{ changed: boolean }>;
 }
+
+// 03 FR-107 실패 문구
+export const TOTAL_EPISODES_CHANGE_MESSAGE =
+  '④ 전체 구성이 작성된 뒤에는 총 회차 조정 기능으로 변경하세요.';
+
+// 키워드 순서만 바뀌어도 "바뀜"이다(03 FR-106: 순서가 프롬프트에 반영된다).
+const sameList = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((value, i) => value === b[i]);
+
+const NO_EPISODE_ROWS: EpisodeRows = { added: null, deleted: null };
 
 const DOCUMENT_COUNT = 6;
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -175,11 +240,61 @@ export const gateLabelOf = (counts: {
 
 const iso = (value: Date | null): string | null => (value === null ? null : value.toISOString());
 
+// P-04 본문에서 실제로 바뀐 필드만 남긴 패치(03 FR-106 "값이 실제로 바뀐 필드만 영향 판정").
+export function diffProjectSettings(
+  project: ProjectRow,
+  body: UpdateProjectBody,
+  nowMs: number,
+): { patch: Omit<ProjectPatch, 'updatedAt'>; inputChanged: boolean } {
+  const patch: Omit<ProjectPatch, 'updatedAt'> = {};
+  if (body.title !== undefined) {
+    const title = body.title === '' ? defaultProjectTitle(nowMs) : body.title;
+    if (title !== project.title) patch.title = title;
+  }
+  if (body.genreTemplate !== undefined && body.genreTemplate !== project.genreTemplate) {
+    patch.genreTemplate = body.genreTemplate;
+  }
+  if (body.keywords !== undefined && !sameList(body.keywords, project.keywords)) {
+    patch.keywords = body.keywords;
+  }
+  if (
+    body.forbiddenElements !== undefined &&
+    !sameList(body.forbiddenElements, project.forbiddenElements)
+  ) {
+    patch.forbiddenElements = body.forbiddenElements;
+  }
+  if (body.ideaMemo !== undefined && body.ideaMemo !== project.ideaMemo) {
+    patch.ideaMemo = body.ideaMemo;
+  }
+  if (
+    body.charsPerEpisode !== undefined &&
+    (body.charsPerEpisode.min !== project.charsPerEpisodeMin ||
+      body.charsPerEpisode.max !== project.charsPerEpisodeMax)
+  ) {
+    patch.charsPerEpisodeMin = body.charsPerEpisode.min;
+    patch.charsPerEpisodeMax = body.charsPerEpisode.max;
+  }
+  if (body.lengthTolerance !== undefined && body.lengthTolerance !== project.lengthTolerance) {
+    patch.lengthTolerance = body.lengthTolerance;
+  }
+  if (body.totalEpisodes !== undefined && body.totalEpisodes !== project.totalEpisodes) {
+    patch.totalEpisodes = body.totalEpisodes;
+  }
+  // D-58: ① 입력(장르 템플릿·키워드·금지 요소·기획 메모)이 바뀌면 리비전 +1. 제목은 입력 필터 대상이지만 올리지 않는다.
+  const inputChanged =
+    patch.genreTemplate !== undefined ||
+    patch.keywords !== undefined ||
+    patch.forbiddenElements !== undefined ||
+    patch.ideaMemo !== undefined;
+  return { patch, inputChanged };
+}
+
 export function createProjectService({
   db,
   queue,
   clock,
   logger,
+  publish,
   copyrightTextWarnChars,
   copyrightTextBlockChars,
 }: ProjectServiceDeps): ProjectService {
@@ -263,7 +378,167 @@ export function createProjectService({
     );
   }
 
-  return { createProject, listProjects, getProject };
+  // 커밋 후 발행(08 1.4 순서 6, 5.3). 실패는 warn으로 남기고 무시한다(DB가 진실 원천).
+  async function publishSafely(
+    projectId: string,
+    events: EventData<'entity.updated'>[],
+    now: Date,
+  ): Promise<void> {
+    for (const data of events) {
+      try {
+        await publish(projectId, 'entity.updated', data, now);
+      } catch (error) {
+        logger.warn({ event: 'infra.redis_error', projectId, err: error }, 'event publish failed');
+      }
+    }
+  }
+
+  // 08 1.4 순서 1·2: projects FOR UPDATE → 404 → (보관 해제가 아니면) 409 PROJECT_ARCHIVED.
+  async function lockForChange(tx: Tx, ownerId: string, projectId: string, allowArchived = false) {
+    const project = await lockProject(tx, ownerId, projectId);
+    if (project === null) throw new NotFoundError('PROJECT_NOT_FOUND');
+    if (!allowArchived && project.archivedAt !== null) throw new ConflictError('PROJECT_ARCHIVED');
+    return project;
+  }
+
+  async function updateProject(
+    ownerId: string,
+    projectId: string,
+    body: UpdateProjectBody,
+    onSettingsChanged: ProjectSettingsChangedHook,
+  ): Promise<UpdatedProject> {
+    const nowMs = clock.now();
+    const now = new Date(nowMs);
+    const result = await db.transaction(async (tx) => {
+      const project = await lockForChange(tx, ownerId, projectId);
+      if (body.baseSettingsRev !== undefined && body.baseSettingsRev !== project.settingsRev) {
+        throw new ConflictError('VERSION_CONFLICT', {
+          details: { settingsRev: project.settingsRev },
+        });
+      }
+      const { patch, inputChanged } = diffProjectSettings(project, body, nowMs);
+      if (Object.keys(patch).length === 0) {
+        return { changed: false, staled: [], ref: null, episodeRows: NO_EPISODE_ROWS };
+      }
+      // 03 FR-107(D-50): ④⑤에 버전·활성 작업이 없을 때만. 나머지 변경도 함께 거절된다(트랜잭션 롤백).
+      if (
+        patch.totalEpisodes !== undefined &&
+        !(await totalEpisodesChangeAllowed(tx, ownerId, projectId))
+      ) {
+        throw new GateError('TOTAL_EPISODES_CHANGE_NOT_ALLOWED', {
+          message: TOTAL_EPISODES_CHANGE_MESSAGE,
+        });
+      }
+
+      const updated = await updateProjectRow(tx, ownerId, projectId, {
+        ...patch,
+        ...(inputChanged ? { settingsRev: project.settingsRev + 1 } : {}),
+        updatedAt: now,
+      });
+      const episodeRows =
+        patch.totalEpisodes === undefined
+          ? NO_EPISODE_ROWS
+          : await resizePendingEpisodes(tx, ownerId, projectId, patch.totalEpisodes, now);
+
+      let staled: StaledDocument[] = [];
+      let ref: DispatchRef | null = null;
+      if (inputChanged) {
+        const revision = await insertSettingsRevision(tx, updated, projectInputHash(updated), now);
+        staled = await onSettingsChanged(tx, {
+          ownerId,
+          projectId,
+          settingsRev: updated.settingsRev,
+          now,
+        });
+        // D-42·D-58: 커밋 후 input_filter 재등록. 제목만 바뀌면 재등록하지 않는다(07 5.4).
+        ref = await registerInputFilterJob(tx, {
+          ownerId,
+          projectId,
+          settingsRevisionId: revision.id,
+          settingsRev: revision.rev,
+          now,
+        });
+      }
+      return { changed: true, staled, ref, episodeRows };
+    });
+
+    if (result.ref !== null) await dispatchJobs([result.ref], { queue, logger });
+    if (result.changed) {
+      await publishSafely(
+        projectId,
+        [
+          { entityType: 'project', entityId: projectId, cause: { kind: 'user' } },
+          ...result.staled.map((doc) => ({
+            entityType: 'document' as const,
+            entityId: doc.id,
+            docType: doc.type,
+            status: 'stale',
+            prevStatus: doc.prevStatus,
+            transition: 'TD-14',
+            cause: { kind: 'project_settings' as const },
+          })),
+        ],
+        now,
+      );
+    }
+    return {
+      changed: result.changed,
+      staleDocuments: result.staled.map((doc) => doc.type),
+      inputFilterJobId: result.ref?.jobId ?? null,
+      episodeRows: result.episodeRows,
+    };
+  }
+
+  // P-05(03 FR-108, D-51). 이미 보관됨 → 200 changed: false. 활성 작업·generating 조정 → 409.
+  async function archiveProject(ownerId: string, projectId: string) {
+    const now = new Date(clock.now());
+    const changed = await db.transaction(async (tx) => {
+      const project = await lockForChange(tx, ownerId, projectId, true);
+      if (project.archivedAt !== null) return false;
+      const blockers = await findArchiveBlockers(tx, ownerId, projectId);
+      if (blockers.jobs.length > 0 || blockers.generatingPlanRevision) {
+        throw new ConflictError('PROJECT_HAS_ACTIVE_JOBS', { details: { jobs: blockers.jobs } });
+      }
+      await updateProjectRow(tx, ownerId, projectId, { archivedAt: now, updatedAt: now });
+      return true;
+    });
+    if (changed) {
+      await publishSafely(
+        projectId,
+        [{ entityType: 'project', entityId: projectId, cause: { kind: 'user' } }],
+        now,
+      );
+    }
+    return { changed };
+  }
+
+  // P-06(03 FR-108). 1.4의 보관 확인을 적용하지 않는 유일한 상태 변경. 문서·회차 상태는 손대지 않는다.
+  async function unarchiveProject(ownerId: string, projectId: string) {
+    const now = new Date(clock.now());
+    const changed = await db.transaction(async (tx) => {
+      const project = await lockForChange(tx, ownerId, projectId, true);
+      if (project.archivedAt === null) return false;
+      await updateProjectRow(tx, ownerId, projectId, { archivedAt: null, updatedAt: now });
+      return true;
+    });
+    if (changed) {
+      await publishSafely(
+        projectId,
+        [{ entityType: 'project', entityId: projectId, cause: { kind: 'user' } }],
+        now,
+      );
+    }
+    return { changed };
+  }
+
+  return {
+    createProject,
+    listProjects,
+    getProject,
+    updateProject,
+    archiveProject,
+    unarchiveProject,
+  };
 }
 
 function toCore(
@@ -328,6 +603,7 @@ export function getProjectService(): ProjectService {
     queue: getQueuePort(),
     clock: systemClock,
     logger: defaultLogger,
+    publish: createProjectEventPublisher(),
     copyrightTextWarnChars: env.COPYRIGHT_TEXT_WARN_CHARS,
     copyrightTextBlockChars: env.COPYRIGHT_TEXT_BLOCK_CHARS,
   });

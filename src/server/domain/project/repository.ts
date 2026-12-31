@@ -2,11 +2,11 @@ import 'server-only';
 
 // 프로젝트 저장소(07 5.3·5.4, 03 FR-103~105). 모든 조회는 소유자 범위 헬퍼를 거친다(01 7.7).
 // 문서·회차 초기 행(TD-00·TE-00)은 상태 기본값(`draft`·`pending`) 그대로 넣으므로 상태 머신을 거치지 않는다(D-708).
-import { desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 
 import type { DbOrTx, Tx } from '@/db/client';
-import { findOwned, scoped } from '@/db/owner-scope';
+import { findOwned, ownedBy, scoped } from '@/db/owner-scope';
 import {
   copyrightReports,
   documents,
@@ -22,6 +22,7 @@ import {
   type DocumentType,
   type GenreTemplate,
   type JobStatus,
+  type JobType,
 } from '@/db/schema/enums';
 
 export type ProjectRow = typeof projects.$inferSelect;
@@ -335,4 +336,178 @@ export async function loadProjectDerived(
     latestInputFilterJobStatus: inputFilterJob?.status ?? null,
     usage: { monthUsd: toUsd(usage?.monthUsd), totalUsd: toUsd(usage?.totalUsd) },
   };
+}
+
+// ── P-04~P-06 변경(03 FR-106~108) ─────────────────────────
+
+// 08 1.4 순서 1: 상태 변경 트랜잭션은 projects 행을 먼저 잠근다(D-45). 없거나 다른 소유자면 null.
+export async function lockProject(
+  tx: Tx,
+  ownerId: string,
+  projectId: string,
+): Promise<ProjectRow | null> {
+  const [row] = await scoped(tx, ownerId)
+    .select()
+    .from(projects, eq(projects.id, projectId))
+    .for('update');
+  return row ?? null;
+}
+
+export type ProjectPatch = Partial<
+  Pick<
+    typeof projects.$inferInsert,
+    | 'title'
+    | 'genreTemplate'
+    | 'keywords'
+    | 'forbiddenElements'
+    | 'ideaMemo'
+    | 'totalEpisodes'
+    | 'charsPerEpisodeMin'
+    | 'charsPerEpisodeMax'
+    | 'lengthTolerance'
+    | 'settingsRev'
+    | 'archivedAt'
+  >
+> & { updatedAt: Date };
+
+export async function updateProjectRow(
+  tx: Tx,
+  ownerId: string,
+  projectId: string,
+  patch: ProjectPatch,
+): Promise<ProjectRow> {
+  const [row] = await tx
+    .update(projects)
+    .set(patch)
+    .where(ownedBy(projects, ownerId, eq(projects.id, projectId)))
+    .returning();
+  if (row === undefined) throw new Error('[project] projects UPDATE 결과가 없음');
+  return row;
+}
+
+// 03 FR-106: ① 입력 설정이 바뀐 리비전의 스냅샷(07 5.4). 제목만 바뀌면 부르지 않는다.
+export async function insertSettingsRevision(
+  tx: Tx,
+  project: ProjectRow,
+  inputHash: string,
+  now: Date,
+): Promise<ProjectSettingsRevisionRow> {
+  const [row] = await tx
+    .insert(projectSettingsRevisions)
+    .values({
+      id: uuidv7(),
+      ownerId: project.ownerId,
+      projectId: project.id,
+      rev: project.settingsRev,
+      title: project.title,
+      genreTemplate: project.genreTemplate,
+      keywords: project.keywords,
+      forbiddenElements: project.forbiddenElements,
+      ideaMemo: project.ideaMemo,
+      inputHash,
+      createdAt: now,
+    })
+    .returning();
+  if (row === undefined) throw new Error('[project] project_settings_revisions INSERT 결과가 없음');
+  return row;
+}
+
+// 03 FR-107 허용 조건: ④⑤의 current_version_id가 모두 null ∧ ④⑤ 대상 활성 작업 없음.
+// 활성 작업은 G-NOJOB과 같이 `target_type = 'document'` 작업(생성·저작권 검사)만 본다(D-711).
+export async function totalEpisodesChangeAllowed(
+  tx: Tx,
+  ownerId: string,
+  projectId: string,
+): Promise<boolean> {
+  const planDocs = await scoped(tx, ownerId)
+    .select({ id: documents.id, currentVersionId: documents.currentVersionId })
+    .from(
+      documents,
+      eq(documents.projectId, projectId),
+      inArray(documents.type, ['arc_structure', 'episode_outline']),
+    );
+  if (planDocs.some((doc) => doc.currentVersionId !== null)) return false;
+  if (planDocs.length === 0) return true;
+  const activeJobs = await scoped(tx, ownerId).count(
+    jobs,
+    eq(jobs.projectId, projectId),
+    eq(jobs.targetType, 'document'),
+    inArray(
+      jobs.targetId,
+      planDocs.map((doc) => doc.id),
+    ),
+    ACTIVE_JOB,
+  );
+  return activeJobs === 0;
+}
+
+export interface EpisodeRowsChange {
+  added: { from: number; to: number } | null;
+  deleted: { from: number; to: number } | null;
+}
+
+// 03 FR-107 처리(D-50): 늘리면 (기존 최대 번호 + 1 ~ 새 총 회차) pending 행 추가(TE-00 부수효과),
+// 줄이면 번호 > 새 총 회차인 pending 행 물리 삭제(TE-20 부수효과). 허용 조건에서는 모든 회차가 pending이다.
+export async function resizePendingEpisodes(
+  tx: Tx,
+  ownerId: string,
+  projectId: string,
+  newTotal: number,
+  now: Date,
+): Promise<EpisodeRowsChange> {
+  const [stat] = await scoped(tx, ownerId)
+    .select({ maxNumber: sql<number>`coalesce(max(${episodes.number}), 0)::int`.mapWith(Number) })
+    .from(episodes, eq(episodes.projectId, projectId));
+  const maxNumber = stat?.maxNumber ?? 0;
+  if (newTotal > maxNumber) {
+    await tx.insert(episodes).values(
+      Array.from({ length: newTotal - maxNumber }, (_, i) => ({
+        id: uuidv7(),
+        ownerId,
+        projectId,
+        number: maxNumber + i + 1,
+        createdAt: now,
+        updatedAt: now,
+      })),
+    );
+    return { added: { from: maxNumber + 1, to: newTotal }, deleted: null };
+  }
+  if (newTotal < maxNumber) {
+    const deleted = await tx
+      .delete(episodes)
+      .where(
+        ownedBy(
+          episodes,
+          ownerId,
+          eq(episodes.projectId, projectId),
+          gt(episodes.number, newTotal),
+          eq(episodes.status, 'pending'),
+        ),
+      )
+      .returning({ number: episodes.number });
+    // 허용 조건이 pending만 남는 상태를 보장한다. 아니면 회차 행과 total_episodes가 어긋나므로 롤백한다.
+    if (deleted.length !== maxNumber - newTotal) {
+      throw new Error('[project] 총 회차 축소 대상에 pending이 아닌 회차가 있음');
+    }
+    return { added: null, deleted: { from: newTotal + 1, to: maxNumber } };
+  }
+  return { added: null, deleted: null };
+}
+
+// 03 FR-108 보관 가드: 활성 작업(입력 필터 포함)과 generating 회차 조정이 없어야 한다.
+export async function findArchiveBlockers(
+  tx: Tx,
+  ownerId: string,
+  projectId: string,
+): Promise<{ jobs: { id: string; type: JobType }[]; generatingPlanRevision: boolean }> {
+  const activeJobs = await scoped(tx, ownerId)
+    .select({ id: jobs.id, type: jobs.type })
+    .from(jobs, eq(jobs.projectId, projectId), ACTIVE_JOB)
+    .orderBy(asc(jobs.createdAt), asc(jobs.id));
+  const generating = await scoped(tx, ownerId).count(
+    planRevisions,
+    eq(planRevisions.projectId, projectId),
+    eq(planRevisions.status, 'generating'),
+  );
+  return { jobs: activeJobs, generatingPlanRevision: generating > 0 };
 }

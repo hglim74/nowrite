@@ -8,6 +8,7 @@ import {
   type CreateProjectBody,
   type CreateProjectInput,
 } from '@/server/domain/project/schemas';
+import type { PublishProjectEvent } from '@/server/events/publisher';
 import type { QueuePort } from '@/server/jobs/queue';
 import type { Clock } from '@/server/lib/clock';
 
@@ -76,12 +77,14 @@ export function createMemoryQueue(): QueuePort & { added: { queue: string; jobId
 export function createTestProjectService(
   clock: Clock = new FakeClock(),
   queue: QueuePort = createMemoryQueue(),
+  publish: PublishProjectEvent = () => Promise.resolve(),
 ): ProjectService {
   return createProjectService({
     db: getDb(),
     queue,
     clock,
     logger: createMemoryLogger().logger,
+    publish,
     copyrightTextWarnChars: 20,
     copyrightTextBlockChars: 50,
   });

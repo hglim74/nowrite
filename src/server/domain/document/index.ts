@@ -19,6 +19,7 @@ export {
   type DocumentStatusMap,
   type StaleTarget,
 } from './dependencies';
+export { applyProjectSettingsChanged } from './settings-change';
 export {
   initialDocumentStates,
   MAX_REASON_CHARS,

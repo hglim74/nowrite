@@ -27,9 +27,9 @@ branch: feat/T-203-project-domain-api
   - 문서 보드·설정 시트 화면은 T-211
 
 ## 완료 조건
-- [ ] FR-102~108 AC 전부 통과
-- [ ] P-01 201 후 문서 6개 `draft`·회차 `total`개 `pending`(GWT-103-*)
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] FR-102~108 AC 전부 통과
+- [x] P-01 201 후 문서 6개 `draft`·회차 `total`개 `pending`(GWT-103-*)
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.2 T-203, 4.4 P-3

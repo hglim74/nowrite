@@ -65,6 +65,8 @@ const MESSAGES = {
   forbiddenLength: `금지 요소는 ${String(FORBIDDEN_ELEMENT_MAX_CHARS)}자 이하로 입력하세요.`,
   forbiddenEmpty: '빈 금지 요소는 입력할 수 없습니다.',
   ideaMemo: '기획 메모는 2,000자 이하로 입력하세요.',
+  baseSettingsRev: '설정 리비전은 1 이상의 정수여야 합니다.',
+  emptyPatch: '변경할 항목을 1개 이상 입력하세요.',
   unknownField: '정의되지 않은 필드입니다.',
   body: '요청 본문 형식이 올바르지 않습니다.',
 } as const;
@@ -183,6 +185,46 @@ export const createProjectBodySchema = z.strictObject(
 
 export type CreateProjectBody = z.output<typeof createProjectBodySchema>;
 export type CreateProjectInput = z.input<typeof createProjectBodySchema>;
+
+// P-04 요청 본문(08 3.2). `CreateProjectBody`의 필드를 기본값 없이 모두 선택으로 두고 최소 1개를 요구한다.
+// 빈 제목(trim 후)은 생략과 구별해 ''로 남기고, 서비스가 "제목 미정 YYYY-MM-DD"(변경일 KST)로 바꾼다(D-711).
+export const UPDATE_SETTINGS_FIELDS = [
+  'title',
+  'genreTemplate',
+  'keywords',
+  'totalEpisodes',
+  'charsPerEpisode',
+  'lengthTolerance',
+  'forbiddenElements',
+  'ideaMemo',
+] as const;
+
+export const updateProjectBodySchema = z
+  .strictObject(
+    {
+      title: normalizedText(TITLE_MAX, MESSAGES.title).optional(),
+      genreTemplate: fields.genreTemplate.optional(),
+      keywords: fields.keywords.optional(),
+      totalEpisodes: fields.totalEpisodes.optional(),
+      charsPerEpisode: fields.charsPerEpisode.optional(),
+      lengthTolerance: fields.lengthTolerance.optional(),
+      forbiddenElements: fields.forbiddenElements.optional(),
+      ideaMemo: fields.ideaMemo.optional(),
+      baseSettingsRev: z
+        .int({ error: MESSAGES.baseSettingsRev })
+        .min(1, {
+          error: MESSAGES.baseSettingsRev,
+        })
+        .optional(),
+    },
+    { error: objectError },
+  )
+  .refine((body) => UPDATE_SETTINGS_FIELDS.some((key) => body[key] !== undefined), {
+    error: MESSAGES.emptyPatch,
+  });
+
+export type UpdateProjectBody = z.output<typeof updateProjectBodySchema>;
+export type UpdateProjectInput = z.input<typeof updateProjectBodySchema>;
 
 export const projectParamsSchema = z.strictObject({ projectId: z.uuid() });
 
