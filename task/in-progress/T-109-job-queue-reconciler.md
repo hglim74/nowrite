@@ -25,7 +25,7 @@ branch: feat/T-109-job-queue-reconciler
 ## 완료 조건
 - [ ] 통합 테스트: 워커 SIGKILL 후 `running` 작업이 (타임아웃+180초) 안에 종료 상태(FakeClock)
 - [ ] 통합 테스트: `FLUSHALL` 후 `queued` 120초 안 재등록
-- [ ] 통합 테스트: 취소 API 202 + `job.failed(status=canceled)`
+- [x] 통합 테스트: 취소 API 202 + `job.failed(status=canceled)`
 - [ ] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
@@ -37,4 +37,5 @@ branch: feat/T-109-job-queue-reconciler
 - spec/14-test-plan.md 2.4, 5.3
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 A 단계(재계획 Step 5): payload 스키마, `createJobRow`·`dispatchJobs`, jobs 행 전이 헬퍼, `QueuePort`·`Clock` 주입, J-01~J-03 라우트·서비스와 계약 테스트(D-692·D-693). 취소 API 202 + `job.failed(status=canceled)` 통합 테스트는 `tests/integration/api/jobs.contract.test.ts`. 남은 것: reconciler·SIGKILL·`FLUSHALL` 회복(B 단계).

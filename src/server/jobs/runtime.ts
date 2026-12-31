@@ -9,7 +9,7 @@ import {
 } from '@/server/infra/heartbeat';
 import type { Logger } from '@/server/infra/logger';
 
-import { QUEUE_NAMES, type QueueName } from './queue';
+import { QUEUE_NAMES, type QueueName } from './queue-config';
 import { createProcessor, type JobHandlers, type JobProcessor } from './registry';
 
 export const SHUTDOWN_GRACE_MS = 30_000;

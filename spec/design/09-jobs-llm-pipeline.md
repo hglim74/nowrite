@@ -217,15 +217,15 @@ BullMQ `priority`(작을수록 먼저). 사용자가 화면 앞에서 기다리�
 
 ### 2.3 등록 함수
 ```ts
-// src/server/jobs/queue.ts (도메인이 import 가능한 유일한 jobs 파일, 01 3.3)
+// src/server/jobs/queue.ts (도메인이 import 가능한 유일한 jobs 파일, 01 3.3). 구현은 job-rows.ts·queue-config.ts·service.ts에 두고 여기서 다시 내보낸다(D-692).
 export async function createJobRow(tx: Tx, input: {
   ownerId: string; projectId: string; type: JobType; target: { type: JobTargetType; id: string };
-  payload: JobPayload; parentJobId?: string;
-}): Promise<{ jobId: string }>;          // 트랜잭션 안: jobs INSERT(status=queued). 부분 유일 인덱스 위반 → ConflictError(JOB_ALREADY_RUNNING)
+  payload: JobPayload; parentJobId?: string; now: Date;   // now는 앱 Clock 값(D-180)
+}): Promise<DispatchRef>;   // { jobId, type, targetType }. 트랜잭션 안: jobs INSERT(status=queued). 부분 유일 인덱스 위반 → ConflictError(JOB_ALREADY_RUNNING)
 
-export async function dispatchJobs(jobIds: string[]): Promise<void>;
-// 커밋 후: queue(QUEUE_OF[type]).add(type, { jobId }, { jobId, priority: PRIORITY_OF(type, target), attempts: ATTEMPTS_OF[type],
-//   backoff: { type: 'exponential', delay: 10000 } }). 실패해도 throw하지 않고 warn 로그(reconciler가 재등록)
+export async function dispatchJobs(refs: DispatchRef[], deps?: { queue?: QueuePort; logger?: Logger }): Promise<void>;
+// 커밋 후: queue(QUEUE_OF[type]).add(type, { jobId }, { jobId, priority: priorityOf(type, targetType), attempts: ATTEMPTS_OF[type],
+//   backoff: { type: 'exponential', delay: 10000 }, removeOnComplete, removeOnFail }). 실패해도 throw하지 않고 warn 로그 `job.dispatch_failed`(reconciler가 재등록)
 ```
 - BullMQ 데이터에는 `{ jobId }`만 넣고 payload는 `jobs.payload`에서 읽는다(DB가 진실 원천).
 

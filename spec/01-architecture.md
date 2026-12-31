@@ -474,6 +474,11 @@ nowrite/
 │       ├── jobs/
 │       │   ├── queue.ts                # 큐 이름·enqueue()·jobs 행 생성(도메인이 import 가능한 유일한 파일)
 │       │   ├── payloads.ts             # 작업 종류별 zod 페이로드 스키마
+│       │   ├── queue-config.ts         # 큐 이름·QUEUE_OF·우선순위·시도·타임아웃·취소 불가 종류(09 1.1·2.2·5.2, D-692)
+│       │   ├── queue-port.ts           # QueuePort(BullMQ add·remove) 주입 포트(14 2.4)
+│       │   ├── job-rows.ts             # jobs 행 생성·시작·종료·취소 요청 헬퍼(09 5.4·5.5)
+│       │   ├── service.ts              # J-01~J-03 조회·취소 서비스(getJob·listProjectJobs·cancelJob, queue.ts가 다시 내보냄)
+│       │   ├── schemas.ts              # J-01~J-03 요청 zod·커서
 │       │   ├── registry.ts             # 작업 종류 → 핸들러 매핑
 │       │   ├── runtime.ts              # 큐별 Worker 생성·하트비트·정상 종료(01 5.3)
 │       │   ├── reconciler.ts           # queued 행 재등록(60초 주기)

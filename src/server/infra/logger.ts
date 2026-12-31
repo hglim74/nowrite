@@ -20,6 +20,7 @@ export const LOG_EVENTS = [
   'job.started',
   'job.finished',
   'job.failed',
+  'job.dispatch_failed',
   'llm.call',
   'llm.retry',
   'llm.cache_miss_unexpected',
