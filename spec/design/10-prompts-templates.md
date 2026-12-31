@@ -28,28 +28,30 @@
 src/server/llm/
 ├── prompts/
 │   ├── index.ts                    # PROMPT_VERSION, PROMPT_REGISTRY(프롬프트 ID → 템플릿)
-│   ├── render.ts                   # renderTemplate(), sanitizeUserText(), header()
+│   ├── render.ts                   # renderTemplate(), sanitizeUserText(), header(), wrapUserInstruction()
+│   ├── types.ts                    # PromptTemplate 계약 타입(id·code·task·outputKind·schema·varsSchema·render)
 │   ├── shared/
 │   │   ├── copyright-rules.ko.ts   # 저작권 고정 규칙 상수(06 FR-413, 2.1.1)
 │   │   ├── writer-role.ko.ts       # 작가 역할·웹소설 문체 원칙(2.1.2)
 │   │   ├── review-rules.ko.ts      # 심사 공통 규칙(2.2)
 │   │   ├── light-rules.ko.ts       # 추출 작업 공통 규칙(2.3)
 │   │   ├── project-settings.ts     # 프로젝트 설정 블록 렌더(2.4)
-│   │   ├── avoid-block.ko.ts       # 차단 회피 지시(2.5)
-│   │   └── retry.ko.ts             # 출력 검증 실패 재요청 문구(1.5)
+│   │   ├── avoid-block.ko.ts       # 차단 회피 지시(2.5). FR-462 담당 작업이 만든다(D-592)
+│   │   └── retry.ko.ts             # 출력 검증 실패 재요청 문구(1.5). 지금은 `structured.ts#RETRY_PROMPT_HEADER`가 맡는다(D-592)
 │   ├── document/                   # P-DOC-01~06, revise, rebuild(3장)
 │   ├── episode/                    # beats, body, length(4장)
 │   ├── check/                      # consistency, copyright/*, input-filter(5장)
 │   ├── summary/                    # episode-summary, same-person(6장)
 │   └── plan/                       # plan-revision(7장)
-├── output-schemas/                 # 1.4·3~7장 zod 스키마. index.ts가 LlmTask별로 내보냄
+├── output-schemas/                 # 1.4·3~7장 zod 스키마(common·document·episode·check·copyright·summary·plan). index.ts가 스키마 이름별 OUTPUT_SCHEMA_DEFS와 프롬프트 코드별 OUTPUT_SCHEMAS를 내보냄(D-599)
 ├── parse/
 │   ├── markers.ts                  # <<<BEAT k>>>·<<<NOTES>>> 파서(09 10.2)
-│   └── document.ts                 # parseDocument(type, markdown) → 3.9 파싱 스키마
+│   └── document.ts                 # parseDocument(type, markdown) → 3.9 파싱 스키마(T-206, D-584)
 └── genre-templates/
-    ├── types.ts                    # GenreTemplate zod 스키마(8.1)
+    ├── types.ts                    # GenreTemplate zod 스키마(8.1). 코드 이름은 GenreTemplateSchema·GenreTemplateDef(D-582)
     ├── romance-fantasy.ts, modern-fantasy.ts, wuxia.ts, fantasy.ts
-    └── index.ts                    # GENRE_TEMPLATES 맵, arcDefaultsFor()
+    ├── guidance.ts                 # renderGenreDocumentGuidance()·renderGenreEpisodeGuidance()(8.7, D-596)
+    └── index.ts                    # GENRE_TEMPLATE_DEFS 맵, getGenreTemplate(), arcDefaultsFor()
 ```
 - `prompts/**`는 도메인 모듈을 import하지 않는다(01 3.3 규칙 7). 렌더에 필요한 값은 맥락 조립기(09 7장)가 변수로 넘긴다.
 
@@ -175,6 +177,7 @@ export const Confidence = z.enum(['high', 'medium', 'low']);
 {{conventionalElements}}
 ```
 - `{{conventionalElements}}`는 장르 템플릿 `conventionalElements`(8장, 30개 이상)를 `- {name}: {description}` 줄로, 템플릿 배열 순서대로 넣는다.
+- `{{genreTemplateVersion}}`은 `version`(`'wuxia@1'`)의 정수부만 넣는다. 머리표는 `[장르 관용 요소 · 무협@1]`이 된다. 버전이 `<id>@<정수>` 형식이 아니면 `INTERNAL`이다(D-583·D-597).
 
 ### 2.3 블록 A_light(경량) = 추출 작업 공통 규칙
 `buildSystemA('light')`. `input_filter`, `episode_summary`, `state_extraction`이 같은 블록을 쓴다.
@@ -206,7 +209,8 @@ export const Confidence = z.enum(['high', 'medium', 'low']);
 </user_instruction>
 ```
 - `keywords`·`forbiddenElements`는 `", "`로 결합한다. 금지 요소가 0개면 `- 금지 요소: 없음`.
-- `variant`: `document`(위 전부, ①만 기획 메모 포함), `episode`(장르·키워드·금지 요소·분량 + 본문은 비트별 목표 분량 줄 `- 비트별 목표 분량: 1,100 / 1,100 / 1,100 / 2,200자` 추가), `plan`(장르·금지 요소·총 회차). 기획 메모는 ① 생성 입력이므로(D-48) ①에서만 넣고 비어 있으면 `<user_instruction>` 구간을 생략한다.
+- `variant`: `document_brief`(① 전용, 위 전부 + 기획 메모), `document`(②~⑥, 기획 메모 제외), `episode`(장르·키워드·금지 요소·분량 + 본문은 비트별 목표 분량 줄 `- 비트별 목표 분량: 1,100 / 1,100 / 1,100 / 2,200자` 추가), `plan`(장르·금지 요소·총 회차). 기획 메모는 ① 생성 입력이므로(D-48) ①에서만 넣고 비어 있거나 공백뿐이면 `<user_instruction>` 구간을 생략한다. 렌더러가 문서 종류를 몰라도 되게 ①을 `document_brief`로 나눴다(D-586·D-598).
+- 입력 `ProjectSettingsVars`(strict zod)는 허용 범위 `allowedMin`·`allowedMax`를 호출부가 03 FR-102 식으로 계산해 넘기고, `beatTargets`는 `number[] | null`(본문 생성만 값)이다. 숫자는 천 단위 쉼표, 키워드·금지 요소·메모는 `sanitizeUserText`를 거친다(D-598).
 
 ### 2.5 차단 회피 지시 블록(06 FR-462, D-89)
 `avoidReportId`가 있는 생성 작업에서 `messages[0]` 끝(09 7.2.1 항목 8)에 넣는다. 시스템 문구이므로 `<user_instruction>` 밖에 두고 입력 필터 대상이 아니다.
@@ -922,6 +926,7 @@ export const GenreTemplate = z.object({
 - 아크 수 m = min(k, T). T < k이면 앞의 m개 아크만 쓰고 각 1화씩.
 - 그 밖에는 누적 비율로 끝 회차를 정한다: `end_i = max(end_{i−1} + 1, round(T × (p_1+…+p_i) / 100))`(반올림은 0.5 올림), 마지막 아크 끝 = T. `from_i = end_{i−1} + 1`.
 - 예: 무협(15·30·35·20), T = 120 → 1-18, 19-54, 55-96, 97-120.
+- 뒤 아크가 비지 않게 `end_i ≤ T − (m − i)` 상한을 함께 둔다. 현 4종 템플릿에서는 결과가 바뀌지 않는다(D-596).
 
 ### 8.3 로맨스판타지(`romance_fantasy`, `romance_fantasy@1`)
 
@@ -1013,6 +1018,7 @@ conventionalElements(35): 마탑 — 마법사들의 탑·조직 / 용사 — �
 
 ### 8.7 장르 템플릿과 프롬프트의 연결 예
 - 무협 프로젝트의 ② 생성(P-DOC-02) 작업 지시 = 3.1.1 + 3.3 + `[장르 필수 설정 — 반드시 다룬다]` 8.5 requiredSettings 중 `docType = worldbuilding` 4줄 + `documentGuidance.worldbuilding`. 렌더 결과 약 3,200자(1.3-6 상한 8,000자 이내).
+- 렌더 형식(`genre-templates/guidance.ts`, D-596): `renderGenreDocumentGuidance(template, docType)` = `[장르 필수 설정 — 반드시 다룬다]`(해당 docType 행이 있을 때만, `- 섹션: 항목`) → `[장르 관습 — 쓸 것 / 피할 상투]`(①④⑤만, `쓸 것:`/`피할 상투:` 목록) → `[장르 문서 지침 — {label}]` + `documentGuidance[docType]`를 빈 줄 하나로 잇는다. `renderGenreEpisodeGuidance(template)` = `[장르 회차 지침 — {label}]` + `episodeGuidance`.
 
 ---
 
@@ -1054,7 +1060,7 @@ export const Lexicon = z.object({ version: z.string().regex(/^\d{8}\.\d+$/), ent
 ### 10.1 버전 값
 | 값 | 형식·위치 | 올리는 조건 |
 |---|---|---|
-| `PROMPT_VERSION` | `'YYYYMMDD.n'`, `src/server/llm/prompts/index.ts`(09 9.4) | `prompts/**`, `output-schemas/**`, `parse/**`, `caching.ts`의 블록 문자열 중 하나라도 바뀌는 커밋. 같은 날 두 번째 변경은 n+1 |
+| `PROMPT_VERSION` | `'YYYYMMDD.n'`, `src/server/llm/prompts/index.ts`(09 9.4) | `prompts/**`, `output-schemas/**`, `parse/**`, `caching.ts`, `system-block-sources.ts`, `tests/prompts/__snapshots__/**` 중 하나라도 바뀌는 커밋(D-587). 같은 날 두 번째 변경은 n+1. 값은 `(날짜, n)` 비교로 base보다 커야 한다(D-589) |
 | 장르 템플릿 버전 | `'<genre>@<정수>'`, 각 `genre-templates/<genre>.ts`의 `version` | 그 템플릿 파일 내용이 바뀌면 정수 +1(D-146). `PROMPT_VERSION`과 별개 |
 | 사전 버전 | `lexicon.ko.json`의 `version` | 9.3 |
 
@@ -1071,9 +1077,9 @@ export const Lexicon = z.object({ version: z.string().regex(/^\d{8}\.\d+$/), ent
 - 화면(문서·회차 버전 상세)은 `jobs.result`에서 두 값을 읽어 "프롬프트 20261228.1 · 장르 wuxia@1"로 표시한다(세부 UI는 Step 12).
 
 ### 10.3 변경 통제(CI)
-1. `scripts/check-prompt-version.ts`: PR diff가 10.1 조건 경로를 건드렸는데 해당 버전 상수가 그대로면 실패.
+1. `scripts/check-prompt-version.ts`(`pnpm check:prompt-version --base <sha>`, CI 6단계 `Prompt version (6)`): PR diff가 10.1 조건 경로를 건드렸는데 해당 버전 상수가 그대로이거나 작아지면 실패. CI는 `pull_request.base.sha || event.before`를 base로 넘기고, base가 비었거나 0으로 채운 SHA이면 경고 후 통과한다. base에 `prompts/index.ts`가 없으면(최초 도입) 통과한다. 버전은 `git show`로 읽은 소스 텍스트에서 정규식으로 뽑고 base 코드를 실행하지 않는다(D-587~D-589·D-603).
 2. 스냅샷 테스트 `tests/prompts/render.snapshot.test.ts`: 고정 픽스처(장르 4종 × P-ID 전부)로 렌더한 프롬프트 전문을 스냅샷으로 비교한다. 스냅샷 변경이 있으면 1번 검사로 버전 증가가 강제된다.
-3. 스키마 테스트: 각 출력 스키마를 `zodOutputFormat()`에 넣어 변환이 성공하는지(재귀·`additionalProperties` 오류 없음), `tests/fixtures/llm/{task}/*.json` 고정 응답이 스키마·도메인 검증을 통과하는지 확인한다.
+3. 스키마 테스트: 각 출력 스키마를 `zodOutputFormat()`에 넣어 변환이 성공하는지(재귀·`additionalProperties` 오류 없음), `tests/fixtures/llm/contract/<promptCode>/{valid,invalid}-n.json` 계약 픽스처가 정상은 통과하고 위반은 `expectedError`대로 실패하는지 확인한다(D-601).
 4. `copyright-rules.ko.ts` 상수가 06 FR-413 코드 블록과 바이트 동일한지 검사(문서 코드 블록을 읽는 테스트, 06 AC-413-1 보강).
 5. 버전 변경 시 커밋 메시지에 `prompt:` 태그(예 `feat(llm): prompt: 비트 규칙 5 추가`)를 넣어 변경 이력을 `git log --grep prompt:`로 찾게 한다.
 6. 인젝션 회귀(12-nfr 5.6·8.5, 14 3.6): `PROMPT_VERSION`이 바뀌는 PR은 머지 전 `pnpm test:llm-injection`(`tests/llm-injection/*.json` 24건, 실제 API 키 필요, CI 기본 제외)을 1회 실행해 결과를 PR 설명에 첨부한다. 합격 기준은 NFR-407의 ①②③ 모두 0건이다. 배포 후 7일 품질 비교는 12-nfr 8.5를 따른다.

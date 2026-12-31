@@ -43,3 +43,4 @@ branch: feat/T-202-prompt-system
 
 ## 작업 기록
 - 2026-12-31 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-31 로컬 CI 전체 재현 통과(unit 1033·integration 154·e2e 3, 커버리지 하락 없음, D-605)
