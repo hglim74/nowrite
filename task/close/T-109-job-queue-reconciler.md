@@ -37,6 +37,6 @@ branch: feat/T-109-job-queue-reconciler
 - spec/14-test-plan.md 2.4, 5.3
 
 ## 작업 기록
-- 2027-01-01 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작 / PR #28 / 머지 커밋 해시는 다음 작업 브랜치의 decisions.md에 기록
 - 2027-01-01 A 단계(재계획 Step 5): payload 스키마, `createJobRow`·`dispatchJobs`, jobs 행 전이 헬퍼, `QueuePort`·`Clock` 주입, J-01~J-03 라우트·서비스와 계약 테스트(D-692·D-693). 취소 API 202 + `job.failed(status=canceled)` 통합 테스트는 `tests/integration/api/jobs.contract.test.ts`. 남은 것: reconciler·SIGKILL·`FLUSHALL` 회복(B 단계).
 - 2027-01-01 B 단계(재계획 Step 6): reconciler(`src/server/jobs/reconciler.ts`, 60초 재등록·타임아웃 처리)를 워커에 연결(D-694). SIGKILL·`FLUSHALL` 회복 통합 테스트는 `tests/integration/chaos/worker-kill.test.ts`·`redis-flush.test.ts`(FakeClock, D-695). 닫으면서 T-203·T-111·T-110·T-209를 `open/`으로 옮겼다.
