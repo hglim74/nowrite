@@ -1,0 +1,79 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-haiku-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"headline\": \"하람, 바다 한가운데를 가리키는 나침반을 발견하다\",\n  \"summary\": \"하람은 할머니의 유품을 정리하다가 바늘이 북쪽이 아닌 바다 한가운데를 가리키는 낡은 나침반을 발견한다. 그날 밤 떠돌이 선단의 조타수 도윤이 찾아와 나침반을 비싼 값에 사겠다고 제안하지만, 하람은 할머니가 남긴 마지막 물건이라며 거절한다. 도윤은 다음 보름달에 다시 오겠다는 말을 남기고 사라진다. 혼자 남은 하람은 꺼져 있던 등대에 불이 켜지는 것을 보고, 나침반 바늘이 천천히 그 불빛 쪽으로 돌아가는 것을 확인한다. 하람은 할머니가 젊은 시절 등대지기였다는 이야기를 떠올리며, 나침반과 등대 사이에 무언가 연결이 있다고 확신한다. 다음 날 아침 하람은 항구 게시판에서 등대 길드가 견습 항해사를 모집한다는 공고를 발견하고, 나침반의 비밀을 풀기 위해 지원하기로 마음먹는다.\",\n  \"stateDelta\": {\n    \"characters\": [\n      {\n        \"name\": \"하람\",\n        \"dictionaryRef\": \"D1\",\n        \"isNew\": false,\n        \"status\": \"alive\",\n        \"location\": \"은빛 항구\",\n        \"injuries\": {\n          \"added\": [],\n          \"healed\": []\n        },\n        \"condition\": \"결심함\",\n        \"relationships\": [\n          {\n            \"with\": \"도윤\",\n            \"label\": \"경계\",\n            \"change\": \"처음 만남\"\n          }\n        ],\n        \"evidenceExcerpt\": \"하람은 할머니가 남긴 마지막 물건이라며 거절한다.\"\n      },\n      {\n        \"name\": \"도윤\",\n        \"dictionaryRef\": null,\n        \"isNew\": true,\n        \"status\": \"alive\",\n        \"location\": null,\n        \"injuries\": {\n          \"added\": [],\n          \"healed\": []\n        },\n        \"condition\": null,\n        \"relationships\": [],\n        \"evidenceExcerpt\": \"떠돌이 선단의 조타수 도윤이 찾아와\"\n      }\n    ],\n    \"facts\": [\n      {\n        \"op\": \"add\",\n        \"factId\": null,\n        \"statement\": \"할머니는 젊은 시절 등대지기였다.\",\n        \"category\": \"character\",\n        \"knownBy\": [\n          \"하람\"\n        ]\n      }\n    ],\n    \"foreshadowing\": [\n      {\n        \"id\": \"F-001\",\n        \"op\": \"planted\",\n        \"note\": \"나침반이 등대 불빛을 가리킴\"\n      }\n    ],\n    \"newTerms\": [\n      {\n        \"name\": \"떠돌이 선단\",\n        \"kind\": \"organization\",\n        \"description\": \"지도 없이 바다를 건너는 사람들의 무리\"\n      }\n    ],\n    \"timeline\": {\n      \"inStoryTime\": \"봄, 보름달 열흘 전\",\n      \"elapsed\": \"하루\"\n    }\n  },\n  \"notes\": []\n}",
+  "parsed": {
+    "headline": "하람, 바다 한가운데를 가리키는 나침반을 발견하다",
+    "summary": "하람은 할머니의 유품을 정리하다가 바늘이 북쪽이 아닌 바다 한가운데를 가리키는 낡은 나침반을 발견한다. 그날 밤 떠돌이 선단의 조타수 도윤이 찾아와 나침반을 비싼 값에 사겠다고 제안하지만, 하람은 할머니가 남긴 마지막 물건이라며 거절한다. 도윤은 다음 보름달에 다시 오겠다는 말을 남기고 사라진다. 혼자 남은 하람은 꺼져 있던 등대에 불이 켜지는 것을 보고, 나침반 바늘이 천천히 그 불빛 쪽으로 돌아가는 것을 확인한다. 하람은 할머니가 젊은 시절 등대지기였다는 이야기를 떠올리며, 나침반과 등대 사이에 무언가 연결이 있다고 확신한다. 다음 날 아침 하람은 항구 게시판에서 등대 길드가 견습 항해사를 모집한다는 공고를 발견하고, 나침반의 비밀을 풀기 위해 지원하기로 마음먹는다.",
+    "stateDelta": {
+      "characters": [
+        {
+          "name": "하람",
+          "dictionaryRef": "D1",
+          "isNew": false,
+          "status": "alive",
+          "location": "은빛 항구",
+          "injuries": {
+            "added": [],
+            "healed": []
+          },
+          "condition": "결심함",
+          "relationships": [
+            {
+              "with": "도윤",
+              "label": "경계",
+              "change": "처음 만남"
+            }
+          ],
+          "evidenceExcerpt": "하람은 할머니가 남긴 마지막 물건이라며 거절한다."
+        },
+        {
+          "name": "도윤",
+          "dictionaryRef": null,
+          "isNew": true,
+          "status": "alive",
+          "location": null,
+          "injuries": {
+            "added": [],
+            "healed": []
+          },
+          "condition": null,
+          "relationships": [],
+          "evidenceExcerpt": "떠돌이 선단의 조타수 도윤이 찾아와"
+        }
+      ],
+      "facts": [
+        {
+          "op": "add",
+          "factId": null,
+          "statement": "할머니는 젊은 시절 등대지기였다.",
+          "category": "character",
+          "knownBy": ["하람"]
+        }
+      ],
+      "foreshadowing": [
+        {
+          "id": "F-001",
+          "op": "planted",
+          "note": "나침반이 등대 불빛을 가리킴"
+        }
+      ],
+      "newTerms": [
+        {
+          "name": "떠돌이 선단",
+          "kind": "organization",
+          "description": "지도 없이 바다를 건너는 사람들의 무리"
+        }
+      ],
+      "timeline": {
+        "inStoryTime": "봄, 보름달 열흘 전",
+        "elapsed": "하루"
+      }
+    },
+    "notes": []
+  },
+  "notes": "회차 요약 정상 응답: summary 379자 + state_delta. 창작 문장",
+  "expectedError": null
+}

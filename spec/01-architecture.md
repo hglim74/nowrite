@@ -326,7 +326,9 @@ nowrite/
 ├── scripts/
 │   ├── create-owner.ts                 # 소유자 계정 생성 CLI (pnpm owner:create)
 │   ├── reset-password.ts               # 비밀번호 재설정 CLI, 그 사용자 세션 전부 삭제 (pnpm owner:reset-password, 12 5.1)
+│   ├── check-prompt-version.ts         # CI 6단계 프롬프트 통제 (pnpm check:prompt-version --base <sha>, 10 10.3-1)
 │   ├── lib/
+│   │   ├── prompt-version.ts           # runCheckPromptVersion·evaluatePromptVersion(git 의존 주입, D-587~D-589·D-603)
 │   │   ├── owner-cli.ts                # runCreateOwner·runResetPassword(의존 주입, 종료 코드 반환, D-466)
 │   │   ├── read-password.ts            # TTY 숨김 입력 2회·비TTY stdin 첫 줄(D-455)
 │   │   └── close-connections.ts        # CLI 종료 시 Redis·Pool 정리
@@ -486,14 +488,15 @@ nowrite/
 │       │   ├── fake-client.ts          # 테스트·E2E용 고정 응답 구현(14 3.1)
 │       │   ├── models.ts               # 작업 종류 → 모델 ID·effort·maxTokens·캐시 TTL(D-16, 환경 변수로 교체)
 │       │   ├── caching.ts              # 블록 A·B 구성, cache_control 변환(09 9장)
-│       │   ├── system-block-sources.ts # 블록 A 원문 출처(T-202가 실제 원문으로 교체, D-386)
+│       │   ├── system-block-sources.ts # 블록 A 원문 주입 인터페이스, 기본값은 prompts/shared/* 상수(D-386·D-582)
 │       │   ├── retry.ts                # withRetry: 일시 오류 재시도 2·8·30초 + llm.call 로그(09 5.1·11.1)
 │       │   ├── structured.ts           # generateValidated: 출력 검증 재요청(09 10.3)
 │       │   ├── usage.ts                # UsageAccumulator → jobs.usage(09 11.2)
 │       │   ├── pricing.ts              # 가격표·PRICING_VERSION·비용 추정(09 11.2)
-│       │   ├── prompts/                # 작업별 프롬프트 템플릿(Step 11)
-│       │   ├── output-schemas/         # 작업별 출력 zod 스키마(Step 11)
-│       │   └── genre-templates/        # romance-fantasy.ts, modern-fantasy.ts, wuxia.ts, fantasy.ts (D-11)
+│       │   ├── prompts/                # index.ts(PROMPT_VERSION·PROMPT_REGISTRY), render.ts, types.ts, shared/(블록 A·A_review·A_light 원문, project-settings.ts). 작업별 템플릿은 T-206 이후(10 1.1)
+│       │   ├── output-schemas/         # 출력 zod 스키마 12종(common·document·episode·check·copyright·summary·plan), index.ts(OUTPUT_SCHEMAS, D-599)
+│       │   ├── parse/                  # markers.ts: <<<NOTES>>>·<<<BEAT k>>> 파서(10 4.2, D-600)
+│       │   └── genre-templates/        # types.ts, romance-fantasy.ts, modern-fantasy.ts, wuxia.ts, fantasy.ts, guidance.ts, index.ts(arcDefaultsFor) (D-11·D-596)
 │       └── adapters/
 │           ├── web-search/
 │           │   ├── types.ts            # WebSearchProvider 인터페이스
@@ -523,13 +526,15 @@ nowrite/
 │   │   ├── api/                        # API 계약 테스트 <module>.contract.test.ts(14 5.1)
 │   │   ├── db/                         # 07 5장 스키마 ↔ DB 카탈로그 대조(컬럼·CHECK·인덱스·FK, D-413), owner-scope.test.ts 사용자 2명 소유자 격리(NFR-409, D-482)
 │   │   ├── domain/                     # 도메인 서비스 + 실제 DB(예: auth-sessions.test.ts)
-│   │   ├── scripts/                    # CLI 자식 프로세스 실행 테스트(owner:create·reset-password)
-│   │   └── llm/                        # 재시도 대기·llm.call 로그 수·캐시 무효화 fake 테스트(NFR-301·603·205, D-406)
+│   │   ├── scripts/                    # CLI 자식 프로세스 실행 테스트(owner:create·reset-password, 임시 git 저장소 check:prompt-version)
+│   │   └── llm/                        # 재시도 대기·llm.call 로그 수·캐시 무효화 fake 테스트(NFR-301·603·205, D-406), system-block.test.ts(GWT-413-1, D-591)
+│   ├── prompts/                        # 14 3.3 ①~⑦ 프롬프트 계약 테스트(U), __snapshots__/render/(렌더 스냅샷, D-602), fixtures/prompt-vars.ts
 │   ├── e2e/                            # Playwright (*.spec.ts)
 │   │   ├── global-setup.ts             # 템플릿 DB → nowrite_e2e 복제(14 7.1)
 │   │   └── fixtures.ts                 # test·expect re-export, network-guard localhost-only auto fixture
 │   ├── fixtures/                       # LLM 고정 응답 JSON, 샘플 문서·회차 텍스트
 │   │   ├── llm/t201/                   # T-201 LLM 계층 테스트 전용 픽스처 세트(default·alt, D-392)
+│   │   ├── llm/contract/<promptCode>/  # 출력 스키마별 정상·위반 계약 픽스처(14 3.3 ②, D-601)
 │   │   ├── depcruise/src/              # 3.3 의존 규칙 위반·허용 import 예제(lint:deps 대상 밖)
 │   │   └── eslint/owner-scope/         # no-unscoped-select 위반·허용 예제(pnpm lint 대상 밖, globalIgnores)
 │   └── helpers/                        # 테스트 공통 장치(14 2장), 팩토리 함수
@@ -537,6 +542,7 @@ nowrite/
 │       ├── auth.ts                     # installTestAuth(): fork DB·접두 Redis·FakeClock auth 서비스 주입(D-467)
 │       ├── fake-clock.ts               # FakeClock(advance·sleeps, 14 2.4)
 │       ├── fake-llm.ts                 # createFakeLlmStack(FakeLlmClient + withRetry + FakeClock, D-406)
+│       ├── contract-fixtures.ts        # 계약 픽스처 로더·검증기(D-601)
 │       ├── memory-logger.ts            # 메모리 스트림 pino(로그 줄 검사용)
 │       ├── network-guard.ts            # net 연결 차단(deny-all / localhost-only, D-301)
 │       ├── no-io.ts                    # unit setupFile: pg·ioredis 생성 금지 + deny-all
@@ -590,6 +596,7 @@ nowrite/
 | `db:seed` | `tsx scripts/seed-dev.ts` | 개발용 샘플 데이터 |
 | `owner:create` | `tsx scripts/create-owner.ts` | 소유자 계정 생성(로그인 ID 인자, 비밀번호는 프롬프트 입력) |
 | `owner:reset-password` | `tsx scripts/reset-password.ts` | 비밀번호 재설정(로그인 ID 인자, 비밀번호는 프롬프트 입력, 그 사용자 세션 전부 삭제, 12 5.1) |
+| `check:prompt-version` | `tsx scripts/check-prompt-version.ts` | 프롬프트 버전 통제(`--base <sha>`, 없으면 `git merge-base origin/main HEAD`). CI 6단계(10 10.3-1) |
 
 ---
 
@@ -867,7 +874,7 @@ PR과 `main` push마다 아래 순서로 실행하고, 하나라도 실패하면
 3. 린트: `pnpm lint` 와 `pnpm lint:deps` — ESLint 규칙에 `vitest/no-disabled-tests`·`vitest/no-focused-tests`·`playwright/no-skipped-test`·`playwright/no-focused-test` 오류
 4. 타입: `pnpm typecheck`
 5. 비밀값·의존성: `gitleaks detect --source . --redact`(전체 이력) 와 `pnpm audit --prod --audit-level high` — NFR-404·408(12-nfr 5.7), DoD-14
-6. 프롬프트 통제: `tsx scripts/check-prompt-version.ts` — 10 10.3-1
+6. 프롬프트 통제: `pnpm check:prompt-version --base "$BASE_SHA"`(`tsx scripts/check-prompt-version.ts`) — 10 10.3-1. `static` 잡에서 실행하고 base는 `pull_request.base.sha || event.before`(D-588)
 7. 단위: `pnpm test --coverage` — 14 9.4 임계값 미달 시 실패(T-607 전까지는 보고만, 15 0.1-6)
 8. 통합: `pnpm test:integration --shard=${i}/4 --coverage --passWithNoTests` — `docker compose up -d --wait postgres redis`(`pgvector/pgvector:pg17`, `redis:7.4-alpine`. 서비스 컨테이너는 postgres `command`·`init.sql` 마운트를 지원하지 않음). 4개 잡 병렬
 9. 빌드: `pnpm build` — 번들 비밀값 검사 포함(NFR-404, T-606에서 추가)

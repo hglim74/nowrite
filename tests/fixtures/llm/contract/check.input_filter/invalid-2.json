@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-haiku-5-5",
+  "stopReason": "max_tokens",
+  "text": "{\n  \"findings\": [\n    {\n      \"field\": \"",
+  "parsed": null,
+  "notes": "입력 필터 L2 위반: 최대 출력 길이에서 잘림(stop_reason=max_tokens)",
+  "expectedError": {
+    "code": "truncated",
+    "path": null
+  }
+}

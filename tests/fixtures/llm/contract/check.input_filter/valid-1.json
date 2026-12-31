@@ -1,0 +1,21 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-haiku-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"findings\": [\n    {\n      \"field\": \"ideaMemo\",\n      \"quote\": \"유명 작가 문체를 그대로 흉내 내 줘\",\n      \"kind\": \"imitation_request\",\n      \"name\": \"특정 작가 문체 모방 요청\",\n      \"confidence\": \"high\"\n    }\n  ],\n  \"notes\": []\n}",
+  "parsed": {
+    "findings": [
+      {
+        "field": "ideaMemo",
+        "quote": "유명 작가 문체를 그대로 흉내 내 줘",
+        "kind": "imitation_request",
+        "name": "특정 작가 문체 모방 요청",
+        "confidence": "high"
+      }
+    ],
+    "notes": []
+  },
+  "notes": "입력 필터 L2 정상 응답: 모방 요청 1건. 창작 문장",
+  "expectedError": null
+}

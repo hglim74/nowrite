@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-opus-5-5",
+  "stopReason": "end_turn",
+  "text": "# 회차 개요\n\n## 1화 · 낡은 나침반\n할머니의 유품 정리 중 하람이 북쪽을 가리키지 않는 나침반을 발견한다.\n\n## 2화 · 항구의 밤\n나침반을 노리는 낯선 조타수 도윤이 하람의 방을 찾아온다.\n\n<<<NOTES>>>\n- 첫째 메모\n- 둘째 메모\n- 셋째 메모\n- 넷째 메모\n- 다섯째 메모\n- 여섯째 메모\n",
+  "parsed": null,
+  "notes": "document.episode_outline 위반: NOTES 6줄(상한 5줄)",
+  "expectedError": {
+    "code": "schema",
+    "path": "notes"
+  }
+}

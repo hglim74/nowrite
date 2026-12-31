@@ -141,7 +141,7 @@
 | # | 테스트 | 합격 기준 |
 |---|---|---|
 | ① | `schemas.contract.test.ts`: 출력 스키마 전부를 `zodOutputFormat()`으로 변환 | 변환 성공, 모든 객체 `additionalProperties: false`·모든 필드 required·`.optional()` 0건(D-140) |
-| ② | `fixtures.contract.test.ts`: 모든 정상 픽스처 → 스키마·도메인 검증 통과, 모든 위반 픽스처 → 지정된 오류 코드로 실패 | 정상 통과 100%, 위반 픽스처의 `expectedError`와 실제 오류 일치 |
+| ② | `fixtures.contract.test.ts`: 모든 정상 픽스처 → 스키마·도메인 검증 통과, 모든 위반 픽스처 → 지정된 오류 코드로 실패. 픽스처는 `tests/fixtures/llm/contract/<promptCode>/{valid,invalid}-n.json`(D-601) | 정상 통과 100%, 위반 픽스처의 `expectedError`와 실제 오류 일치 |
 | ③ | `render.snapshot.test.ts`: 장르 4종 × P-ID 전부 렌더 스냅샷(10 10.3-2) | 스냅샷 일치. 변경 시 `scripts/check-prompt-version.ts`가 `PROMPT_VERSION` 증가 강제 |
 | ④ | `length-limits.test.ts`: 작업 지시 길이 상한 문서 8,000자·본문/재조정 5,000자(10 1.2-6) | 4장르 × 전 템플릿 초과 0건 |
 | ⑤ | `copyright-rules.bytes.test.ts`: `copyright-rules.ko.ts` = 06 FR-413 코드 블록(바이트 동일) | 일치 |
@@ -523,7 +523,7 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 | 3 | 린트 | `pnpm lint` · `pnpm lint:deps` | ESLint 규칙에 `vitest/no-disabled-tests`·`vitest/no-focused-tests`·`playwright/no-skipped-test`·`playwright/no-focused-test` 오류. 3.3 규칙 회귀는 `tests/unit/config/dependency-cruiser.test.ts`(01 3.3). 로컬 규칙 `nowrite/no-unscoped-select` 회귀는 `tests/unit/config/eslint-owner-scope.test.ts`(NFR-409, 01 7.8) |
 | 4 | 타입 | `pnpm typecheck` | |
 | 5 | 비밀값·의존성 | `gitleaks detect --source . --redact` · `pnpm audit --prod --audit-level high` | NFR-404·408, DoD-14. gitleaks는 버전·sha256 고정 릴리스 바이너리로 전체 이력(`fetch-depth: 0`)을 검사하고 `.gitleaks.toml`은 기본 규칙 확장 |
-| 6 | 프롬프트 통제 | `tsx scripts/check-prompt-version.ts` | 10 10.3-1 |
+| 6 | 프롬프트 통제 | `pnpm check:prompt-version --base "$BASE_SHA"`(= `tsx scripts/check-prompt-version.ts`) | 10 10.3-1. `BASE_SHA` = `pull_request.base.sha \|\| event.before`, 비었거나 0으로 채운 SHA면 경고 후 통과(D-588). `static` 잡 안에서 실행 |
 | 7 | 단위 | `pnpm test --coverage` | 9.4 임계값 미달 시 실패(T-607 전까지는 보고만, 15 0.1-6) |
 | 8 | 통합 | `pnpm test:integration --shard=${i}/4 --coverage --passWithNoTests` | `docker compose up -d --wait postgres redis`(`pgvector/pgvector:pg17`, `redis:7.4-alpine`, 로컬과 같은 `docker-compose.yml`). 4개 잡 병렬. 파일이 샤드보다 적으면 빈 샤드 허용 |
 | 9 | 빌드 | `pnpm build` | 번들 비밀값 검사 포함(NFR-404, T-606에서 추가) |
@@ -683,7 +683,7 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 | GWT-411-1 | FR-411 | I | `tests/integration/copyright/input-filter.test.ts` | AC-411-1 |
 | GWT-411-2 | FR-411 | I | `tests/integration/copyright/input-filter.test.ts` | AC-411-3 |
 | GWT-412-1 | FR-412 | E | `tests/e2e/wizard.spec.ts` | AC-412-1 |
-| GWT-413-1 | FR-413 | I | `tests/integration/copyright/input-filter.test.ts` | AC-413-1 |
+| GWT-413-1 | FR-413 | I | `tests/integration/llm/system-block.test.ts` | AC-413-1 |
 | GWT-420-1 | FR-420 | I | `tests/integration/copyright/proper-noun.test.ts` | AC-420-1 |
 | GWT-421-1 | FR-421 | U | `tests/unit/copyright/proper-noun-rules.test.ts` | AC-421-1 |
 | GWT-421-2 | FR-421 | I | `tests/integration/copyright/proper-noun.test.ts` | AC-421-4 |

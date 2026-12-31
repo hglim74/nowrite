@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-opus-5-5",
+  "stopReason": "end_turn",
+  "text": "# 등장인물\n\n## 하람\n열아홉 살 견습 항해사. 겁이 많지만 숫자를 셀 때만은 흔들리지 않는다.\n\n## 도윤\n떠돌이 선단의 조타수. 하람의 나침반을 노리고 접근하지만 점점 진심이 된다.\n\n<<<NOTES>>>\n- 첫째 메모\n- 둘째 메모\n- 셋째 메모\n- 넷째 메모\n- 다섯째 메모\n- 여섯째 메모\n",
+  "parsed": null,
+  "notes": "document.characters 위반: NOTES 6줄(상한 5줄)",
+  "expectedError": {
+    "code": "schema",
+    "path": "notes"
+  }
+}

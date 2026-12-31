@@ -4,10 +4,16 @@ import {
   type ApprovedVersion,
   buildDocBundle,
   buildSystemA,
-  type GenreConventions,
   stableStringify,
   toAnthropicSystem,
 } from '@/server/llm/caching';
+import { ROMANCE_FANTASY as ROMANCE } from '@/server/llm/genre-templates/romance-fantasy';
+import { WUXIA } from '@/server/llm/genre-templates/wuxia';
+import { COPYRIGHT_RULES_KO } from '@/server/llm/prompts/shared/copyright-rules.ko';
+import { LIGHT_RULES_KO } from '@/server/llm/prompts/shared/light-rules.ko';
+import { REVIEW_RULES_KO } from '@/server/llm/prompts/shared/review-rules.ko';
+import { WRITER_ROLE_KO } from '@/server/llm/prompts/shared/writer-role.ko';
+import { PromptTemplateError } from '@/server/llm/prompts/render';
 import { DEFAULT_SYSTEM_BLOCK_SOURCES } from '@/server/llm/system-block-sources';
 
 const VERSIONS: ApprovedVersion[] = [
@@ -15,18 +21,6 @@ const VERSIONS: ApprovedVersion[] = [
   { docType: 'worldbuilding', versionNo: 1, content: '세계관 본문' },
   { docType: 'characters', versionNo: 2, content: '인물 본문' },
 ];
-
-const ROMANCE: GenreConventions = {
-  template: 'romance_fantasy',
-  version: '1',
-  conventions: [{ name: '회귀', note: '흔한 장치' }, '계약 결혼'],
-};
-
-const WUXIA: GenreConventions = {
-  template: 'wuxia',
-  version: '1',
-  conventions: ['문파', '기연'],
-};
 
 describe('stableStringify', () => {
   it('NFR-205: 키 순서가 달라도 결과가 같다(09 9.2-3)', () => {
@@ -73,18 +67,41 @@ describe('buildSystemA', () => {
 
   it('NFR-205: 장르가 다르면 A_review가 다르고 같은 장르끼리는 같다(09 9.3)', () => {
     expect(buildSystemA('review', ROMANCE).text).not.toBe(buildSystemA('review', WUXIA).text);
-    const reordered: GenreConventions = {
-      version: '1',
-      conventions: [{ note: '흔한 장치', name: '회귀' }, '계약 결혼'],
-      template: 'romance_fantasy',
-    };
-    expect(buildSystemA('review', reordered).text).toBe(buildSystemA('review', ROMANCE).text);
+    // 객체가 달라도 내용이 같으면 바이트가 같다
+    const copy = { ...ROMANCE, conventionalElements: [...ROMANCE.conventionalElements] };
+    expect(buildSystemA('review', copy).text).toBe(buildSystemA('review', ROMANCE).text);
   });
 
   it('NFR-205: 장르 템플릿 버전이 바뀌면 A_review가 바뀐다', () => {
-    expect(buildSystemA('review', { ...ROMANCE, version: '2' }).text).not.toBe(
+    expect(buildSystemA('review', { ...ROMANCE, version: 'romance_fantasy@2' }).text).not.toBe(
       buildSystemA('review', ROMANCE).text,
     );
+  });
+
+  it('FR-413: 기본 블록 출처는 prompts/shared 원문 상수다(D-582)', () => {
+    expect(DEFAULT_SYSTEM_BLOCK_SOURCES).toEqual({
+      generationRules: COPYRIGHT_RULES_KO,
+      writerRole: WRITER_ROLE_KO,
+      reviewRules: REVIEW_RULES_KO,
+      lightRules: LIGHT_RULES_KO,
+    });
+    expect(buildSystemA('generation').text).toBe(`${COPYRIGHT_RULES_KO}\n\n${WRITER_ROLE_KO}`);
+  });
+
+  it('FR-430: A_review는 심사 공통 규칙 + 10 2.2 장르 관용 요소 목록(템플릿 배열 순서)이다(D-583)', () => {
+    const text = buildSystemA('review', WUXIA).text;
+    const lines = WUXIA.conventionalElements.map((e) => `- ${e.name}: ${e.description}`);
+    expect(text).toBe(
+      `${REVIEW_RULES_KO}\n\n[장르 관용 요소 · ${WUXIA.label}@1]\n${lines.join('\n')}`,
+    );
+  });
+
+  it('FR-430: 장르 없이 부르면 A_review는 심사 공통 규칙만이다', () => {
+    expect(buildSystemA('review').text).toBe(REVIEW_RULES_KO);
+  });
+
+  it('FR-430: 장르 템플릿 버전 형식이 틀리면 throw한다', () => {
+    expect(() => buildSystemA('review', { ...ROMANCE, version: '1' })).toThrow(PromptTemplateError);
   });
 
   it('NFR-205: 블록 출처(PROMPT_VERSION 대상 원문)가 바뀌면 블록 A가 바뀐다', () => {

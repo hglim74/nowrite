@@ -138,6 +138,12 @@ pnpm typecheck && pnpm lint && pnpm format:check
 pnpm lint:deps
 ```
 
+선택: 프롬프트 파일(`src/server/llm/prompts/**` 등)을 바꿨다면 CI 6단계와 같은 버전 검사도 돌린다. `origin/main`과 비교하므로 커밋한 뒤에 실행한다. 감시 경로가 바뀌었는데 `PROMPT_VERSION`을 올리지 않았으면 종료 코드 1이다(spec 10 10.1).
+
+```bash
+pnpm check:prompt-version --base origin/main
+```
+
 ## 5단계. 로컬 인프라 기동
 
 `docker-compose.yml`은 PostgreSQL 17 + pgvector(`pgvector/pgvector:pg17`, 포트 `5432`)와 Redis 7.4(`redis:7.4-alpine`, 포트 `6379`)를 띄운다. 둘 다 healthcheck가 있다. PostgreSQL은 볼륨을 처음 만들 때 `docker/postgres/init.sql`을 실행해 계정을 나누고(`nowrite_owner`는 DDL·마이그레이션, `nowrite_app`은 웹·워커 DML), 테스트 DB `nowrite_test`와 확장(`vector`, `pg_stat_statements`)을 만든다.

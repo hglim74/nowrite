@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "```json\n{\n  \"quotations\": [],\n  \"entities\": [\n    {\n      \"entityType\": \"trademark\",\n      \"name\": \"은하콜라\",\n      \"quote\": \"하람은 미지근한 은하콜라를 단숨에 비웠다\",\n      \"usage\": \"in_world_name\",\n      \"livingStatus\": null,\n      \"deathYear\": null,\n      \"reason\": \"작품 안에서 만든 가상 상표명이다.\"\n    }\n  ],\n  \"notes\": []\n}\n```",
+  "parsed": null,
+  "notes": "인용·상표 위반: JSON을 코드 펜스로 감싸 JSON.parse 실패",
+  "expectedError": {
+    "code": "json_invalid",
+    "path": null
+  }
+}

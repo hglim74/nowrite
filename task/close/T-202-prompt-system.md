@@ -27,10 +27,10 @@ branch: feat/T-202-prompt-system
   - LLM 평가 세트 실행은 T-310·T-412
 
 ## 완료 조건
-- [ ] 14 3.3 스키마 계약 테스트(스키마별 정상 1 + 위반 1 이상) 통과
-- [ ] 마커 위조 입력 테스트 통과
-- [ ] 프롬프트 파일 변경 + `PROMPT_VERSION` 미변경 PR에서 CI 6단계 실패
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] 14 3.3 스키마 계약 테스트(스키마별 정상 1 + 위반 1 이상) 통과
+- [x] 마커 위조 입력 테스트 통과
+- [x] 프롬프트 파일 변경 + `PROMPT_VERSION` 미변경 PR에서 CI 6단계 실패
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.2 T-202, 4.4 P-3
@@ -39,7 +39,9 @@ branch: feat/T-202-prompt-system
 - spec/design/09-jobs-llm-pipeline.md 9.4
 - spec/12-nfr.md 5.6
 - spec/14-test-plan.md 3.3, 9.3
-- decisions.md D-11, D-144, D-146
+- decisions.md D-11, D-144, D-146, D-582~D-593
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-31 시작 / PR #22 / 머지 커밋은 decisions.md에 기록(D-348 관례)
+- 2026-12-31 로컬 CI 전체 재현 통과(unit 1033·integration 154·e2e 3, 커버리지 하락 없음, D-605)
+- 2026-12-31 CI 6단계 음성 검증: PR base(`main`)에 `prompts/index.ts`가 없어 최초 도입 규칙(D-587)으로 PR 안에서는 재현할 수 없다. 통합 테스트 (a)와 로컬 임시 커밋(`writer-role.ko.ts` 공백 1자, `--base HEAD~1` → 종료 코드 1)으로 확인했다(D-606).

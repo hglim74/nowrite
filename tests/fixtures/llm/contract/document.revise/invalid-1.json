@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-opus-5-5",
+  "stopReason": "end_turn",
+  "text": "# 세계관\n\n## 바다의 규칙\n은빛 바다는 달이 차오를수록 해류가 거꾸로 흐른다. 항해사는 별자리 대신 파도 거품의 간격로 방향을 읽는다.\n\n## 세력\n- 등대 길드: 항로 지도를 독점한다\n- 떠돌이 선단: 지도 없이 바다를 건너는 사람들\n\n<<<NOTES>>>\n- 첫째 메모\n- 둘째 메모\n- 셋째 메모\n- 넷째 메모\n- 다섯째 메모\n- 여섯째 메모\n",
+  "parsed": null,
+  "notes": "document.revise 위반: NOTES 6줄(상한 5줄)",
+  "expectedError": {
+    "code": "schema",
+    "path": "notes"
+  }
+}

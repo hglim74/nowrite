@@ -1,0 +1,24 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"candidates\": [\n    {\n      \"name\": \"은빛 항구\",\n      \"kind\": \"place\",\n      \"quote\": \"은빛 항구에 도착한 견습 항해사 하람은\"\n    },\n    {\n      \"name\": \"등대 길드\",\n      \"kind\": \"organization\",\n      \"quote\": \"등대 길드가 항로 지도를 독점한다\"\n    }\n  ],\n  \"notes\": []\n}",
+  "parsed": {
+    "candidates": [
+      {
+        "name": "은빛 항구",
+        "kind": "place",
+        "quote": "은빛 항구에 도착한 견습 항해사 하람은"
+      },
+      {
+        "name": "등대 길드",
+        "kind": "organization",
+        "quote": "등대 길드가 항로 지도를 독점한다"
+      }
+    ],
+    "notes": []
+  },
+  "notes": "고유명사 추출 정상 응답: 후보 2개. 창작 고유명사",
+  "expectedError": null
+}

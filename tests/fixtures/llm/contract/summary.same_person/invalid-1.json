@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-haiku-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"decisions\": [\n    {\n      \"newRef\": \"X1\",\n      \"matchRef\": \"C2\",\n      \"confidence\": \"high\",\n      \"reason\": \"같은 별명과 흉터 묘사가 겹친다.\"\n    },\n    {\n      \"newRef\": \"X2\",\n      \"confidence\": \"medium\",\n      \"reason\": \"이전 회차에 같은 인물이 없다.\"\n    }\n  ],\n  \"notes\": []\n}",
+  "parsed": null,
+  "notes": "동일인 판정 위반: nullable 필드 matchRef를 null 대신 누락",
+  "expectedError": {
+    "code": "schema",
+    "path": "decisions.1.matchRef"
+  }
+}

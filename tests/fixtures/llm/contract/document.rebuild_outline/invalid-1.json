@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-opus-5-5",
+  "stopReason": "max_tokens",
+  "text": "# 회차 개요\n\n## 1화 · 낡은 나침반\n할머니의 유품 정리 중 하람이 북쪽을 가리키지 않는 나침반을 발견",
+  "parsed": null,
+  "notes": "document.rebuild_outline 위반: 최대 출력 길이에서 잘림(stop_reason=max_tokens)",
+  "expectedError": {
+    "code": "truncated",
+    "path": null
+  }
+}
