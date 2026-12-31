@@ -31,5 +31,5 @@ branch: test/T-111-test-factories
 - decisions.md D-183
 
 ## 작업 기록
-- 2027-01-01 시작 / PR #번호 / 머지 커밋 해시는 다음 작업 브랜치의 decisions.md에 기록
+- 2027-01-01 시작 / PR #29 / 머지 커밋 해시는 다음 작업 브랜치의 decisions.md에 기록
 - 2027-01-01 재계획 Step 7: `seedOwner`(`tests/helpers/factories.ts`), `drainJobs`·`runJobStep`(`worker.ts`), 저장 직전 훅(`hooks.ts`, `src/server/jobs/test-hooks.ts`), `spawn-worker.ts`(fork 전용 Redis DB, D-697). `FakeClock`은 기존 `fake-clock.ts`를 재사용. 예제는 `tests/integration/infra/worker-helpers.test.ts`(드레인·단계 실행·자식 프로세스 SIGTERM·SIGKILL).
