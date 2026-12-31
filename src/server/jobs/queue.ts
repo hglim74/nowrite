@@ -25,7 +25,7 @@ export {
   markJobRunning,
 } from './job-rows';
 export { type JobPayload, type JobPayloadOf, jobPayloadSchema } from './payloads';
-export type { QueuePort } from './queue-port';
+export { getQueuePort, type QueuePort } from './queue-port';
 
 export interface DispatchDeps {
   queue?: QueuePort;
@@ -61,4 +61,11 @@ export async function dispatchJobs(
   }
 }
 
-export { cancelJob, getJob, getJobService, listProjectJobs, type JobService } from './service';
+export {
+  cancelJob,
+  getJob,
+  getJobService,
+  listProjectJobs,
+  type JobService,
+  type JobSummary,
+} from './service';

@@ -42,4 +42,4 @@ branch: feat/T-203-project-domain-api
 - decisions.md D-50, D-51, D-58, D-101
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작 / PR #번호 / 머지 커밋 해시

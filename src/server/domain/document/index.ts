@@ -39,3 +39,14 @@ export {
   type WritingGateBlockingDocument,
   type WritingGateDocumentInput,
 } from './writing-gate';
+export {
+  buildDocumentBoard,
+  getDocumentBoard,
+  nextActionOf,
+  type BoardProject,
+  type DerivedVerdict,
+  type DocumentBoard,
+  type DocumentNextAction,
+  type DocumentSummary,
+  type StaleInfo,
+} from './board';
