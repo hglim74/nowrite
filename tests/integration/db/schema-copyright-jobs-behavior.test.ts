@@ -194,6 +194,32 @@ const insertReport = async (
   );
 };
 
+// 승인 게이트(07 9.4)가 대상 회차 버전의 최신 보고서를 요구하므로 episode 승인 시드는 이 보고서를 쓴다.
+const insertEpisodeReport = async (
+  client: Client,
+  f: Fixture,
+  chain: EpisodeChain,
+  hash: string,
+): Promise<string> => {
+  const jobId = await insertJob(client, f, {
+    type: 'copyright_check',
+    queue: 'check',
+    targetType: 'episode',
+    targetId: chain.episodeId,
+    status: 'succeeded',
+  });
+  return insertOne(
+    client,
+    `insert into copyright_reports (id, owner_id, project_id, target_type, episode_id,
+       episode_number, episode_version_id, version_no, content_hash, verdict, items,
+       check_started_at, check_completed_at, engine, settings_snapshot, corpus_snapshot,
+       job_id, duration_ms, disclaimer_version, report_hash, prev_report_hash)
+     values (gen_random_uuid(), $1, $2, 'episode', $3, 1, $4, 1, $5, 'pass',
+       '[{},{},{},{},{},{}]', now(), now(), '{}', '{}', '{}', $6, 0, '2026-12-28', $7, null)`,
+    [f.userId, f.projectId, chain.episodeId, chain.versionId, HASH, jobId, hash],
+  );
+};
+
 const insertEpisodeApproval = (
   client: Client,
   f: Fixture,
@@ -301,7 +327,7 @@ describe('T-104 07 5.16~5.25 제약 동작', () => {
     await withRollback(async (client) => {
       const f = await insertFixture(client);
       const chain = await insertEpisodeChain(client, f, 1);
-      const reportId = await insertReport(client, f, reportHash('1'), null);
+      const reportId = await insertEpisodeReport(client, f, chain, reportHash('1'));
       await insertEpisodeApproval(client, f, chain, reportId);
       await expectPgError(
         insertEpisodeApproval(client, f, chain, reportId),
