@@ -35,7 +35,7 @@ branch: feat/T-204-document-state-machine
 - spec/requirements/03-fr-project-documents.md FR-120, FR-140~142, FR-151
 - spec/design/07-data-model.md 7장
 - spec/14-test-plan.md 4.1, 4.2, 9.4
-- decisions.md D-34, D-184
+- decisions.md D-34, D-184, D-607~D-620
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-31 시작 / PR #번호 / 머지 커밋 해시
