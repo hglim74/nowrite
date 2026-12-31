@@ -3,7 +3,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 import { assertFakeProviders } from './tests/helpers/assert-fake';
-import { appUrlFor, loadTestEnv } from './tests/helpers/test-env';
+import { E2E_BASE_URL, E2E_DB, E2E_PORT, e2eRedisUrl } from './tests/e2e/e2e-env';
+import { appUrlFor } from './tests/helpers/test-env';
 
 // 공급자 값은 셸 환경 변수만 보고 없으면 fake/none을 쓴다(vitest.config.ts와 같음, D-300).
 process.env.LLM_PROVIDER ??= 'fake';
@@ -14,24 +15,11 @@ process.env.PLAGIARISM_PROVIDER ??= 'none';
 // 순수 검사라 워커 프로세스가 설정을 다시 읽어도 부작용이 없다. `LLM_PROVIDER=anthropic pnpm test:e2e`는 서버 기동 전에 실패한다.
 assertFakeProviders(process.env);
 
-const PORT = 3100;
-const BASE_URL = `http://localhost:${String(PORT)}`;
-const E2E_DB = 'nowrite_e2e';
-const E2E_REDIS_DB = '14';
-
-function e2eRedisUrl(): string {
-  const url = loadTestEnv().REDIS_URL;
-  if (url === undefined) throw new Error('[playwright] 필수 환경 변수가 없습니다: REDIS_URL');
-  const parsed = new URL(url);
-  parsed.pathname = `/${E2E_REDIS_DB}`;
-  return parsed.toString();
-}
-
 // 서버 프로세스에는 네트워크 가드를 걸 수 없으므로 셸 값과 상관없이 fake 공급자로 고정한다(14 1.1-1).
 // `.env`는 Next·워커가 없는 키만 채우므로 여기 값이 우선한다.
 const serverEnv = {
   NODE_ENV: 'production',
-  APP_BASE_URL: BASE_URL,
+  APP_BASE_URL: E2E_BASE_URL,
   DATABASE_URL: appUrlFor(E2E_DB),
   REDIS_URL: e2eRedisUrl(),
   LLM_PROVIDER: 'fake',
@@ -49,16 +37,17 @@ export default defineConfig({
   reporter: 'list',
   globalSetup: './tests/e2e/global-setup.ts',
   use: {
-    baseURL: BASE_URL,
+    baseURL: E2E_BASE_URL,
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
       name: 'web',
-      command: `pnpm start --port ${String(PORT)}`,
+      command: `pnpm start --port ${String(E2E_PORT)}`,
       // DB는 globalSetup이 서버 기동 뒤에 복제하므로 준비 확인은 DB를 쓰지 않는 홈 화면으로 한다.
-      url: BASE_URL,
+      // 무세션 `/` → `/projects` → `/login` 리다이렉트는 쿠키가 없으면 DB를 조회하지 않는다(D-638).
+      url: E2E_BASE_URL,
       env: serverEnv,
       timeout: 120_000,
       reuseExistingServer: !process.env.CI,
