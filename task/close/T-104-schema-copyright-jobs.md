@@ -33,4 +33,4 @@ branch: feat/T-104-schema-copyright-jobs
 - decisions.md D-96, D-409, D-435, D-543~D-565
 
 ## 작업 기록
-- 2026-12-31 시작 / PR #번호 / 머지 커밋 해시는 머지 후 decisions.md에 기록(D-348 방식)
+- 2026-12-31 시작 / PR #24 / 머지 커밋 해시는 머지 후 decisions.md에 기록(D-348 방식)
