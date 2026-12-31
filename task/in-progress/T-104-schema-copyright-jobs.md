@@ -33,4 +33,4 @@ branch: feat/T-104-schema-copyright-jobs
 - decisions.md D-96, D-409, D-435
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-31 시작 / PR #번호 / 머지 커밋 해시
