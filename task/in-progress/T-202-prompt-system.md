@@ -39,7 +39,7 @@ branch: feat/T-202-prompt-system
 - spec/design/09-jobs-llm-pipeline.md 9.4
 - spec/12-nfr.md 5.6
 - spec/14-test-plan.md 3.3, 9.3
-- decisions.md D-11, D-144, D-146
+- decisions.md D-11, D-144, D-146, D-582~D-593
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-31 시작 / PR #번호 / 머지 커밋 해시
