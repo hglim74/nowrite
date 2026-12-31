@@ -5,6 +5,7 @@ export { getClientIp } from './client-ip';
 export { readSessionToken, SESSION_COOKIE_NAME } from './cookie';
 export { LOGIN_FAIL_LIMIT, LOGIN_FAIL_WINDOW_SEC } from './login-limiter';
 export { MAX_ACTIVE_SESSIONS } from './repository';
+export { loginRedirectPath, requireOwner } from './require-owner';
 export {
   type AuthService,
   type AuthServiceDeps,
