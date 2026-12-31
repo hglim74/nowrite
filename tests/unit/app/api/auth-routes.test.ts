@@ -25,6 +25,8 @@ vi.mock('@/server/domain/auth', async (importOriginal) => ({
 const OWNER_ID = '0194d6f2-0000-7000-8000-0000000000aa';
 const EXPIRES_AT = new Date('2027-01-06T00:00:00.000Z');
 const TOKEN = 'a'.repeat(43);
+// vitest env APP_BASE_URL(vitest.config.ts)
+const ORIGIN = 'http://localhost:3000';
 const SESSION_COOKIE = `nowrite_session=${TOKEN}; Path=/; HttpOnly; SameSite=Lax`;
 const CLEARED_COOKIE = 'nowrite_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0';
 
@@ -41,7 +43,7 @@ const readError = async (response: Response) => errorBodySchema.parse(await resp
 const loginRequest = (body: unknown, headers: Record<string, string> = {}) =>
   new Request('http://localhost/api/auth/login', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
+    headers: { 'Content-Type': 'application/json', Origin: ORIGIN, ...headers },
     body: JSON.stringify(body),
   });
 
@@ -139,7 +141,7 @@ describe('A-02 POST /api/auth/logout(08 3.1, D-450)', () => {
     const response = await logoutPost(
       new Request('http://localhost/api/auth/logout', {
         method: 'POST',
-        headers: { Cookie: `theme=dark; nowrite_session=${TOKEN}` },
+        headers: { Origin: ORIGIN, Cookie: `theme=dark; nowrite_session=${TOKEN}` },
       }),
       ctx(),
     );
@@ -155,7 +157,10 @@ describe('A-02 POST /api/auth/logout(08 3.1, D-450)', () => {
     auth.logout.mockResolvedValue(0);
 
     const response = await logoutPost(
-      new Request('http://localhost/api/auth/logout', { method: 'POST' }),
+      new Request('http://localhost/api/auth/logout', {
+        method: 'POST',
+        headers: { Origin: ORIGIN },
+      }),
       ctx(),
     );
 

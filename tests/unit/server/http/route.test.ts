@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { GateError, RateLimitError, UnauthenticatedError } from '@/server/errors';
 import { createLogger } from '@/server/infra/logger';
-import { createWithRoute, json, type ResolveSession } from '@/server/http/route';
+import { createWithRoute, json, MAX_BODY_BYTES, type ResolveSession } from '@/server/http/route';
 
 vi.mock('next/server', () => ({ connection: vi.fn(() => Promise.resolve()) }));
 
@@ -16,6 +16,7 @@ const SESSION = {
   loginId: 'owner',
   expiresAt: new Date('2027-01-06T00:00:00.000Z'),
 };
+const ORIGIN = 'http://localhost';
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const errorBodySchema = z.object({
@@ -27,7 +28,10 @@ const errorBodySchema = z.object({
   }),
 });
 
-const setup = ({ resolveSession }: { resolveSession?: ResolveSession } = {}) => {
+const setup = ({
+  resolveSession,
+  allowedOrigin = ORIGIN,
+}: { resolveSession?: ResolveSession; allowedOrigin?: string | null } = {}) => {
   let output = '';
   const destination = new Writable({
     write(chunk: Buffer, _encoding, callback) {
@@ -38,7 +42,12 @@ const setup = ({ resolveSession }: { resolveSession?: ResolveSession } = {}) => 
   const logger = createLogger({ service: 'web', level: 'info', destination });
   let clock = 1000;
   const now = () => (clock += 5);
-  const withRoute = createWithRoute({ logger, now, ...(resolveSession && { resolveSession }) });
+  const withRoute = createWithRoute({
+    logger,
+    now,
+    ...(resolveSession && { resolveSession }),
+    ...(allowedOrigin !== null && { allowedOrigin }),
+  });
   const logs = () =>
     output
       .split('\n')
@@ -111,6 +120,7 @@ describe('withRoute(08 1.3·1.5, D-262)', () => {
     const response = await handler(
       new Request('http://localhost/api/projects', {
         method: 'POST',
+        headers: { Origin: ORIGIN },
         body: JSON.stringify({ title: '', settings: { max: 'x' } }),
       }),
       ctx(),
@@ -133,7 +143,11 @@ describe('withRoute(08 1.3·1.5, D-262)', () => {
     );
 
     const response = await handler(
-      new Request('http://localhost/api/projects', { method: 'POST', body: '{not json' }),
+      new Request('http://localhost/api/projects', {
+        method: 'POST',
+        headers: { Origin: ORIGIN },
+        body: '{not json',
+      }),
       ctx(),
     );
 
@@ -304,5 +318,305 @@ describe('withRoute(08 1.3·1.5, D-262)', () => {
     const [line] = logs();
     expect(line).toMatchObject({ level: 30, status: 401 });
     expect(line).not.toHaveProperty('err');
+  });
+});
+
+describe('withRoute Origin 검사(08 1.3·1.4, NFR-406, D-633)', () => {
+  const post = (headers: Record<string, string> = {}, method = 'POST') =>
+    new Request('http://localhost/api/projects', { method, headers });
+
+  const setupHandler = (options: Parameters<typeof setup>[0] = {}, auth?: 'none') => {
+    const { withRoute } = setup(options);
+    const handler = vi.fn(() => Promise.resolve(json(200, { ok: true })));
+    return {
+      handler,
+      route: withRoute({ route: '/api/projects', ...(auth && { auth }) }, handler),
+    };
+  };
+  const withSession = { resolveSession: () => Promise.resolve(SESSION) };
+
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
+    'NFR-406 FORBIDDEN 다른 출처 %s → 403, handler 미호출',
+    async (method) => {
+      const { route, handler } = setupHandler(withSession);
+
+      const response = await route(post({ Origin: 'http://evil.example' }, method), ctx());
+
+      expect(response.status).toBe(403);
+      expect((await readError(response)).error.code).toBe('FORBIDDEN');
+      expect(handler).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['누락', {}],
+    ['null', { Origin: 'null' }],
+    ['포트 다름', { Origin: 'http://localhost:3001' }],
+    ['스킴 다름', { Origin: 'https://localhost' }],
+  ])('NFR-406 FORBIDDEN Origin %s → 403', async (_label, headers: Record<string, string>) => {
+    const { route } = setupHandler(withSession);
+
+    const response = await route(post(headers), ctx());
+
+    expect(response.status).toBe(403);
+    expect((await readError(response)).error.code).toBe('FORBIDDEN');
+  });
+
+  it('NFR-406 같은 출처 POST → handler 실행, ownerId 전달', async () => {
+    const { route, handler } = setupHandler(withSession);
+
+    const response = await route(post({ Origin: ORIGIN }), ctx());
+
+    expect(response.status).toBe(200);
+    expect(handler).toHaveBeenCalledWith(expect.objectContaining({ ownerId: OWNER_ID }));
+  });
+
+  it.each(['GET', 'HEAD', 'OPTIONS'])(
+    'NFR-406 %s는 Origin이 달라도 검사하지 않음',
+    async (method) => {
+      const { route } = setupHandler(withSession);
+
+      const response = await route(post({ Origin: 'http://evil.example' }, method), ctx());
+
+      expect(response.status).toBe(200);
+    },
+  );
+
+  it('08 1.4 UNAUTHENTICATED 무세션 + 다른 출처 → 401이 403보다 먼저', async () => {
+    const { route } = setupHandler();
+
+    const response = await route(post({ Origin: 'http://evil.example' }), ctx());
+
+    expect(response.status).toBe(401);
+    expect((await readError(response)).error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('08 1.4 FORBIDDEN 다른 출처 → body zod 검증보다 먼저 403', async () => {
+    const { withRoute } = setup(withSession);
+    const route = withRoute({ route: '/api/projects', body: z.object({ title: z.string() }) }, () =>
+      Promise.resolve(json(201, {})),
+    );
+
+    const response = await route(
+      new Request('http://localhost/api/projects', {
+        method: 'POST',
+        headers: { Origin: 'http://evil.example' },
+        body: '{not json',
+      }),
+      ctx(),
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it("NFR-406 FORBIDDEN auth:'none' POST(A-01 로그인 CSRF)도 다른 출처면 403", async () => {
+    const { route, handler } = setupHandler({}, 'none');
+
+    const response = await route(post({ Origin: 'http://evil.example' }), ctx());
+
+    expect(response.status).toBe(403);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('NFR-406 FORBIDDEN allowedOrigin 미주입 createWithRoute → 같은 출처여도 상태 변경 403', async () => {
+    const { route } = setupHandler({ ...withSession, allowedOrigin: null });
+
+    const rejected = await route(post({ Origin: ORIGIN }), ctx());
+    const read = await route(post({}, 'GET'), ctx());
+
+    expect(rejected.status).toBe(403);
+    expect(read.status).toBe(200);
+  });
+});
+
+describe('withRoute 본문 크기 제한(08 1.4, 12 5.4, NFR-405, D-172·D-634)', () => {
+  const bodySchema = z.object({ text: z.string() });
+
+  // Content-Length 없이 청크로 흘려보내는 본문. 요청받을 때만 청크를 내준다.
+  const streamOf = (chunks: Uint8Array[]) => {
+    const queue = [...chunks];
+    return new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          const next = queue.shift();
+          if (next === undefined) controller.close();
+          else controller.enqueue(next);
+        },
+      },
+      { highWaterMark: 0 },
+    );
+  };
+
+  const request = (
+    body: BodyInit,
+    {
+      headers = {},
+      path = '/api/projects',
+    }: { headers?: Record<string, string>; path?: string } = {},
+  ) =>
+    new Request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { Origin: ORIGIN, ...headers },
+      body,
+      duplex: 'half',
+    } as RequestInit);
+
+  // 바이트 수가 정확히 n인 유효 JSON `{"text":"aaa…"}`
+  const jsonOfBytes = (n: number) => JSON.stringify({ text: 'a'.repeat(n - '{"text":""}'.length) });
+
+  const setupBodyRoute = (options: Parameters<typeof setup>[0] = {}) => {
+    const { withRoute } = setup(options);
+    const handler = vi.fn(() => Promise.resolve(json(201, { ok: true })));
+    return {
+      handler,
+      route: withRoute(
+        {
+          route: '/api/projects/[projectId]',
+          auth: 'none',
+          params: z.object({ projectId: z.uuid() }),
+          body: bodySchema,
+        },
+        handler,
+      ),
+    };
+  };
+
+  it('NFR-405 D-172 PAYLOAD_TOO_LARGE 상수는 1MiB', () => {
+    expect(MAX_BODY_BYTES).toBe(1024 * 1024);
+  });
+
+  it('NFR-405 D-172 PAYLOAD_TOO_LARGE Content-Length 1048577 → 413, 본문을 읽지 않음', async () => {
+    const { route, handler } = setupBodyRoute();
+    const pull = vi.fn();
+    const body = new ReadableStream<Uint8Array>({ pull }, { highWaterMark: 0 });
+
+    const response = await route(
+      request(body, { headers: { 'Content-Length': String(MAX_BODY_BYTES + 1) } }),
+      ctx({ projectId: OWNER_ID }),
+    );
+
+    expect(response.status).toBe(413);
+    expect((await readError(response)).error.code).toBe('PAYLOAD_TOO_LARGE');
+    expect(handler).not.toHaveBeenCalled();
+    expect(pull).not.toHaveBeenCalled();
+  });
+
+  it('NFR-405 D-172 PAYLOAD_TOO_LARGE body 스키마 없는 라우트도 Content-Length 초과면 413', async () => {
+    const { withRoute } = setup();
+    const route = withRoute({ route: '/api/x', auth: 'none' }, () =>
+      Promise.resolve(json(200, {})),
+    );
+
+    const response = await route(
+      request(streamOf([]), { headers: { 'Content-Length': String(MAX_BODY_BYTES + 1) } }),
+      ctx(),
+    );
+
+    expect(response.status).toBe(413);
+  });
+
+  it('NFR-405 D-172 PAYLOAD_TOO_LARGE Content-Length 없이 스트림 1MiB+1B → 413, 읽기 취소', async () => {
+    const { route, handler } = setupBodyRoute();
+    const cancel = vi.fn();
+    const chunk = new Uint8Array(64 * 1024).fill(0x61);
+    let pulled = 0;
+    // 끝나지 않는 스트림. 상한을 넘으면 읽기를 취소해야 응답이 나온다.
+    const endless = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          pulled += chunk.byteLength;
+          controller.enqueue(chunk);
+        },
+        cancel,
+      },
+      { highWaterMark: 0 },
+    );
+
+    const response = await route(request(endless), ctx({ projectId: OWNER_ID }));
+
+    expect(response.status).toBe(413);
+    expect((await readError(response)).error.code).toBe('PAYLOAD_TOO_LARGE');
+    expect(handler).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalled();
+    expect(pulled).toBeLessThanOrEqual(MAX_BODY_BYTES + 2 * chunk.byteLength);
+  });
+
+  it('NFR-405 D-172 정확히 1MiB 유효 JSON → 413 아님, handler 실행', async () => {
+    const { route, handler } = setupBodyRoute();
+    const text = jsonOfBytes(MAX_BODY_BYTES);
+    expect(Buffer.byteLength(text)).toBe(MAX_BODY_BYTES);
+
+    const response = await route(
+      request(streamOf([new TextEncoder().encode(text)])),
+      ctx({ projectId: OWNER_ID }),
+    );
+
+    expect(response.status).toBe(201);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('NFR-405 D-172 PAYLOAD_TOO_LARGE 거짓 Content-Length(작게 선언)여도 실제 바이트로 413', async () => {
+    const { route } = setupBodyRoute();
+
+    const response = await route(
+      request(streamOf([new Uint8Array(MAX_BODY_BYTES + 1).fill(0x61)]), {
+        headers: { 'Content-Length': '10' },
+      }),
+      ctx({ projectId: OWNER_ID }),
+    );
+
+    expect(response.status).toBe(413);
+  });
+
+  it('08 1.4 FORBIDDEN 다른 출처 + 대용량 → 403이 413보다 먼저', async () => {
+    const { route } = setupBodyRoute();
+
+    const response = await route(
+      request(streamOf([]), {
+        headers: { Origin: 'http://evil.example', 'Content-Length': String(MAX_BODY_BYTES + 1) },
+      }),
+      ctx({ projectId: OWNER_ID }),
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it('08 1.4 PAYLOAD_TOO_LARGE 대용량 + 잘못된 params → 413이 400보다 먼저', async () => {
+    const { route } = setupBodyRoute();
+
+    const response = await route(
+      request(streamOf([new Uint8Array(MAX_BODY_BYTES + 1).fill(0x61)])),
+      ctx({ projectId: 'nope' }),
+    );
+
+    expect(response.status).toBe(413);
+  });
+
+  it('VALIDATION_ERROR 잘못된 UTF-8 본문 → 400 invalid_json', async () => {
+    const { route } = setupBodyRoute();
+
+    const response = await route(
+      request(streamOf([new Uint8Array([0x7b, 0xff, 0xfe, 0x7d])])),
+      ctx({ projectId: OWNER_ID }),
+    );
+
+    expect(response.status).toBe(400);
+    const { error } = await readError(response);
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(error.details?.fields).toEqual([expect.objectContaining({ code: 'invalid_json' })]);
+  });
+
+  it('VALIDATION_ERROR 빈 본문 → 400 invalid_json', async () => {
+    const { route } = setupBodyRoute();
+
+    const response = await route(
+      new Request('http://localhost/api/projects', { method: 'POST', headers: { Origin: ORIGIN } }),
+      ctx({ projectId: OWNER_ID }),
+    );
+
+    expect(response.status).toBe(400);
+    expect((await readError(response)).error.details?.fields).toEqual([
+      expect.objectContaining({ code: 'invalid_json' }),
+    ]);
   });
 });

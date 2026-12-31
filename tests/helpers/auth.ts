@@ -59,7 +59,8 @@ export interface AuthRequestOptions {
 }
 
 const headersFor = ({ ip = '203.0.113.10', cookie = null, userAgent }: AuthRequestOptions) => {
-  const headers = new Headers({ 'x-forwarded-for': ip });
+  // 상태 변경 요청 Origin 검사(NFR-406)를 통과하도록 vitest env APP_BASE_URL 출처를 붙인다.
+  const headers = new Headers({ 'x-forwarded-for': ip, origin: 'http://localhost:3000' });
   if (cookie !== null) headers.set('cookie', cookie);
   if (userAgent !== undefined) headers.set('user-agent', userAgent);
   return headers;
