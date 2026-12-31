@@ -1497,7 +1497,8 @@ export const episodes = pgTable('episodes', { /* 5.9 컬럼 */ }, (t) => [
    - `0002_episodes_schema.sql`(generate, T-103): 5.9~5.15 테이블(인덱스·CHECK·FK 포함, 1.4 유예 FK 5개 제외)
    - `0003_copyright_jobs_schema.sql`(generate, T-104): 5.16~5.25 테이블(인덱스·CHECK·FK 포함)과 1.4 유예 FK 중 순환이 없는 6개
    - `0004_copyright_jobs_extras.sql`(custom, T-104): 파일 순환을 만드는 유예 FK 2개(`projects_input_filter_dismissed_report_fk`·`documents_stale_source_plan_revision_fk`, 12.2)와 `text_shingles_lookup_idx`(`INCLUDE`, 5.22). drizzle-kit은 snapshot끼리 비교하므로 이후 generate가 이 DDL을 지우지 않는다(D-544·D-545)
-   - `0005_integrity_triggers.sql`(custom, T-105): 9.1 append-only·삭제 금지와 9.3 `episodes_delete_guard`·`episodes_locked_guard`. 9.2 `plan_revisions_guard`·9.4 `approvals_gate_check`는 T-105 후반에 다음 번호 custom 파일로 붙인다. T-105 시점의 다음 번호다(D-410·D-689)
+   - `0005_integrity_triggers.sql`(custom, T-105): 9.1 append-only·삭제 금지와 9.3 `episodes_delete_guard`·`episodes_locked_guard`. T-105 시점의 다음 번호다(D-410·D-689)
+   - `0006_approval_plan_guards.sql`(custom, T-105): 9.2 `plan_revisions_guard`·9.4 `approvals_gate_check`(D-690)
 3. **전진 전용**: down 마이그레이션을 만들지 않는다. 되돌리려면 새 마이그레이션을 추가한다. 이미 커밋·적용된 마이그레이션 파일은 고치지 않는다.
 4. **enum 변경**: 값 추가는 `ALTER TYPE … ADD VALUE '<값>'`를 별도 마이그레이션 파일 1개로(같은 트랜잭션에서 새 값을 쓰지 않는다). 상태 enum(4.1)은 02를 먼저 고친다. 값 삭제·이름 변경은 "새 enum 생성 → 컬럼 전환 → 옛 enum 삭제" 2단계(`01-architecture` 7.7 파괴적 변경 규칙).
 5. **append-only 테이블의 컬럼 추가**: NULL 허용 또는 기본값이 있는 컬럼만 추가한다(기존 행을 UPDATE할 수 없으므로 backfill 불가). 기존 행에도 값이 있어야 하는 컬럼은 append-only 테이블에 추가하지 않고 새 테이블(버전 ID FK)로 분리한다.
