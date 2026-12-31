@@ -67,7 +67,7 @@
 1. **템플릿 DB**: `globalSetup`이 `TEST_DATABASE_URL`의 서버에 `nowrite_test_template`을 만든다. owner는 비신뢰 확장(pgvector·`pg_stat_statements`, D-171)을 만들 수 없으므로(D-278), init.sql이 확장을 설치해 둔 `nowrite_test`를 `CREATE DATABASE nowrite_test_template TEMPLATE nowrite_test`로 복제한 뒤 drizzle migrator(`src/db/migrations`)를 적용한다(D-303). 관리 연결은 `postgres` DB에 owner로 맺고, 원본·대상의 자기 계정 연결만 끊는다(D-309). 마이그레이션은 실행당 1회.
 2. **작업자별 DB**: globalSetup이 `nowrite_test_1`~`nowrite_test_4`(`maxWorkers`와 같은 수)를 `CREATE DATABASE nowrite_test_<workerId> TEMPLATE nowrite_test_template`으로 미리 복제하고, 각 fork는 `VITEST_POOL_ID`로 자기 복제본을 고르며, 테스트 파일 시작 시 `TRUNCATE … RESTART IDENTITY CASCADE`로 비운다. append-only 트리거(D-94)가 TRUNCATE에는 걸리지 않음을 이용한다(트리거는 UPDATE·DELETE 대상). 테스트 간 정리는 파일 단위다(같은 파일 안의 `it`은 `beforeEach`에서 팩토리로 필요한 상태를 새로 만든다).
 3. **DB 계정**: 앱 연결은 운영과 같게 `nowrite_app`(DML만, D-174)을 쓰고, 템플릿 생성·TRUNCATE만 `nowrite_owner`를 쓴다(자격 증명은 `DATABASE_MIGRATION_URL`, 호스트·포트는 `TEST_DATABASE_URL`). 트리거 우회가 테스트에서 일어나지 않게 하기 위함이다. 템플릿 생성을 위해 `nowrite_owner`에 `CREATEDB`를 준다(01 8.1, D-303).
-4. **Redis**: 작업자별 키 접두 `nowrite:test:<workerId>:`는 환경 변수가 아니라 `tests/helpers/redis.ts`(`testRedisPrefix(workerId)`·`createTestRedis()`·`clearTestRedisKeys()`)가 만들고, 앱 코드(BullMQ `prefix`·이벤트·하트비트 키)에는 팩토리 인자로 주입한다(2.4, D-304). 파일 시작 시 해당 접두 키를 SCAN+DEL로 지운다. `FLUSHALL` 카오스 테스트(EC-SYS-08)는 전용 Redis DB 번호(15)를 쓰는 별도 파일에서 `maxWorkers = 1`로 실행한다.
+4. **Redis**: 작업자별 키 접두 `nowrite:test:<workerId>:`는 환경 변수가 아니라 `tests/helpers/redis.ts`(`testRedisPrefix(workerId)`·`createTestRedis()`·`clearTestRedisKeys()`)가 만들고, 앱 코드(BullMQ `prefix`·이벤트·하트비트 키)에는 팩토리 인자로 주입한다(2.4, D-304). 파일 시작 시 해당 접두 키를 SCAN+DEL로 지운다. `FLUSHALL` 카오스 테스트(EC-SYS-08)는 전용 Redis DB 번호(15)를 쓰는 별도 파일에서 `maxWorkers = 1`로 실행한다. 접두를 주입할 수 없는 자식 프로세스 워커(`spawn-worker.ts`, 2.3)는 fork 전용 Redis DB 번호(`VITEST_POOL_ID`)를 `REDIS_URL`로 받고, 띄우기 전에 그 DB를 비운다(D-697).
 5. **시간**: DB `now()`에 의존하는 판정(타임아웃·reconciler·세션 만료)은 `Clock` 포트(2.4)로 앱 시각을 주입하고, SQL에는 앱이 계산한 시각을 파라미터로 넘긴다(09 5.3 reconciler 조회가 `now()` 대신 `$1`을 쓰도록 구현). 이렇게 하면 DB 시계를 바꾸지 않고 가짜 시계로 타임아웃 경로를 재현할 수 있다.
 
 ### 2.3 워커 실행 방식
@@ -75,7 +75,7 @@
 |---|---|---|
 | 인프로세스 드레인 | 대부분의 I 테스트(작업 체인·결과 저장) | `tests/helpers/worker.ts#drainJobs({ until })`: 테스트 프로세스 안에서 워커 핸들러 레지스트리를 BullMQ `Worker`로 띄우고, 지정 조건(작업 종류·상태)까지 큐가 빌 때까지 기다린다. 기본 대기 상한 20초 |
 | 단계 실행 | 경합·순서 제어(C1~C12, 합류 경합 3.3) | `runJobStep(jobId, { pauseAt: 'before_save' })`: 핸들러의 결과 저장 직전에 멈추는 훅(`tests/helpers/hooks.ts`, 운영 빌드에서는 no-op)으로 두 작업의 저장 순서를 테스트가 정한다 |
-| 자식 프로세스 | 카오스(SIGKILL·SIGTERM·하트비트) | `tests/helpers/spawn-worker.ts`: `tsx worker/index.ts`를 자식 프로세스로 띄우고 `kill('SIGKILL')`·`kill('SIGTERM')`을 보낸다 |
+| 자식 프로세스 | 카오스(SIGKILL·SIGTERM·하트비트) | `tests/helpers/spawn-worker.ts`: `tsx worker/index.ts`를 자식 프로세스로 띄우고 `kill('SIGKILL')`·`kill('SIGTERM')`을 보낸다. Redis는 fork 전용 DB 번호를 쓴다(2.2-4, D-697) |
 
 ### 2.4 테스트를 위한 주입 지점(구현 요구)
 아래 주입 지점은 운영 기본값을 바꾸지 않고, 테스트에서만 다른 구현을 넣는다. 환경 변수를 새로 만들지 않고 팩토리 인자로 주입한다.
