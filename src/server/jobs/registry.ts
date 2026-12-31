@@ -4,28 +4,14 @@ import { type Job, UnrecoverableError } from 'bullmq';
 import { JOB_TYPES, type JobType } from '@/db/schema/enums';
 import type { Logger } from '@/server/infra/logger';
 
-import type { QueueName } from './queue';
+import { QUEUE_OF, type QueueName } from './queue-config';
 
 // 07 4.2 `job_type` 12종(J1~J12). 값의 원본은 `enums.ts`이고, 기존 import 경로를 위해 다시 내보낸다(D-372).
 export { JOB_TYPES, type JobType };
+// 큐 배정의 원본은 queue-config.ts다(T-109). 기존 import 경로를 위해 다시 내보낸다.
+export { QUEUE_OF };
 
-// 09 1.1 큐 열(07 5.24 `jobs` CHECK와 같다).
-export const QUEUE_OF: Readonly<Record<JobType, QueueName>> = {
-  document_generation: 'generation',
-  beat_generation: 'generation',
-  episode_generation: 'generation',
-  plan_revision: 'generation',
-  copyright_check: 'check',
-  consistency_check: 'check',
-  input_filter: 'check',
-  episode_summary: 'maintenance',
-  state_extraction: 'maintenance',
-  text_index: 'maintenance',
-  embedding_index: 'maintenance',
-  review_log_export: 'maintenance',
-};
-
-// BullMQ job 데이터는 `jobs.id`만 담는다(01 5.3). payload 스키마는 T-109.
+// BullMQ job 데이터는 `jobs.id`만 담는다(01 5.3). payload는 jobs.payload에서 읽는다(payloads.ts).
 export interface JobData {
   jobId: string;
 }

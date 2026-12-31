@@ -1,11 +1,16 @@
 // 워커 진입점(01 4장, 01 5.3, D-287). 연결 생성·신호 처리·종료 코드만 맡고 나머지는 런타임에 맡긴다.
-// reconciler 시작은 T-109가 더한다.
+// reconciler(09 5.9)는 Worker가 준비된 뒤 시작하고, 종료 신호를 받으면 Worker보다 먼저 멈춘다.
 import { Queue, Worker } from 'bullmq';
 
+import { getDb } from '@/db/client';
 import { env } from '@/server/config/env';
+import { publishEvent } from '@/server/infra/events';
 import { logger } from '@/server/infra/logger';
 import { createRedis, getRedis } from '@/server/infra/redis';
 import { APP_VERSION } from '@/server/infra/version';
+import { systemClock } from '@/server/lib/clock';
+import { createBullQueuePort } from '@/server/jobs/queue-port';
+import { type Reconciler, startReconciler } from '@/server/jobs/reconciler';
 import { SHUTDOWN_GRACE_MS, startWorkerRuntime, type WorkerRuntime } from '@/server/jobs/runtime';
 
 // 런타임 제한(30초)을 넘겨도 프로세스가 남지 않게 하는 안전장치의 여유 시간이다.
@@ -26,6 +31,7 @@ async function checkDocumentGraph(): Promise<void> {
 let stopping = false;
 
 function onSignal(
+  reconciler: Reconciler,
   runtime: WorkerRuntime,
   closeRedis: () => Promise<void>,
   signal: NodeJS.Signals,
@@ -36,8 +42,9 @@ function onSignal(
   setTimeout(() => {
     process.exit(0);
   }, SHUTDOWN_GRACE_MS + FORCE_EXIT_MARGIN_MS).unref();
-  runtime
-    .shutdown(signal)
+  reconciler
+    .stop()
+    .then(() => runtime.shutdown(signal))
     .then(closeRedis)
     .then(
       () => process.exit(0),
@@ -54,8 +61,10 @@ async function main(): Promise<void> {
   // Worker·Queue가 함께 쓰는 연결이다. Worker는 blocking 연결을 따로 복제한다(D-292).
   const connection = createRedis('bullmq');
   const heartbeatRedis = getRedis();
+  // reconciler 재등록·제거용 큐 포트. close()가 자기 연결을 닫는다.
+  const queuePort = createBullQueuePort();
   const closeRedis = async (): Promise<void> => {
-    await Promise.all([connection.quit(), heartbeatRedis.quit()]);
+    await Promise.all([connection.quit(), heartbeatRedis.quit(), queuePort.close()]);
   };
 
   const runtime = await startWorkerRuntime({
@@ -78,9 +87,19 @@ async function main(): Promise<void> {
     version: APP_VERSION,
   });
 
+  const reconciler = startReconciler({
+    db: getDb(),
+    queue: queuePort,
+    clock: systemClock,
+    logger,
+    publish: (projectId, type, data, now) =>
+      publishEvent(projectId, type, data, { redis: heartbeatRedis, now }),
+    intervalMs: env.WORKER_RECONCILE_INTERVAL_MS,
+  });
+
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.on(signal, () => {
-      onSignal(runtime, closeRedis, signal);
+      onSignal(reconciler, runtime, closeRedis, signal);
     });
   }
 }

@@ -390,6 +390,7 @@ pino JSON 한 줄(01 7.5). 공통 필수 필드와 이벤트별 필드는 다음
 | `http.request` | info(5xx는 error) | `withRoute` |
 | `job.started` / `job.finished` | info | 워커 핸들러(finished에 `status`, `errorCode`, `usage` 요약) |
 | `job.failed` | error(`JOB_CANCELED`·`TARGET_STATE_CHANGED`는 info) | 최종 실패 |
+| `job.dispatch_failed` | warn | 커밋 후 `queue.add` 실패(`jobId`, `jobType`). 행은 `queued`로 남고 reconciler가 재등록(09 2.3) |
 | `llm.call` | info | LLM 호출 1회(09 11.1 필드 전부) |
 | `llm.retry` | warn | 호출 재시도(대기 ms, 원인 HTTP 상태) |
 | `llm.cache_miss_unexpected` | warn | 09 9.5 |
