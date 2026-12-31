@@ -80,6 +80,10 @@ export const JOB_TIMEOUT_SEC: Readonly<Record<JobType, number>> = {
   review_log_export: 1800,
 };
 
+// 09 1.1·5.3 가변 마감의 상한(초). ⑤(episode_outline) 생성 J1과 문서 J5. reconciler가 쓴다(D-694).
+export const EPISODE_OUTLINE_MAX_TIMEOUT_SEC = 3600;
+export const DOCUMENT_COPYRIGHT_MAX_TIMEOUT_SEC = 1800;
+
 // 취소 불가 3종(09 1.1, 08 J-03 `JOB_NOT_CANCELABLE`, D-117).
 export const NON_CANCELABLE_JOB_TYPES: ReadonlySet<JobType> = new Set([
   'state_extraction',

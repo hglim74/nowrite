@@ -25,15 +25,25 @@ export interface QueuePort {
   ): Promise<void>;
   // 없거나 잠긴(실행 중) job이면 아무것도 하지 않는다.
   remove(queue: QueueName, jobId: string): Promise<void>;
+  // Redis에 job이 남아 있는지(상태 무관). reconciler가 재등록 대상을 고를 때 쓴다(09 5.9).
+  has(queue: QueueName, jobId: string): Promise<boolean>;
   close(): Promise<void>;
 }
 
-export function createBullQueuePort(connection = createRedis('bullmq')): QueuePort {
+export interface BullQueuePortOptions {
+  // BullMQ 키 접두. 통합 테스트만 fork별 값을 넘긴다(14 2.2-4). 기본은 BullMQ 기본값 `bull`.
+  prefix?: string;
+}
+
+export function createBullQueuePort(
+  connection = createRedis('bullmq'),
+  { prefix }: BullQueuePortOptions = {},
+): QueuePort {
   const queues = new Map<QueueName, Queue>();
   const queueOf = (name: QueueName): Queue => {
     let queue = queues.get(name);
     if (!queue) {
-      queue = new Queue(name, { connection });
+      queue = new Queue(name, prefix === undefined ? { connection } : { connection, prefix });
       // 리스너가 없으면 BullMQ가 연결 오류를 console.error로 흘리므로 로그로 받는다.
       queue.on('error', (error) => {
         logger.warn({ event: 'worker.error', queue: name, err: error }, 'queue error');
@@ -48,6 +58,9 @@ export function createBullQueuePort(connection = createRedis('bullmq')): QueuePo
     },
     async remove(queue, jobId) {
       await queueOf(queue).remove(jobId);
+    },
+    async has(queue, jobId) {
+      return (await queueOf(queue).getJobState(jobId)) !== 'unknown';
     },
     async close() {
       await Promise.all([...queues.values()].map((queue) => queue.close()));

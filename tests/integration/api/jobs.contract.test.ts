@@ -197,6 +197,7 @@ beforeEach(async () => {
       removed.push({ queue: name, jobId });
       return Promise.resolve();
     },
+    has: () => Promise.resolve(false),
     close: () => Promise.resolve(),
   };
   globalForJobs.__nowriteJobService = createJobService({

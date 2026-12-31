@@ -23,6 +23,7 @@ const memoryQueue = (failFor: ReadonlySet<string> = new Set()) => {
       return Promise.resolve();
     },
     remove: () => Promise.resolve(),
+    has: () => Promise.resolve(false),
     close: () => Promise.resolve(),
   };
   return { port, added };

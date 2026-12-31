@@ -67,9 +67,10 @@ export interface RecoveredRef {
   status: string;
 }
 
-// 취소된 queued 작업의 복구 전이. 대상 도메인(T-206·T-403 등)이 종류별로 등록한다. 없으면 상태 변화 없음(D-693).
-export type CancelRecovery = (tx: Tx, job: JobRow) => Promise<RecoveredRef | null>;
-export type CancelRecoveries = Partial<Record<JobType, CancelRecovery>>;
+// 02 8장 복구 전이. queued 취소(09 5.5)와 reconciler 타임아웃(09 5.3)이 같은 훅을 쓴다.
+// 대상 도메인(T-206·T-403 등)이 종류별로 등록한다. 없으면 상태 변화 없음(D-693).
+export type JobRecovery = (tx: Tx, job: JobRow) => Promise<RecoveredRef | null>;
+export type JobRecoveries = Partial<Record<JobType, JobRecovery>>;
 
 export type PublishJobEvent = (
   projectId: string,
@@ -84,7 +85,7 @@ export interface JobServiceDeps {
   clock: Clock;
   publish: PublishJobEvent;
   logger: Logger;
-  recoveries?: CancelRecoveries;
+  recoveries?: JobRecoveries;
 }
 
 export interface JobService {
@@ -191,10 +192,19 @@ function toDetail(row: JobRow, target: TargetRef): JobDetail {
   };
 }
 
-async function summarize(db: DbOrTx, ownerId: string, row: JobRow): Promise<JobSummary> {
+// job.failed 이벤트의 target(08 5.3). reconciler도 쓴다.
+export async function resolveJobTarget(
+  db: DbOrTx,
+  ownerId: string,
+  row: JobRow,
+): Promise<TargetRef> {
   const target = (await resolveTargets(db, ownerId, [row])).get(row.id);
   if (target === undefined) throw new Error(`job ${row.id} target unresolved`);
-  return toSummary(row, target);
+  return target;
+}
+
+async function summarize(db: DbOrTx, ownerId: string, row: JobRow): Promise<JobSummary> {
+  return toSummary(row, await resolveJobTarget(db, ownerId, row));
 }
 
 // 회차 자동 검사 짝(J5 ∥ J6, 09 3.3·5.5). 하나를 취소하면 짝도 취소한다.
@@ -326,9 +336,7 @@ export function createJobService({
         );
       }
       const target =
-        row.id === summary.id
-          ? summary.target
-          : await summarize(db, ownerId, row).then((s) => s.target);
+        row.id === summary.id ? summary.target : await resolveJobTarget(db, ownerId, row);
       const error = row.error ?? { code: 'JOB_CANCELED', message: '' };
       logger.info(
         { event: 'job.failed', jobId: row.id, jobType: row.type, code: error.code },

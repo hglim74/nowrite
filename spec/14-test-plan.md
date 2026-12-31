@@ -289,8 +289,8 @@ CI에서 검증할 수 없는 "LLM이 실제로 잘 분류·생성하는가"를 
 | 결과 1회 저장(09 5.4) | stall 재실행·reconciler 재등록·취소 경합을 `beforeSave` 훅으로 재현 | 버전·보고서·요약 행 증가 ≤ 1 |
 | 금지 조합 C1~C12(09 4.2) | 조합마다 1개 이상, `tests/integration/jobs/concurrency.test.ts` | 표의 방지 방법(가드 코드·유일 인덱스·advisory lock·체인 직렬화) 동작. C10은 J5·J7 동시 저장 후 `prev_report_hash` 체인 분기 0 |
 | 허용 동시 실행(09 4.3) | 5행 각각 | 표의 처리대로(TD-03 `basis_outdated`, 비트 `warning = basis_outdated` 등) |
-| 워커 재시작(NFR-303) | 자식 프로세스 SIGKILL | (타임아웃 + 180초, 가짜 시계 아님 — 테스트 전용으로 J3 타임아웃을 픽스처 작업 정의에서 30초로 낮춘 `chaos` 작업 세트 사용) 안에 종료 상태, 중복 저장 0 |
-| 등록 유실(NFR-304) | `FLUSHALL`, `failingQueue` | 120초(reconciler 주기 `WORKER_RECONCILE_INTERVAL_MS`를 테스트에서 2,000으로 설정, 실측은 N 수준) 안 재등록 |
+| 워커 재시작(NFR-303) | 자식 프로세스(실제 BullMQ Worker, `tests/fixtures/jobs/hang-worker.ts`)가 J3를 `running`으로 만든 뒤 SIGKILL | 재기동한 워커 역할의 reconciler를 테스트 프로세스에서 가짜 시계로 돌려 (타임아웃 + 180초) 안에 `failed(JOB_TIMEOUT)`, 중복 저장 0(D-695) |
+| 등록 유실(NFR-304) | `FLUSHALL`(fork 접두 키 SCAN+DEL, 2.2-4), `failingQueue` | 가짜 시계로 reconciler 주기 60초를 진행해 120초 안에 같은 `jobId`로 재등록(D-695) |
 | 정상 종료(NFR-305) | SIGTERM | 진행 작업 완료 대기 ≤ 30초, 새 작업 미수신 |
 
 ### 5.4 SSE 이벤트(08 5장)
