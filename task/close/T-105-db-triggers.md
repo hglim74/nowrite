@@ -23,10 +23,10 @@ branch: feat/T-105-db-triggers
   - 트리거 무력화 탐지(NFR-505) 측정은 T-609
 
 ## 완료 조건
-- [ ] `tests/integration/db/triggers.test.ts`: 11개 테이블 각각 `nowrite_app`으로 UPDATE·DELETE → `append_only_table` 오류(EC-CR-18)
-- [ ] `block` 보고서 대상 `approvals` INSERT 거부
-- [ ] 사유 9자 `warn` 승인 INSERT 거부
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] `tests/integration/db/triggers.test.ts`: 11개 테이블 각각 `nowrite_app`으로 UPDATE·DELETE → `append_only_table` 오류(EC-CR-18)
+- [x] `block` 보고서 대상 `approvals` INSERT 거부
+- [x] 사유 9자 `warn` 승인 INSERT 거부
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.1 T-105
@@ -37,4 +37,4 @@ branch: feat/T-105-db-triggers
 - decisions.md D-95
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작. A: 0005 append-only·삭제 가드·episodes 가드(D-689). B: 0006 plan_revisions_guard·approvals_gate_check, 9.6 표 대조(D-690). 로컬 CI 녹색(unit 1953, integration 299, e2e 18).

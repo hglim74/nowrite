@@ -403,6 +403,8 @@ describe('T-102 07 5.x 제약 동작', () => {
   it('07 1.4 문서가 있는 프로젝트 DELETE는 23503(RESTRICT)', async () => {
     await withRollback(async (client) => {
       const f = await insertFixture(client);
+      // FK RESTRICT만 보려고 물리 삭제 금지 트리거(07 9.1, T-105)를 이 트랜잭션에서만 끈다(owner 계정, ROLLBACK으로 복구).
+      await client.query('alter table projects disable trigger projects_no_delete');
       await expectPgError(
         client.query('delete from projects where id = $1', [f.projectId]),
         '23503',

@@ -4,7 +4,7 @@ import { Client } from 'pg';
 
 import { workerDbName } from './integration-global';
 import { testWorkerId } from './redis';
-import { ownerUrlFor } from './test-env';
+import { appUrlFor, ownerUrlFor } from './test-env';
 
 export interface CatalogColumn {
   name: string;
@@ -113,10 +113,17 @@ export async function withCatalog<T>(fn: (catalog: Catalog) => Promise<T>): Prom
   }
 }
 
-// 현재 fork의 복제 DB에 owner 계정으로 붙어 트랜잭션 안에서 fn을 실행하고 항상 ROLLBACK한다.
-// 제약 위반 확인용이라 행을 남기지 않는다. 오류가 난 문장 뒤에는 같은 트랜잭션을 더 쓸 수 없다.
-export async function withRollback<T>(fn: (client: Client) => Promise<T>): Promise<T> {
-  const client = new Client({ connectionString: ownerUrlFor(workerDbName(testWorkerId())) });
+// 현재 fork의 복제 DB에 붙어 트랜잭션 안에서 fn을 실행하고 항상 ROLLBACK한다. 기본은 owner 계정이고,
+// 트리거 검사(T-105)처럼 앱 권한으로 확인할 때는 `{ role: 'app' }`으로 `nowrite_app`에 붙는다.
+// 제약 위반 확인용이라 행을 남기지 않는다. 오류가 난 문장 뒤에는 같은 트랜잭션을 더 쓸 수 없다(SAVEPOINT로 되돌리면 이어 쓸 수 있다).
+export async function withRollback<T>(
+  fn: (client: Client) => Promise<T>,
+  { role = 'owner' }: { role?: 'owner' | 'app' } = {},
+): Promise<T> {
+  const dbName = workerDbName(testWorkerId());
+  const client = new Client({
+    connectionString: role === 'app' ? appUrlFor(dbName) : ownerUrlFor(dbName),
+  });
   await client.connect();
   try {
     await client.query('begin');

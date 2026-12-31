@@ -36,6 +36,20 @@
       "when": 1798699970149,
       "tag": "0004_copyright_jobs_extras",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798735907958,
+      "tag": "0005_integrity_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798736287249,
+      "tag": "0006_approval_plan_guards",
+      "breakpoints": true
     }
   ]
 }

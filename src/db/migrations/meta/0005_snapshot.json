@@ -1,0 +1,6303 @@
+{
+  "id": "c4275dac-d24e-4dd3-afaf-1570e9f50c7b",
+  "prevId": "a21353a8-69f9-4315-8d3c-422346bd75d0",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.approvals": {
+      "name": "approvals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_type": {
+          "name": "target_type",
+          "type": "approval_target",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decision": {
+          "name": "decision",
+          "type": "approval_decision",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approver_id": {
+          "name": "approver_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "copyright_report_id": {
+          "name": "copyright_report_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_version_id": {
+          "name": "document_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "episode_id": {
+          "name": "episode_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "episode_beats_version_id": {
+          "name": "episode_beats_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "episode_version_id": {
+          "name": "episode_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "plan_revision_id": {
+          "name": "plan_revision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "approvals_project_idx": {
+          "name": "approvals_project_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "approvals_document_idx": {
+          "name": "approvals_document_idx",
+          "columns": [
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "approvals_report_idx": {
+          "name": "approvals_report_idx",
+          "columns": [
+            {
+              "expression": "copyright_report_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "approvals_episode_lock_uq": {
+          "name": "approvals_episode_lock_uq",
+          "columns": [
+            {
+              "expression": "episode_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"approvals\".\"target_type\" = 'episode'",
+          "concurrently": false
+        },
+        "approvals_plan_revision_uq": {
+          "name": "approvals_plan_revision_uq",
+          "columns": [
+            {
+              "expression": "plan_revision_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"approvals\".\"target_type\" = 'plan_revision'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "approvals_owner_id_users_id_fk": {
+          "name": "approvals_owner_id_users_id_fk",
+          "tableFrom": "approvals",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "approvals_project_id_projects_id_fk": {
+          "name": "approvals_project_id_projects_id_fk",
+          "tableFrom": "approvals",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "approvals_approver_id_users_id_fk": {
+          "name": "approvals_approver_id_users_id_fk",
+          "tableFrom": "approvals",
+          "columnsFrom": [
+            "approver_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "approvals_copyright_report_id_copyright_reports_id_fk": {
+          "name": "approvals_copyright_report_id_copyright_reports_id_fk",
+          "tableFrom": "approvals",
+          "columnsFrom": [
+            "copyright_report_id"
+          ],
+          "tableTo": "copyright_reports",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "approvals_document_id_documents_id_fk": {
+          "name": "approvals_document_id_documents_id_fk",
+          "tableFrom": "approvals",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "tableTo": "documents",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "approvals_document_version_id_document_versions_id_fk": {
+          "name": "approvals_document_version_id_document_versions_id_fk",
+          "tableFrom": "approvals",
+          "columnsFrom": [
+            "document_version_id"
+          ],
+          "tableTo": "document_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "approvals_episode_id_episodes_id_fk": {
+          "name": "approvals_episode_id_episodes_id_fk",
+          "tableFrom": "approvals",
+          "columnsFrom": [
+            "episode_id"
+          ],
+          "tableTo": "episodes",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "approvals_episode_beats_version_id_episode_beats_versions_id_fk": {
+          "name": "approvals_episode_beats_version_id_episode_beats_versions_id_fk",
+          "tableFrom": "approvals",
+          "columnsFrom": [
+            "episode_beats_version_id"
+          ],
+          "tableTo": "episode_beats_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "approvals_episode_version_id_episode_versions_id_fk": {
+          "name": "approvals_episode_version_id_episode_versions_id_fk",
+          "tableFrom": "approvals",
+          "columnsFrom": [
+            "episode_version_id"
+          ],
+          "tableTo": "episode_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "approvals_plan_revision_id_plan_revisions_id_fk": {
+          "name": "approvals_plan_revision_id_plan_revisions_id_fk",
+          "tableFrom": "approvals",
+          "columnsFrom": [
+            "plan_revision_id"
+          ],
+          "tableTo": "plan_revisions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "approvals_document_ck": {
+          "name": "approvals_document_ck",
+          "value": "\"approvals\".\"target_type\" <> 'document' OR (\"approvals\".\"decision\" IN ('approve','request_changes') AND \"approvals\".\"document_id\" IS NOT NULL AND \"approvals\".\"document_version_id\" IS NOT NULL AND \"approvals\".\"episode_id\" IS NULL AND \"approvals\".\"plan_revision_id\" IS NULL)"
+        },
+        "approvals_document_report_ck": {
+          "name": "approvals_document_report_ck",
+          "value": "\"approvals\".\"target_type\" <> 'document' OR \"approvals\".\"decision\" <> 'approve' OR \"approvals\".\"copyright_report_id\" IS NOT NULL"
+        },
+        "approvals_episode_beats_ck": {
+          "name": "approvals_episode_beats_ck",
+          "value": "\"approvals\".\"target_type\" <> 'episode_beats' OR (\"approvals\".\"decision\" = 'approve' AND \"approvals\".\"episode_id\" IS NOT NULL AND \"approvals\".\"episode_beats_version_id\" IS NOT NULL AND \"approvals\".\"copyright_report_id\" IS NULL)"
+        },
+        "approvals_episode_ck": {
+          "name": "approvals_episode_ck",
+          "value": "\"approvals\".\"target_type\" <> 'episode' OR (\"approvals\".\"decision\" = 'approve' AND \"approvals\".\"episode_id\" IS NOT NULL AND \"approvals\".\"episode_version_id\" IS NOT NULL AND \"approvals\".\"copyright_report_id\" IS NOT NULL)"
+        },
+        "approvals_plan_revision_ck": {
+          "name": "approvals_plan_revision_ck",
+          "value": "\"approvals\".\"target_type\" <> 'plan_revision' OR (\"approvals\".\"decision\" IN ('approve','reject') AND \"approvals\".\"plan_revision_id\" IS NOT NULL AND \"approvals\".\"copyright_report_id\" IS NULL)"
+        },
+        "approvals_reason_len_ck": {
+          "name": "approvals_reason_len_ck",
+          "value": "\"approvals\".\"reason\" IS NULL OR char_length(\"approvals\".\"reason\") BETWEEN 1 AND 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sessions": {
+      "name": "sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ip": {
+          "name": "ip",
+          "type": "inet",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sessions_token_hash_uq": {
+          "name": "sessions_token_hash_uq",
+          "columns": [
+            {
+              "expression": "token_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "sessions_expires_at_idx": {
+          "name": "sessions_expires_at_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "sessions_user_id_users_id_fk": {
+          "name": "sessions_user_id_users_id_fk",
+          "tableFrom": "sessions",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sessions_token_hash_ck": {
+          "name": "sessions_token_hash_ck",
+          "value": "\"sessions\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "sessions_user_agent_len_ck": {
+          "name": "sessions_user_agent_len_ck",
+          "value": "char_length(\"sessions\".\"user_agent\") <= 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "login_id": {
+          "name": "login_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_login_at": {
+          "name": "last_login_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "users_login_id_uq": {
+          "name": "users_login_id_uq",
+          "columns": [
+            {
+              "expression": "login_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "users_login_id_ck": {
+          "name": "users_login_id_ck",
+          "value": "char_length(\"users\".\"login_id\") BETWEEN 3 AND 50 AND \"users\".\"login_id\" ~ '^[a-z0-9_.-]+$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.copyright_findings": {
+      "name": "copyright_findings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "report_id": {
+          "name": "report_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_code": {
+          "name": "item_code",
+          "type": "copyright_item_code",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordinal": {
+          "name": "ordinal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verdict": {
+          "name": "verdict",
+          "type": "copyright_verdict",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "span_start": {
+          "name": "span_start",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "span_end": {
+          "name": "span_end",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "segment_index": {
+          "name": "segment_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "segment_start": {
+          "name": "segment_start",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "segment_end": {
+          "name": "segment_end",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "section": {
+          "name": "section",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "field": {
+          "name": "field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "excerpt": {
+          "name": "excerpt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unlocated": {
+          "name": "unlocated",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "occurrences": {
+          "name": "occurrences",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "evidence": {
+          "name": "evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "comparison": {
+          "name": "comparison",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "details": {
+          "name": "details",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "copyright_findings_report_uq": {
+          "name": "copyright_findings_report_uq",
+          "columns": [
+            {
+              "expression": "report_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ordinal",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "copyright_findings_project_item_idx": {
+          "name": "copyright_findings_project_item_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "verdict",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "copyright_findings_owner_id_users_id_fk": {
+          "name": "copyright_findings_owner_id_users_id_fk",
+          "tableFrom": "copyright_findings",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "copyright_findings_project_id_projects_id_fk": {
+          "name": "copyright_findings_project_id_projects_id_fk",
+          "tableFrom": "copyright_findings",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "copyright_findings_report_id_copyright_reports_id_fk": {
+          "name": "copyright_findings_report_id_copyright_reports_id_fk",
+          "tableFrom": "copyright_findings",
+          "columnsFrom": [
+            "report_id"
+          ],
+          "tableTo": "copyright_reports",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "copyright_findings_span_pair_ck": {
+          "name": "copyright_findings_span_pair_ck",
+          "value": "(\"copyright_findings\".\"span_start\" IS NULL) = (\"copyright_findings\".\"span_end\" IS NULL)"
+        },
+        "copyright_findings_span_order_ck": {
+          "name": "copyright_findings_span_order_ck",
+          "value": "\"copyright_findings\".\"span_start\" IS NULL OR \"copyright_findings\".\"span_end\" > \"copyright_findings\".\"span_start\""
+        },
+        "copyright_findings_unlocated_ck": {
+          "name": "copyright_findings_unlocated_ck",
+          "value": "\"copyright_findings\".\"unlocated\" = (\"copyright_findings\".\"span_start\" IS NULL)"
+        },
+        "copyright_findings_excerpt_len_ck": {
+          "name": "copyright_findings_excerpt_len_ck",
+          "value": "char_length(\"copyright_findings\".\"excerpt\") <= 200"
+        },
+        "copyright_findings_evidence_len_ck": {
+          "name": "copyright_findings_evidence_len_ck",
+          "value": "char_length(\"copyright_findings\".\"evidence\") BETWEEN 1 AND 1000"
+        },
+        "copyright_findings_occurrences_ck": {
+          "name": "copyright_findings_occurrences_ck",
+          "value": "\"copyright_findings\".\"occurrences\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.copyright_reports": {
+      "name": "copyright_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_type": {
+          "name": "target_type",
+          "type": "copyright_target_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_type": {
+          "name": "document_type",
+          "type": "document_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_version_id": {
+          "name": "document_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "episode_id": {
+          "name": "episode_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "episode_number": {
+          "name": "episode_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "episode_version_id": {
+          "name": "episode_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project_settings_revision_id": {
+          "name": "project_settings_revision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_no": {
+          "name": "version_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "authorship": {
+          "name": "authorship",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verdict": {
+          "name": "verdict",
+          "type": "copyright_verdict",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "items": {
+          "name": "items",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finding_count_block": {
+          "name": "finding_count_block",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "finding_count_warn": {
+          "name": "finding_count_warn",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "finding_count_note": {
+          "name": "finding_count_note",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "check_started_at": {
+          "name": "check_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "check_completed_at": {
+          "name": "check_completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "engine": {
+          "name": "engine",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settings_snapshot": {
+          "name": "settings_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "corpus_snapshot": {
+          "name": "corpus_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_plagiarism": {
+          "name": "external_plagiarism",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"status\":\"not_checked\",\"provider\":\"none\"}'::jsonb"
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disclaimer_version": {
+          "name": "disclaimer_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "report_hash": {
+          "name": "report_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prev_report_hash": {
+          "name": "prev_report_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "copyright_reports_doc_version_idx": {
+          "name": "copyright_reports_doc_version_idx",
+          "columns": [
+            {
+              "expression": "document_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "copyright_reports_ep_version_idx": {
+          "name": "copyright_reports_ep_version_idx",
+          "columns": [
+            {
+              "expression": "episode_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "copyright_reports_doc_block_idx": {
+          "name": "copyright_reports_doc_block_idx",
+          "columns": [
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "content_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"copyright_reports\".\"verdict\" = 'block'",
+          "concurrently": false
+        },
+        "copyright_reports_ep_block_idx": {
+          "name": "copyright_reports_ep_block_idx",
+          "columns": [
+            {
+              "expression": "episode_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "content_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"copyright_reports\".\"verdict\" = 'block'",
+          "concurrently": false
+        },
+        "copyright_reports_project_idx": {
+          "name": "copyright_reports_project_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "copyright_reports_filter_idx": {
+          "name": "copyright_reports_filter_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "verdict",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "copyright_reports_doc_type_idx": {
+          "name": "copyright_reports_doc_type_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "document_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"copyright_reports\".\"document_type\" IS NOT NULL",
+          "concurrently": false
+        },
+        "copyright_reports_ep_no_idx": {
+          "name": "copyright_reports_ep_no_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "episode_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"copyright_reports\".\"episode_number\" IS NOT NULL",
+          "concurrently": false
+        },
+        "copyright_reports_input_idx": {
+          "name": "copyright_reports_input_idx",
+          "columns": [
+            {
+              "expression": "project_settings_revision_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"copyright_reports\".\"target_type\" = 'project_input'",
+          "concurrently": false
+        },
+        "copyright_reports_report_hash_uq": {
+          "name": "copyright_reports_report_hash_uq",
+          "columns": [
+            {
+              "expression": "report_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "copyright_reports_chain_head_uq": {
+          "name": "copyright_reports_chain_head_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"copyright_reports\".\"prev_report_hash\" IS NULL",
+          "concurrently": false
+        },
+        "copyright_reports_chain_prev_uq": {
+          "name": "copyright_reports_chain_prev_uq",
+          "columns": [
+            {
+              "expression": "prev_report_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"copyright_reports\".\"prev_report_hash\" IS NOT NULL",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "copyright_reports_owner_id_users_id_fk": {
+          "name": "copyright_reports_owner_id_users_id_fk",
+          "tableFrom": "copyright_reports",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "copyright_reports_project_id_projects_id_fk": {
+          "name": "copyright_reports_project_id_projects_id_fk",
+          "tableFrom": "copyright_reports",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "copyright_reports_document_id_documents_id_fk": {
+          "name": "copyright_reports_document_id_documents_id_fk",
+          "tableFrom": "copyright_reports",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "tableTo": "documents",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "copyright_reports_document_version_id_document_versions_id_fk": {
+          "name": "copyright_reports_document_version_id_document_versions_id_fk",
+          "tableFrom": "copyright_reports",
+          "columnsFrom": [
+            "document_version_id"
+          ],
+          "tableTo": "document_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "copyright_reports_episode_id_episodes_id_fk": {
+          "name": "copyright_reports_episode_id_episodes_id_fk",
+          "tableFrom": "copyright_reports",
+          "columnsFrom": [
+            "episode_id"
+          ],
+          "tableTo": "episodes",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "copyright_reports_episode_version_id_episode_versions_id_fk": {
+          "name": "copyright_reports_episode_version_id_episode_versions_id_fk",
+          "tableFrom": "copyright_reports",
+          "columnsFrom": [
+            "episode_version_id"
+          ],
+          "tableTo": "episode_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "copyright_reports_project_settings_revision_id_project_settings_revisions_id_fk": {
+          "name": "copyright_reports_project_settings_revision_id_project_settings_revisions_id_fk",
+          "tableFrom": "copyright_reports",
+          "columnsFrom": [
+            "project_settings_revision_id"
+          ],
+          "tableTo": "project_settings_revisions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "copyright_reports_job_id_jobs_id_fk": {
+          "name": "copyright_reports_job_id_jobs_id_fk",
+          "tableFrom": "copyright_reports",
+          "columnsFrom": [
+            "job_id"
+          ],
+          "tableTo": "jobs",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "copyright_reports_document_ck": {
+          "name": "copyright_reports_document_ck",
+          "value": "\"copyright_reports\".\"target_type\" <> 'document' OR (\"copyright_reports\".\"document_id\" IS NOT NULL AND \"copyright_reports\".\"document_type\" IS NOT NULL AND \"copyright_reports\".\"document_version_id\" IS NOT NULL AND \"copyright_reports\".\"episode_id\" IS NULL AND \"copyright_reports\".\"project_settings_revision_id\" IS NULL)"
+        },
+        "copyright_reports_episode_ck": {
+          "name": "copyright_reports_episode_ck",
+          "value": "\"copyright_reports\".\"target_type\" <> 'episode' OR (\"copyright_reports\".\"episode_id\" IS NOT NULL AND \"copyright_reports\".\"episode_number\" IS NOT NULL AND \"copyright_reports\".\"episode_version_id\" IS NOT NULL AND \"copyright_reports\".\"document_id\" IS NULL AND \"copyright_reports\".\"project_settings_revision_id\" IS NULL)"
+        },
+        "copyright_reports_project_input_ck": {
+          "name": "copyright_reports_project_input_ck",
+          "value": "\"copyright_reports\".\"target_type\" <> 'project_input' OR (\"copyright_reports\".\"project_settings_revision_id\" IS NOT NULL AND \"copyright_reports\".\"document_id\" IS NULL AND \"copyright_reports\".\"episode_id\" IS NULL)"
+        },
+        "copyright_reports_items_ck": {
+          "name": "copyright_reports_items_ck",
+          "value": "jsonb_typeof(\"copyright_reports\".\"items\") = 'array' AND jsonb_array_length(\"copyright_reports\".\"items\") = 6"
+        },
+        "copyright_reports_check_time_ck": {
+          "name": "copyright_reports_check_time_ck",
+          "value": "\"copyright_reports\".\"check_completed_at\" >= \"copyright_reports\".\"check_started_at\""
+        },
+        "copyright_reports_duration_ck": {
+          "name": "copyright_reports_duration_ck",
+          "value": "\"copyright_reports\".\"duration_ms\" >= 0"
+        },
+        "copyright_reports_block_count_ck": {
+          "name": "copyright_reports_block_count_ck",
+          "value": "\"copyright_reports\".\"verdict\" <> 'block' OR \"copyright_reports\".\"finding_count_block\" >= 1"
+        },
+        "copyright_reports_content_hash_ck": {
+          "name": "copyright_reports_content_hash_ck",
+          "value": "\"copyright_reports\".\"content_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "copyright_reports_report_hash_ck": {
+          "name": "copyright_reports_report_hash_ck",
+          "value": "\"copyright_reports\".\"report_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "copyright_reports_prev_report_hash_ck": {
+          "name": "copyright_reports_prev_report_hash_ck",
+          "value": "\"copyright_reports\".\"prev_report_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.copyright_settings_history": {
+      "name": "copyright_settings_history",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "warn_before": {
+          "name": "warn_before",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "block_before": {
+          "name": "block_before",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "warn_after": {
+          "name": "warn_after",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "block_after": {
+          "name": "block_after",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_by": {
+          "name": "changed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_at": {
+          "name": "changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "copyright_settings_history_project_idx": {
+          "name": "copyright_settings_history_project_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "changed_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "copyright_settings_history_owner_id_users_id_fk": {
+          "name": "copyright_settings_history_owner_id_users_id_fk",
+          "tableFrom": "copyright_settings_history",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "copyright_settings_history_project_id_projects_id_fk": {
+          "name": "copyright_settings_history_project_id_projects_id_fk",
+          "tableFrom": "copyright_settings_history",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "copyright_settings_history_changed_by_users_id_fk": {
+          "name": "copyright_settings_history_changed_by_users_id_fk",
+          "tableFrom": "copyright_settings_history",
+          "columnsFrom": [
+            "changed_by"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "copyright_settings_history_after_range_ck": {
+          "name": "copyright_settings_history_after_range_ck",
+          "value": "\"copyright_settings_history\".\"warn_after\" BETWEEN 20 AND 200 AND \"copyright_settings_history\".\"block_after\" BETWEEN 21 AND 1000 AND \"copyright_settings_history\".\"warn_after\" < \"copyright_settings_history\".\"block_after\""
+        },
+        "copyright_settings_history_changed_ck": {
+          "name": "copyright_settings_history_changed_ck",
+          "value": "(\"copyright_settings_history\".\"warn_before\", \"copyright_settings_history\".\"block_before\") <> (\"copyright_settings_history\".\"warn_after\", \"copyright_settings_history\".\"block_after\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.proper_noun_search_cache": {
+      "name": "proper_noun_search_cache",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalized_name": {
+          "name": "normalized_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "query": {
+          "name": "query",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "results": {
+          "name": "results",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "proper_noun_cache_uq": {
+          "name": "proper_noun_cache_uq",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "provider",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "normalized_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "query",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "proper_noun_cache_expires_idx": {
+          "name": "proper_noun_cache_expires_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "proper_noun_search_cache_owner_id_users_id_fk": {
+          "name": "proper_noun_search_cache_owner_id_users_id_fk",
+          "tableFrom": "proper_noun_search_cache",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.review_log_exports": {
+      "name": "review_log_exports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "format": {
+          "name": "format",
+          "type": "export_format",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filters": {
+          "name": "filters",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "include_content": {
+          "name": "include_content",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "status": {
+          "name": "status",
+          "type": "export_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_path": {
+          "name": "file_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counts": {
+          "name": "counts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_deleted_at": {
+          "name": "file_deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "review_log_exports_project_idx": {
+          "name": "review_log_exports_project_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "review_log_exports_expiry_idx": {
+          "name": "review_log_exports_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"review_log_exports\".\"file_deleted_at\" IS NULL",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "review_log_exports_owner_id_users_id_fk": {
+          "name": "review_log_exports_owner_id_users_id_fk",
+          "tableFrom": "review_log_exports",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "review_log_exports_project_id_projects_id_fk": {
+          "name": "review_log_exports_project_id_projects_id_fk",
+          "tableFrom": "review_log_exports",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "review_log_exports_job_id_jobs_id_fk": {
+          "name": "review_log_exports_job_id_jobs_id_fk",
+          "tableFrom": "review_log_exports",
+          "columnsFrom": [
+            "job_id"
+          ],
+          "tableTo": "jobs",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "review_log_exports_ready_ck": {
+          "name": "review_log_exports_ready_ck",
+          "value": "(\"review_log_exports\".\"status\" = 'ready') = (\"review_log_exports\".\"file_path\" IS NOT NULL AND \"review_log_exports\".\"sha256\" IS NOT NULL AND \"review_log_exports\".\"completed_at\" IS NOT NULL AND \"review_log_exports\".\"expires_at\" IS NOT NULL)"
+        },
+        "review_log_exports_bytes_ck": {
+          "name": "review_log_exports_bytes_ck",
+          "value": "\"review_log_exports\".\"bytes\" IS NULL OR \"review_log_exports\".\"bytes\" <= 209715200"
+        },
+        "review_log_exports_sha256_ck": {
+          "name": "review_log_exports_sha256_ck",
+          "value": "\"review_log_exports\".\"sha256\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.text_index_sources": {
+      "name": "text_index_sources",
+      "schema": "",
+      "columns": {
+        "source_version_id": {
+          "name": "source_version_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_type": {
+          "name": "source_type",
+          "type": "text_source_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "episode_id": {
+          "name": "episode_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shingle_count": {
+          "name": "shingle_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalizer_version": {
+          "name": "normalizer_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "indexed_at": {
+          "name": "indexed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "text_index_sources_owner_idx": {
+          "name": "text_index_sources_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "text_index_sources_document_idx": {
+          "name": "text_index_sources_document_idx",
+          "columns": [
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "text_index_sources_owner_id_users_id_fk": {
+          "name": "text_index_sources_owner_id_users_id_fk",
+          "tableFrom": "text_index_sources",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "text_index_sources_project_id_projects_id_fk": {
+          "name": "text_index_sources_project_id_projects_id_fk",
+          "tableFrom": "text_index_sources",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "text_index_sources_document_id_documents_id_fk": {
+          "name": "text_index_sources_document_id_documents_id_fk",
+          "tableFrom": "text_index_sources",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "tableTo": "documents",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "text_index_sources_episode_id_episodes_id_fk": {
+          "name": "text_index_sources_episode_id_episodes_id_fk",
+          "tableFrom": "text_index_sources",
+          "columnsFrom": [
+            "episode_id"
+          ],
+          "tableTo": "episodes",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "text_index_sources_document_ck": {
+          "name": "text_index_sources_document_ck",
+          "value": "(\"text_index_sources\".\"source_type\" = 'document') = (\"text_index_sources\".\"document_id\" IS NOT NULL)"
+        },
+        "text_index_sources_episode_ck": {
+          "name": "text_index_sources_episode_ck",
+          "value": "(\"text_index_sources\".\"source_type\" = 'episode') = (\"text_index_sources\".\"episode_id\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.text_shingles": {
+      "name": "text_shingles",
+      "schema": "",
+      "columns": {
+        "source_version_id": {
+          "name": "source_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalized_offset": {
+          "name": "normalized_offset",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_type": {
+          "name": "source_type",
+          "type": "text_source_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hash": {
+          "name": "hash",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "text_shingles_source_version_id_text_index_sources_source_version_id_fk": {
+          "name": "text_shingles_source_version_id_text_index_sources_source_version_id_fk",
+          "tableFrom": "text_shingles",
+          "columnsFrom": [
+            "source_version_id"
+          ],
+          "tableTo": "text_index_sources",
+          "columnsTo": [
+            "source_version_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "text_shingles_owner_id_users_id_fk": {
+          "name": "text_shingles_owner_id_users_id_fk",
+          "tableFrom": "text_shingles",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "text_shingles_pkey": {
+          "name": "text_shingles_pkey",
+          "columns": [
+            "source_version_id",
+            "normalized_offset"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.document_chunks": {
+      "name": "document_chunks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_version_id": {
+          "name": "document_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_type": {
+          "name": "document_type",
+          "type": "document_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chunk_index": {
+          "name": "chunk_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "section": {
+          "name": "section",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_offset": {
+          "name": "start_offset",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_offset": {
+          "name": "end_offset",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "embedding": {
+          "name": "embedding",
+          "type": "vector(384)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "embedding_model": {
+          "name": "embedding_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "document_chunks_version_idx": {
+          "name": "document_chunks_version_idx",
+          "columns": [
+            {
+              "expression": "document_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "chunk_index",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "document_chunks_project_idx": {
+          "name": "document_chunks_project_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "document_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "document_chunks_owner_idx": {
+          "name": "document_chunks_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "document_chunks_embedding_hnsw": {
+          "name": "document_chunks_embedding_hnsw",
+          "columns": [
+            {
+              "expression": "embedding",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "vector_cosine_ops"
+            }
+          ],
+          "isUnique": false,
+          "with": {
+            "m": 16,
+            "ef_construction": 64
+          },
+          "method": "hnsw",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "document_chunks_owner_id_users_id_fk": {
+          "name": "document_chunks_owner_id_users_id_fk",
+          "tableFrom": "document_chunks",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "document_chunks_project_id_projects_id_fk": {
+          "name": "document_chunks_project_id_projects_id_fk",
+          "tableFrom": "document_chunks",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "document_chunks_document_id_documents_id_fk": {
+          "name": "document_chunks_document_id_documents_id_fk",
+          "tableFrom": "document_chunks",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "tableTo": "documents",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "document_chunks_document_version_id_document_versions_id_fk": {
+          "name": "document_chunks_document_version_id_document_versions_id_fk",
+          "tableFrom": "document_chunks",
+          "columnsFrom": [
+            "document_version_id"
+          ],
+          "tableTo": "document_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "document_chunks_content_len_ck": {
+          "name": "document_chunks_content_len_ck",
+          "value": "char_length(\"document_chunks\".\"content\") BETWEEN 1 AND 600"
+        },
+        "document_chunks_offset_ck": {
+          "name": "document_chunks_offset_ck",
+          "value": "\"document_chunks\".\"start_offset\" >= 0 AND \"document_chunks\".\"end_offset\" > \"document_chunks\".\"start_offset\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.document_versions": {
+      "name": "document_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_type": {
+          "name": "document_type",
+          "type": "document_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_no": {
+          "name": "version_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "char_count": {
+          "name": "char_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "created_by",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "document_version_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "instruction": {
+          "name": "instruction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverted_from_version_id": {
+          "name": "reverted_from_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "basis_snapshot": {
+          "name": "basis_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "structure_warnings": {
+          "name": "structure_warnings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "input_filter_result": {
+          "name": "input_filter_result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "document_versions_doc_no_uq": {
+          "name": "document_versions_doc_no_uq",
+          "columns": [
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "document_versions_hash_idx": {
+          "name": "document_versions_hash_idx",
+          "columns": [
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "content_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "document_versions_owner_id_users_id_fk": {
+          "name": "document_versions_owner_id_users_id_fk",
+          "tableFrom": "document_versions",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "document_versions_project_id_projects_id_fk": {
+          "name": "document_versions_project_id_projects_id_fk",
+          "tableFrom": "document_versions",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "document_versions_document_id_documents_id_fk": {
+          "name": "document_versions_document_id_documents_id_fk",
+          "tableFrom": "document_versions",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "tableTo": "documents",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "document_versions_reverted_from_version_id_document_versions_id_fk": {
+          "name": "document_versions_reverted_from_version_id_document_versions_id_fk",
+          "tableFrom": "document_versions",
+          "columnsFrom": [
+            "reverted_from_version_id"
+          ],
+          "tableTo": "document_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "document_versions_job_id_jobs_id_fk": {
+          "name": "document_versions_job_id_jobs_id_fk",
+          "tableFrom": "document_versions",
+          "columnsFrom": [
+            "job_id"
+          ],
+          "tableTo": "jobs",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_versions_id_doc_uq": {
+          "name": "document_versions_id_doc_uq",
+          "columns": [
+            "id",
+            "document_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "document_versions_content_len_ck": {
+          "name": "document_versions_content_len_ck",
+          "value": "char_length(\"document_versions\".\"content\") <= 200000"
+        },
+        "document_versions_instruction_len_ck": {
+          "name": "document_versions_instruction_len_ck",
+          "value": "char_length(\"document_versions\".\"instruction\") <= 4000"
+        },
+        "document_versions_version_no_ck": {
+          "name": "document_versions_version_no_ck",
+          "value": "\"document_versions\".\"version_no\" >= 1"
+        },
+        "document_versions_char_count_ck": {
+          "name": "document_versions_char_count_ck",
+          "value": "\"document_versions\".\"char_count\" >= 0"
+        },
+        "document_versions_hash_ck": {
+          "name": "document_versions_hash_ck",
+          "value": "\"document_versions\".\"content_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "document_versions_revert_ck": {
+          "name": "document_versions_revert_ck",
+          "value": "(\"document_versions\".\"source\" = 'revert') = (\"document_versions\".\"reverted_from_version_id\" IS NOT NULL)"
+        },
+        "document_versions_ai_created_by_ck": {
+          "name": "document_versions_ai_created_by_ck",
+          "value": "\"document_versions\".\"source\" NOT IN ('ai_generate','ai_revise') OR \"document_versions\".\"created_by\" = 'ai'"
+        },
+        "document_versions_human_created_by_ck": {
+          "name": "document_versions_human_created_by_ck",
+          "value": "\"document_versions\".\"source\" <> 'human_edit' OR \"document_versions\".\"created_by\" = 'human'"
+        },
+        "document_versions_job_id_ck": {
+          "name": "document_versions_job_id_ck",
+          "value": "\"document_versions\".\"source\" NOT IN ('ai_generate','ai_revise') OR \"document_versions\".\"job_id\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.documents": {
+      "name": "documents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "document_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "document_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "current_version_id": {
+          "name": "current_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_version_id": {
+          "name": "approved_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_content_hash": {
+          "name": "approved_content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "basis": {
+          "name": "basis",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "check_entry": {
+          "name": "check_entry",
+          "type": "document_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stale_reason": {
+          "name": "stale_reason",
+          "type": "stale_reason",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stale_source_document_type": {
+          "name": "stale_source_document_type",
+          "type": "document_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stale_source_plan_revision_id": {
+          "name": "stale_source_plan_revision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "documents_project_type_uq": {
+          "name": "documents_project_type_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "documents_project_status_idx": {
+          "name": "documents_project_status_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "documents_owner_id_users_id_fk": {
+          "name": "documents_owner_id_users_id_fk",
+          "tableFrom": "documents",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "documents_project_id_projects_id_fk": {
+          "name": "documents_project_id_projects_id_fk",
+          "tableFrom": "documents",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "documents_current_version_fk": {
+          "name": "documents_current_version_fk",
+          "tableFrom": "documents",
+          "columnsFrom": [
+            "current_version_id",
+            "id"
+          ],
+          "tableTo": "document_versions",
+          "columnsTo": [
+            "id",
+            "document_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "documents_approved_version_fk": {
+          "name": "documents_approved_version_fk",
+          "tableFrom": "documents",
+          "columnsFrom": [
+            "approved_version_id",
+            "id"
+          ],
+          "tableTo": "document_versions",
+          "columnsTo": [
+            "id",
+            "document_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "documents_check_entry_ck": {
+          "name": "documents_check_entry_ck",
+          "value": "\"documents\".\"check_entry\" IS NULL OR \"documents\".\"check_entry\" IN ('draft','stale')"
+        },
+        "documents_check_entry_required_ck": {
+          "name": "documents_check_entry_required_ck",
+          "value": "\"documents\".\"status\" <> 'copyright_check' OR \"documents\".\"check_entry\" IS NOT NULL"
+        },
+        "documents_approved_current_ck": {
+          "name": "documents_approved_current_ck",
+          "value": "\"documents\".\"status\" NOT IN ('approved','stale') OR (\"documents\".\"approved_version_id\" IS NOT NULL AND \"documents\".\"current_version_id\" = \"documents\".\"approved_version_id\")"
+        },
+        "documents_approved_pair_ck": {
+          "name": "documents_approved_pair_ck",
+          "value": "(\"documents\".\"approved_version_id\" IS NULL) = (\"documents\".\"approved_content_hash\" IS NULL)"
+        },
+        "documents_approved_content_hash_ck": {
+          "name": "documents_approved_content_hash_ck",
+          "value": "\"documents\".\"approved_content_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "documents_stale_reason_ck": {
+          "name": "documents_stale_reason_ck",
+          "value": "\"documents\".\"status\" <> 'stale' OR \"documents\".\"stale_reason\" IS NOT NULL"
+        },
+        "documents_stale_source_document_ck": {
+          "name": "documents_stale_source_document_ck",
+          "value": "COALESCE(\"documents\".\"stale_reason\" = 'upstream_changed', false) = (\"documents\".\"stale_source_document_type\" IS NOT NULL)"
+        },
+        "documents_stale_source_plan_revision_ck": {
+          "name": "documents_stale_source_plan_revision_ck",
+          "value": "COALESCE(\"documents\".\"stale_reason\" = 'plan_revision', false) = (\"documents\".\"stale_source_plan_revision_id\" IS NOT NULL)"
+        },
+        "documents_current_version_required_ck": {
+          "name": "documents_current_version_required_ck",
+          "value": "\"documents\".\"status\" NOT IN ('copyright_check','in_review','approved','blocked','stale') OR \"documents\".\"current_version_id\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.consistency_check_results": {
+      "name": "consistency_check_results",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "episode_id": {
+          "name": "episode_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "episode_version_id": {
+          "name": "episode_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "consistency_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count_high": {
+          "name": "count_high",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "count_medium": {
+          "name": "count_medium",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "count_low": {
+          "name": "count_low",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "truncated": {
+          "name": "truncated",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "story_state_as_of": {
+          "name": "story_state_as_of",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "findings": {
+          "name": "findings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "consistency_results_version_idx": {
+          "name": "consistency_results_version_idx",
+          "columns": [
+            {
+              "expression": "episode_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "consistency_results_project_idx": {
+          "name": "consistency_results_project_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "consistency_check_results_owner_id_users_id_fk": {
+          "name": "consistency_check_results_owner_id_users_id_fk",
+          "tableFrom": "consistency_check_results",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "consistency_check_results_project_id_projects_id_fk": {
+          "name": "consistency_check_results_project_id_projects_id_fk",
+          "tableFrom": "consistency_check_results",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "consistency_check_results_episode_id_episodes_id_fk": {
+          "name": "consistency_check_results_episode_id_episodes_id_fk",
+          "tableFrom": "consistency_check_results",
+          "columnsFrom": [
+            "episode_id"
+          ],
+          "tableTo": "episodes",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "consistency_check_results_episode_version_id_episode_versions_id_fk": {
+          "name": "consistency_check_results_episode_version_id_episode_versions_id_fk",
+          "tableFrom": "consistency_check_results",
+          "columnsFrom": [
+            "episode_version_id"
+          ],
+          "tableTo": "episode_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "consistency_check_results_job_id_jobs_id_fk": {
+          "name": "consistency_check_results_job_id_jobs_id_fk",
+          "tableFrom": "consistency_check_results",
+          "columnsFrom": [
+            "job_id"
+          ],
+          "tableTo": "jobs",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "consistency_check_results_findings_ck": {
+          "name": "consistency_check_results_findings_ck",
+          "value": "jsonb_typeof(\"consistency_check_results\".\"findings\") = 'array' AND jsonb_array_length(\"consistency_check_results\".\"findings\") <= 30"
+        },
+        "consistency_check_results_clean_ck": {
+          "name": "consistency_check_results_clean_ck",
+          "value": "(\"consistency_check_results\".\"status\" = 'clean') = (jsonb_array_length(\"consistency_check_results\".\"findings\") = 0)"
+        },
+        "consistency_check_results_counts_ck": {
+          "name": "consistency_check_results_counts_ck",
+          "value": "\"consistency_check_results\".\"count_high\" + \"consistency_check_results\".\"count_medium\" + \"consistency_check_results\".\"count_low\" = jsonb_array_length(\"consistency_check_results\".\"findings\")"
+        },
+        "consistency_check_results_story_state_as_of_ck": {
+          "name": "consistency_check_results_story_state_as_of_ck",
+          "value": "\"consistency_check_results\".\"story_state_as_of\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.episode_beats_versions": {
+      "name": "episode_beats_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "episode_id": {
+          "name": "episode_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_no": {
+          "name": "version_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "beats": {
+          "name": "beats",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "beat_count": {
+          "name": "beat_count",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "created_by",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "beats_version_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "instruction": {
+          "name": "instruction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "warnings": {
+          "name": "warnings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "basis_snapshot": {
+          "name": "basis_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_filter_result": {
+          "name": "input_filter_result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "episode_beats_versions_ep_no_uq": {
+          "name": "episode_beats_versions_ep_no_uq",
+          "columns": [
+            {
+              "expression": "episode_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "episode_beats_versions_owner_id_users_id_fk": {
+          "name": "episode_beats_versions_owner_id_users_id_fk",
+          "tableFrom": "episode_beats_versions",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_beats_versions_project_id_projects_id_fk": {
+          "name": "episode_beats_versions_project_id_projects_id_fk",
+          "tableFrom": "episode_beats_versions",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_beats_versions_episode_id_episodes_id_fk": {
+          "name": "episode_beats_versions_episode_id_episodes_id_fk",
+          "tableFrom": "episode_beats_versions",
+          "columnsFrom": [
+            "episode_id"
+          ],
+          "tableTo": "episodes",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_beats_versions_job_id_jobs_id_fk": {
+          "name": "episode_beats_versions_job_id_jobs_id_fk",
+          "tableFrom": "episode_beats_versions",
+          "columnsFrom": [
+            "job_id"
+          ],
+          "tableTo": "jobs",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "episode_beats_versions_id_ep_uq": {
+          "name": "episode_beats_versions_id_ep_uq",
+          "columns": [
+            "id",
+            "episode_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "episode_beats_versions_beat_count_ck": {
+          "name": "episode_beats_versions_beat_count_ck",
+          "value": "\"episode_beats_versions\".\"beat_count\" BETWEEN 1 AND 10"
+        },
+        "episode_beats_versions_beats_ck": {
+          "name": "episode_beats_versions_beats_ck",
+          "value": "jsonb_typeof(\"episode_beats_versions\".\"beats\") = 'array' AND jsonb_array_length(\"episode_beats_versions\".\"beats\") = \"episode_beats_versions\".\"beat_count\""
+        },
+        "episode_beats_versions_ai_created_by_ck": {
+          "name": "episode_beats_versions_ai_created_by_ck",
+          "value": "\"episode_beats_versions\".\"source\" <> 'ai_generate' OR \"episode_beats_versions\".\"created_by\" = 'ai'"
+        },
+        "episode_beats_versions_job_id_ck": {
+          "name": "episode_beats_versions_job_id_ck",
+          "value": "\"episode_beats_versions\".\"source\" <> 'ai_generate' OR \"episode_beats_versions\".\"job_id\" IS NOT NULL"
+        },
+        "episode_beats_versions_human_created_by_ck": {
+          "name": "episode_beats_versions_human_created_by_ck",
+          "value": "\"episode_beats_versions\".\"source\" <> 'human_edit' OR \"episode_beats_versions\".\"created_by\" = 'human'"
+        },
+        "episode_beats_versions_hash_ck": {
+          "name": "episode_beats_versions_hash_ck",
+          "value": "\"episode_beats_versions\".\"content_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "episode_beats_versions_instruction_len_ck": {
+          "name": "episode_beats_versions_instruction_len_ck",
+          "value": "char_length(\"episode_beats_versions\".\"instruction\") <= 4000"
+        },
+        "episode_beats_versions_version_no_ck": {
+          "name": "episode_beats_versions_version_no_ck",
+          "value": "\"episode_beats_versions\".\"version_no\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.episode_chunks": {
+      "name": "episode_chunks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "episode_id": {
+          "name": "episode_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "episode_version_id": {
+          "name": "episode_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "episode_number": {
+          "name": "episode_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chunk_index": {
+          "name": "chunk_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "segment_index": {
+          "name": "segment_index",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_offset": {
+          "name": "start_offset",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_offset": {
+          "name": "end_offset",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "embedding": {
+          "name": "embedding",
+          "type": "vector(384)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "embedding_model": {
+          "name": "embedding_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "episode_chunks_version_idx": {
+          "name": "episode_chunks_version_idx",
+          "columns": [
+            {
+              "expression": "episode_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "chunk_index",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "episode_chunks_owner_idx": {
+          "name": "episode_chunks_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "episode_chunks_embedding_hnsw": {
+          "name": "episode_chunks_embedding_hnsw",
+          "columns": [
+            {
+              "expression": "embedding",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "vector_cosine_ops"
+            }
+          ],
+          "isUnique": false,
+          "with": {
+            "m": 16,
+            "ef_construction": 64
+          },
+          "method": "hnsw",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "episode_chunks_owner_id_users_id_fk": {
+          "name": "episode_chunks_owner_id_users_id_fk",
+          "tableFrom": "episode_chunks",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_chunks_project_id_projects_id_fk": {
+          "name": "episode_chunks_project_id_projects_id_fk",
+          "tableFrom": "episode_chunks",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_chunks_episode_id_episodes_id_fk": {
+          "name": "episode_chunks_episode_id_episodes_id_fk",
+          "tableFrom": "episode_chunks",
+          "columnsFrom": [
+            "episode_id"
+          ],
+          "tableTo": "episodes",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_chunks_episode_version_id_episode_versions_id_fk": {
+          "name": "episode_chunks_episode_version_id_episode_versions_id_fk",
+          "tableFrom": "episode_chunks",
+          "columnsFrom": [
+            "episode_version_id"
+          ],
+          "tableTo": "episode_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "episode_chunks_content_len_ck": {
+          "name": "episode_chunks_content_len_ck",
+          "value": "char_length(\"episode_chunks\".\"content\") BETWEEN 1 AND 600"
+        },
+        "episode_chunks_offset_ck": {
+          "name": "episode_chunks_offset_ck",
+          "value": "\"episode_chunks\".\"start_offset\" >= 0 AND \"episode_chunks\".\"end_offset\" > \"episode_chunks\".\"start_offset\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.episode_versions": {
+      "name": "episode_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "episode_id": {
+          "name": "episode_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_no": {
+          "name": "version_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "beats_version_id": {
+          "name": "beats_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "segments": {
+          "name": "segments",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "char_count": {
+          "name": "char_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "segment_char_counts": {
+          "name": "segment_char_counts",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "length_result": {
+          "name": "length_result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "created_by",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "episode_version_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "beat_index": {
+          "name": "beat_index",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "instruction": {
+          "name": "instruction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "beat_targets": {
+          "name": "beat_targets",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "basis_snapshot": {
+          "name": "basis_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "context_manifest": {
+          "name": "context_manifest",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "length_adjustments": {
+          "name": "length_adjustments",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverted_from_version_id": {
+          "name": "reverted_from_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_filter_result": {
+          "name": "input_filter_result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "episode_versions_ep_no_uq": {
+          "name": "episode_versions_ep_no_uq",
+          "columns": [
+            {
+              "expression": "episode_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "episode_versions_hash_idx": {
+          "name": "episode_versions_hash_idx",
+          "columns": [
+            {
+              "expression": "episode_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "content_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "episode_versions_owner_id_users_id_fk": {
+          "name": "episode_versions_owner_id_users_id_fk",
+          "tableFrom": "episode_versions",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_versions_project_id_projects_id_fk": {
+          "name": "episode_versions_project_id_projects_id_fk",
+          "tableFrom": "episode_versions",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_versions_episode_id_episodes_id_fk": {
+          "name": "episode_versions_episode_id_episodes_id_fk",
+          "tableFrom": "episode_versions",
+          "columnsFrom": [
+            "episode_id"
+          ],
+          "tableTo": "episodes",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_versions_reverted_from_version_id_episode_versions_id_fk": {
+          "name": "episode_versions_reverted_from_version_id_episode_versions_id_fk",
+          "tableFrom": "episode_versions",
+          "columnsFrom": [
+            "reverted_from_version_id"
+          ],
+          "tableTo": "episode_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_versions_job_id_jobs_id_fk": {
+          "name": "episode_versions_job_id_jobs_id_fk",
+          "tableFrom": "episode_versions",
+          "columnsFrom": [
+            "job_id"
+          ],
+          "tableTo": "jobs",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_versions_beats_version_fk": {
+          "name": "episode_versions_beats_version_fk",
+          "tableFrom": "episode_versions",
+          "columnsFrom": [
+            "beats_version_id",
+            "episode_id"
+          ],
+          "tableTo": "episode_beats_versions",
+          "columnsTo": [
+            "id",
+            "episode_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "episode_versions_id_ep_uq": {
+          "name": "episode_versions_id_ep_uq",
+          "columns": [
+            "id",
+            "episode_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "episode_versions_body_len_ck": {
+          "name": "episode_versions_body_len_ck",
+          "value": "char_length(\"episode_versions\".\"body\") <= 30000"
+        },
+        "episode_versions_version_no_ck": {
+          "name": "episode_versions_version_no_ck",
+          "value": "\"episode_versions\".\"version_no\" >= 1"
+        },
+        "episode_versions_segments_ck": {
+          "name": "episode_versions_segments_ck",
+          "value": "cardinality(\"episode_versions\".\"segments\") BETWEEN 1 AND 10"
+        },
+        "episode_versions_segment_char_counts_ck": {
+          "name": "episode_versions_segment_char_counts_ck",
+          "value": "cardinality(\"episode_versions\".\"segments\") = cardinality(\"episode_versions\".\"segment_char_counts\")"
+        },
+        "episode_versions_beat_index_ck": {
+          "name": "episode_versions_beat_index_ck",
+          "value": "(\"episode_versions\".\"source\" = 'ai_regenerate_beat') = (\"episode_versions\".\"beat_index\" IS NOT NULL)"
+        },
+        "episode_versions_beat_index_range_ck": {
+          "name": "episode_versions_beat_index_range_ck",
+          "value": "\"episode_versions\".\"beat_index\" IS NULL OR \"episode_versions\".\"beat_index\" BETWEEN 1 AND cardinality(\"episode_versions\".\"segments\")"
+        },
+        "episode_versions_revert_ck": {
+          "name": "episode_versions_revert_ck",
+          "value": "(\"episode_versions\".\"source\" = 'revert') = (\"episode_versions\".\"reverted_from_version_id\" IS NOT NULL)"
+        },
+        "episode_versions_ai_created_by_ck": {
+          "name": "episode_versions_ai_created_by_ck",
+          "value": "\"episode_versions\".\"source\" NOT IN ('ai_generate','ai_regenerate_full','ai_regenerate_beat') OR \"episode_versions\".\"created_by\" = 'ai'"
+        },
+        "episode_versions_job_id_ck": {
+          "name": "episode_versions_job_id_ck",
+          "value": "\"episode_versions\".\"source\" NOT IN ('ai_generate','ai_regenerate_full','ai_regenerate_beat') OR \"episode_versions\".\"job_id\" IS NOT NULL"
+        },
+        "episode_versions_human_created_by_ck": {
+          "name": "episode_versions_human_created_by_ck",
+          "value": "\"episode_versions\".\"source\" <> 'human_edit' OR \"episode_versions\".\"created_by\" = 'human'"
+        },
+        "episode_versions_hash_ck": {
+          "name": "episode_versions_hash_ck",
+          "value": "\"episode_versions\".\"content_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "episode_versions_char_count_ck": {
+          "name": "episode_versions_char_count_ck",
+          "value": "\"episode_versions\".\"char_count\" >= 0"
+        },
+        "episode_versions_instruction_len_ck": {
+          "name": "episode_versions_instruction_len_ck",
+          "value": "char_length(\"episode_versions\".\"instruction\") <= 4000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.episodes": {
+      "name": "episodes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "episode_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "pre_job_status": {
+          "name": "pre_job_status",
+          "type": "episode_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "current_beats_version_id": {
+          "name": "current_beats_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "current_version_id": {
+          "name": "current_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locked_version_id": {
+          "name": "locked_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locked_at": {
+          "name": "locked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reset_reason": {
+          "name": "reset_reason",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discarded_at": {
+          "name": "discarded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discarded_by_plan_revision_id": {
+          "name": "discarded_by_plan_revision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "episodes_project_number_active_uq": {
+          "name": "episodes_project_number_active_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"episodes\".\"status\" <> 'discarded'",
+          "concurrently": false
+        },
+        "episodes_one_in_progress_uq": {
+          "name": "episodes_one_in_progress_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"episodes\".\"status\" NOT IN ('pending','locked','discarded')",
+          "concurrently": false
+        },
+        "episodes_project_status_idx": {
+          "name": "episodes_project_status_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "episodes_project_number_idx": {
+          "name": "episodes_project_number_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "episodes_owner_id_users_id_fk": {
+          "name": "episodes_owner_id_users_id_fk",
+          "tableFrom": "episodes",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episodes_project_id_projects_id_fk": {
+          "name": "episodes_project_id_projects_id_fk",
+          "tableFrom": "episodes",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episodes_discarded_by_plan_revision_id_plan_revisions_id_fk": {
+          "name": "episodes_discarded_by_plan_revision_id_plan_revisions_id_fk",
+          "tableFrom": "episodes",
+          "columnsFrom": [
+            "discarded_by_plan_revision_id"
+          ],
+          "tableTo": "plan_revisions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episodes_current_beats_version_fk": {
+          "name": "episodes_current_beats_version_fk",
+          "tableFrom": "episodes",
+          "columnsFrom": [
+            "current_beats_version_id",
+            "id"
+          ],
+          "tableTo": "episode_beats_versions",
+          "columnsTo": [
+            "id",
+            "episode_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episodes_current_version_fk": {
+          "name": "episodes_current_version_fk",
+          "tableFrom": "episodes",
+          "columnsFrom": [
+            "current_version_id",
+            "id"
+          ],
+          "tableTo": "episode_versions",
+          "columnsTo": [
+            "id",
+            "episode_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episodes_locked_version_fk": {
+          "name": "episodes_locked_version_fk",
+          "tableFrom": "episodes",
+          "columnsFrom": [
+            "locked_version_id",
+            "id"
+          ],
+          "tableTo": "episode_versions",
+          "columnsTo": [
+            "id",
+            "episode_id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "episodes_number_ck": {
+          "name": "episodes_number_ck",
+          "value": "\"episodes\".\"number\" >= 1"
+        },
+        "episodes_locked_ck": {
+          "name": "episodes_locked_ck",
+          "value": "(\"episodes\".\"status\" = 'locked') = (\"episodes\".\"locked_at\" IS NOT NULL AND \"episodes\".\"locked_version_id\" IS NOT NULL)"
+        },
+        "episodes_locked_current_ck": {
+          "name": "episodes_locked_current_ck",
+          "value": "\"episodes\".\"status\" <> 'locked' OR \"episodes\".\"locked_version_id\" = \"episodes\".\"current_version_id\""
+        },
+        "episodes_generating_ck": {
+          "name": "episodes_generating_ck",
+          "value": "(\"episodes\".\"status\" = 'generating') = (\"episodes\".\"pre_job_status\" IS NOT NULL)"
+        },
+        "episodes_pre_job_status_ck": {
+          "name": "episodes_pre_job_status_ck",
+          "value": "\"episodes\".\"pre_job_status\" IS NULL OR \"episodes\".\"pre_job_status\" IN ('beats_approved','in_review','editing','blocked')"
+        },
+        "episodes_discarded_ck": {
+          "name": "episodes_discarded_ck",
+          "value": "(\"episodes\".\"status\" = 'discarded') = (\"episodes\".\"discarded_at\" IS NOT NULL)"
+        },
+        "episodes_pending_versions_ck": {
+          "name": "episodes_pending_versions_ck",
+          "value": "\"episodes\".\"status\" <> 'pending' OR (\"episodes\".\"current_beats_version_id\" IS NULL AND \"episodes\".\"current_version_id\" IS NULL)"
+        },
+        "episodes_beats_required_ck": {
+          "name": "episodes_beats_required_ck",
+          "value": "\"episodes\".\"status\" = 'pending' OR \"episodes\".\"current_beats_version_id\" IS NOT NULL"
+        },
+        "episodes_current_version_required_ck": {
+          "name": "episodes_current_version_required_ck",
+          "value": "\"episodes\".\"status\" NOT IN ('checking','in_review','editing','blocked','locked') OR \"episodes\".\"current_version_id\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.jobs": {
+      "name": "jobs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "job_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "queue": {
+          "name": "queue",
+          "type": "job_queue",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "job_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'queued'"
+        },
+        "target_type": {
+          "name": "target_type",
+          "type": "job_target_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_job_id": {
+          "name": "parent_job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempts_made": {
+          "name": "attempts_made",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "progress": {
+          "name": "progress",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "usage": {
+          "name": "usage",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancel_requested_at": {
+          "name": "cancel_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "jobs_active_target_uq": {
+          "name": "jobs_active_target_uq",
+          "columns": [
+            {
+              "expression": "target_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"jobs\".\"status\" IN ('queued','running') AND \"jobs\".\"type\" IN ('document_generation','beat_generation','episode_generation','copyright_check','plan_revision')",
+          "concurrently": false
+        },
+        "jobs_target_active_idx": {
+          "name": "jobs_target_active_idx",
+          "columns": [
+            {
+              "expression": "target_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"jobs\".\"status\" IN ('queued','running')",
+          "concurrently": false
+        },
+        "jobs_project_active_idx": {
+          "name": "jobs_project_active_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"jobs\".\"status\" IN ('queued','running')",
+          "concurrently": false
+        },
+        "jobs_reconcile_idx": {
+          "name": "jobs_reconcile_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"jobs\".\"status\" = 'queued'",
+          "concurrently": false
+        },
+        "jobs_running_idx": {
+          "name": "jobs_running_idx",
+          "columns": [
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"jobs\".\"status\" = 'running'",
+          "concurrently": false
+        },
+        "jobs_project_created_idx": {
+          "name": "jobs_project_created_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "jobs_owner_id_users_id_fk": {
+          "name": "jobs_owner_id_users_id_fk",
+          "tableFrom": "jobs",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "jobs_project_id_projects_id_fk": {
+          "name": "jobs_project_id_projects_id_fk",
+          "tableFrom": "jobs",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "jobs_parent_job_id_jobs_id_fk": {
+          "name": "jobs_parent_job_id_jobs_id_fk",
+          "tableFrom": "jobs",
+          "columnsFrom": [
+            "parent_job_id"
+          ],
+          "tableTo": "jobs",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "jobs_queue_ck": {
+          "name": "jobs_queue_ck",
+          "value": "\"jobs\".\"queue\" = CASE WHEN \"jobs\".\"type\" IN ('document_generation','beat_generation','episode_generation','plan_revision') THEN 'generation'::job_queue WHEN \"jobs\".\"type\" IN ('copyright_check','consistency_check','input_filter') THEN 'check'::job_queue ELSE 'maintenance'::job_queue END"
+        },
+        "jobs_target_ck": {
+          "name": "jobs_target_ck",
+          "value": "CASE WHEN \"jobs\".\"type\" = 'document_generation' THEN \"jobs\".\"target_type\" = 'document' WHEN \"jobs\".\"type\" = 'copyright_check' THEN \"jobs\".\"target_type\" IN ('document','episode') WHEN \"jobs\".\"type\" IN ('beat_generation','episode_generation','consistency_check','episode_summary','state_extraction') THEN \"jobs\".\"target_type\" = 'episode' WHEN \"jobs\".\"type\" = 'plan_revision' THEN \"jobs\".\"target_type\" = 'plan_revision' WHEN \"jobs\".\"type\" IN ('input_filter','review_log_export') THEN \"jobs\".\"target_type\" = 'project' WHEN \"jobs\".\"type\" IN ('text_index','embedding_index') THEN \"jobs\".\"target_type\" IN ('document_version','episode_version') ELSE false END"
+        },
+        "jobs_finished_ck": {
+          "name": "jobs_finished_ck",
+          "value": "(\"jobs\".\"status\" IN ('succeeded','failed','canceled')) = (\"jobs\".\"finished_at\" IS NOT NULL)"
+        },
+        "jobs_started_ck": {
+          "name": "jobs_started_ck",
+          "value": "\"jobs\".\"status\" = 'queued' OR \"jobs\".\"started_at\" IS NOT NULL OR \"jobs\".\"status\" = 'canceled'"
+        },
+        "jobs_error_ck": {
+          "name": "jobs_error_ck",
+          "value": "\"jobs\".\"status\" <> 'failed' OR \"jobs\".\"error\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.plan_revisions": {
+      "name": "plan_revisions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "plan_revision_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "plan_revision_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "old_total": {
+          "name": "old_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "new_total": {
+          "name": "new_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "instruction": {
+          "name": "instruction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locked_count_at_request": {
+          "name": "locked_count_at_request",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locked_count_at_approval": {
+          "name": "locked_count_at_approval",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "story_state_as_of": {
+          "name": "story_state_as_of",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basis_arc_version_id": {
+          "name": "basis_arc_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basis_outline_version_id": {
+          "name": "basis_outline_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "diff": {
+          "name": "diff",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "selected_option_id": {
+          "name": "selected_option_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverts_revision_id": {
+          "name": "reverts_revision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result_arc_version_id": {
+          "name": "result_arc_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result_outline_version_id": {
+          "name": "result_outline_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_filter_result": {
+          "name": "input_filter_result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failure": {
+          "name": "failure",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rejected_at": {
+          "name": "rejected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failed_at": {
+          "name": "failed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "plan_revisions_one_open_uq": {
+          "name": "plan_revisions_one_open_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"plan_revisions\".\"status\" IN ('generating','proposed')",
+          "concurrently": false
+        },
+        "plan_revisions_project_idx": {
+          "name": "plan_revisions_project_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "plan_revisions_latest_approved_idx": {
+          "name": "plan_revisions_latest_approved_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "approved_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"plan_revisions\".\"status\" = 'approved'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "plan_revisions_owner_id_users_id_fk": {
+          "name": "plan_revisions_owner_id_users_id_fk",
+          "tableFrom": "plan_revisions",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "plan_revisions_project_id_projects_id_fk": {
+          "name": "plan_revisions_project_id_projects_id_fk",
+          "tableFrom": "plan_revisions",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "plan_revisions_basis_arc_version_id_document_versions_id_fk": {
+          "name": "plan_revisions_basis_arc_version_id_document_versions_id_fk",
+          "tableFrom": "plan_revisions",
+          "columnsFrom": [
+            "basis_arc_version_id"
+          ],
+          "tableTo": "document_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "plan_revisions_basis_outline_version_id_document_versions_id_fk": {
+          "name": "plan_revisions_basis_outline_version_id_document_versions_id_fk",
+          "tableFrom": "plan_revisions",
+          "columnsFrom": [
+            "basis_outline_version_id"
+          ],
+          "tableTo": "document_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "plan_revisions_reverts_revision_id_plan_revisions_id_fk": {
+          "name": "plan_revisions_reverts_revision_id_plan_revisions_id_fk",
+          "tableFrom": "plan_revisions",
+          "columnsFrom": [
+            "reverts_revision_id"
+          ],
+          "tableTo": "plan_revisions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "plan_revisions_result_arc_version_id_document_versions_id_fk": {
+          "name": "plan_revisions_result_arc_version_id_document_versions_id_fk",
+          "tableFrom": "plan_revisions",
+          "columnsFrom": [
+            "result_arc_version_id"
+          ],
+          "tableTo": "document_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "plan_revisions_result_outline_version_id_document_versions_id_fk": {
+          "name": "plan_revisions_result_outline_version_id_document_versions_id_fk",
+          "tableFrom": "plan_revisions",
+          "columnsFrom": [
+            "result_outline_version_id"
+          ],
+          "tableTo": "document_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "plan_revisions_job_id_jobs_id_fk": {
+          "name": "plan_revisions_job_id_jobs_id_fk",
+          "tableFrom": "plan_revisions",
+          "columnsFrom": [
+            "job_id"
+          ],
+          "tableTo": "jobs",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "plan_revisions_totals_ck": {
+          "name": "plan_revisions_totals_ck",
+          "value": "\"plan_revisions\".\"old_total\" BETWEEN 1 AND 500 AND \"plan_revisions\".\"new_total\" BETWEEN 1 AND 500 AND \"plan_revisions\".\"old_total\" <> \"plan_revisions\".\"new_total\""
+        },
+        "plan_revisions_kind_ck": {
+          "name": "plan_revisions_kind_ck",
+          "value": "\"plan_revisions\".\"kind\" = CASE WHEN \"plan_revisions\".\"new_total\" > \"plan_revisions\".\"old_total\" THEN 'extend'::plan_revision_kind ELSE 'shrink'::plan_revision_kind END"
+        },
+        "plan_revisions_locked_request_ck": {
+          "name": "plan_revisions_locked_request_ck",
+          "value": "\"plan_revisions\".\"new_total\" >= \"plan_revisions\".\"locked_count_at_request\""
+        },
+        "plan_revisions_locked_approval_ck": {
+          "name": "plan_revisions_locked_approval_ck",
+          "value": "\"plan_revisions\".\"locked_count_at_approval\" IS NULL OR \"plan_revisions\".\"new_total\" >= \"plan_revisions\".\"locked_count_at_approval\""
+        },
+        "plan_revisions_approved_ck": {
+          "name": "plan_revisions_approved_ck",
+          "value": "(\"plan_revisions\".\"status\" = 'approved') = (\"plan_revisions\".\"approved_at\" IS NOT NULL)"
+        },
+        "plan_revisions_rejected_ck": {
+          "name": "plan_revisions_rejected_ck",
+          "value": "(\"plan_revisions\".\"status\" = 'rejected') = (\"plan_revisions\".\"rejected_at\" IS NOT NULL)"
+        },
+        "plan_revisions_failed_ck": {
+          "name": "plan_revisions_failed_ck",
+          "value": "(\"plan_revisions\".\"status\" = 'failed') = (\"plan_revisions\".\"failed_at\" IS NOT NULL AND \"plan_revisions\".\"failure\" IS NOT NULL)"
+        },
+        "plan_revisions_diff_ck": {
+          "name": "plan_revisions_diff_ck",
+          "value": "\"plan_revisions\".\"status\" = 'generating' OR \"plan_revisions\".\"status\" = 'failed' OR \"plan_revisions\".\"diff\" IS NOT NULL"
+        },
+        "plan_revisions_revert_job_ck": {
+          "name": "plan_revisions_revert_job_ck",
+          "value": "\"plan_revisions\".\"reverts_revision_id\" IS NULL OR \"plan_revisions\".\"job_id\" IS NULL"
+        },
+        "plan_revisions_instruction_len_ck": {
+          "name": "plan_revisions_instruction_len_ck",
+          "value": "char_length(\"plan_revisions\".\"instruction\") <= 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.project_settings_revisions": {
+      "name": "project_settings_revisions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rev": {
+          "name": "rev",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "genre_template": {
+          "name": "genre_template",
+          "type": "genre_template",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "keywords": {
+          "name": "keywords",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forbidden_elements": {
+          "name": "forbidden_elements",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idea_memo": {
+          "name": "idea_memo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_hash": {
+          "name": "input_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "project_settings_revisions_uq": {
+          "name": "project_settings_revisions_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "rev",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "project_settings_revisions_owner_id_users_id_fk": {
+          "name": "project_settings_revisions_owner_id_users_id_fk",
+          "tableFrom": "project_settings_revisions",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "project_settings_revisions_project_id_projects_id_fk": {
+          "name": "project_settings_revisions_project_id_projects_id_fk",
+          "tableFrom": "project_settings_revisions",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "project_settings_revisions_input_hash_ck": {
+          "name": "project_settings_revisions_input_hash_ck",
+          "value": "\"project_settings_revisions\".\"input_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "project_settings_revisions_rev_ck": {
+          "name": "project_settings_revisions_rev_ck",
+          "value": "\"project_settings_revisions\".\"rev\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.projects": {
+      "name": "projects",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "genre_template": {
+          "name": "genre_template",
+          "type": "genre_template",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "keywords": {
+          "name": "keywords",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forbidden_elements": {
+          "name": "forbidden_elements",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "idea_memo": {
+          "name": "idea_memo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "total_episodes": {
+          "name": "total_episodes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 100
+        },
+        "chars_per_episode_min": {
+          "name": "chars_per_episode_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5000
+        },
+        "chars_per_episode_max": {
+          "name": "chars_per_episode_max",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 6000
+        },
+        "length_tolerance": {
+          "name": "length_tolerance",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 10
+        },
+        "copyright_text_warn_chars": {
+          "name": "copyright_text_warn_chars",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "copyright_text_block_chars": {
+          "name": "copyright_text_block_chars",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settings_rev": {
+          "name": "settings_rev",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "input_filter_dismissed_report_id": {
+          "name": "input_filter_dismissed_report_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "projects_owner_list_idx": {
+          "name": "projects_owner_list_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "archived_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "projects_owner_id_users_id_fk": {
+          "name": "projects_owner_id_users_id_fk",
+          "tableFrom": "projects",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "projects_title_ck": {
+          "name": "projects_title_ck",
+          "value": "char_length(\"projects\".\"title\") BETWEEN 1 AND 100"
+        },
+        "projects_idea_memo_ck": {
+          "name": "projects_idea_memo_ck",
+          "value": "char_length(\"projects\".\"idea_memo\") <= 2000"
+        },
+        "projects_keywords_ck": {
+          "name": "projects_keywords_ck",
+          "value": "cardinality(\"projects\".\"keywords\") BETWEEN 1 AND 10"
+        },
+        "projects_forbidden_elements_ck": {
+          "name": "projects_forbidden_elements_ck",
+          "value": "cardinality(\"projects\".\"forbidden_elements\") <= 30"
+        },
+        "projects_total_episodes_ck": {
+          "name": "projects_total_episodes_ck",
+          "value": "\"projects\".\"total_episodes\" BETWEEN 1 AND 500"
+        },
+        "projects_chars_per_episode_ck": {
+          "name": "projects_chars_per_episode_ck",
+          "value": "\"projects\".\"chars_per_episode_min\" BETWEEN 1000 AND 20000 AND \"projects\".\"chars_per_episode_max\" BETWEEN 1000 AND 20000 AND \"projects\".\"chars_per_episode_min\" <= \"projects\".\"chars_per_episode_max\""
+        },
+        "projects_length_tolerance_ck": {
+          "name": "projects_length_tolerance_ck",
+          "value": "\"projects\".\"length_tolerance\" BETWEEN 0 AND 30"
+        },
+        "projects_copyright_chars_ck": {
+          "name": "projects_copyright_chars_ck",
+          "value": "\"projects\".\"copyright_text_warn_chars\" BETWEEN 20 AND 200 AND \"projects\".\"copyright_text_block_chars\" BETWEEN 21 AND 1000 AND \"projects\".\"copyright_text_warn_chars\" < \"projects\".\"copyright_text_block_chars\""
+        },
+        "projects_settings_rev_ck": {
+          "name": "projects_settings_rev_ck",
+          "value": "\"projects\".\"settings_rev\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.dictionary_entries": {
+      "name": "dictionary_entries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalized_name": {
+          "name": "normalized_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "dictionary_entry_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "character_role",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aliases": {
+          "name": "aliases",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "normalized_aliases": {
+          "name": "normalized_aliases",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "attributes": {
+          "name": "attributes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "source_document_type": {
+          "name": "source_document_type",
+          "type": "document_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_version_id": {
+          "name": "source_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_section": {
+          "name": "source_section",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "dictionary_entries_project_name_idx": {
+          "name": "dictionary_entries_project_name_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "normalized_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "dictionary_entries_aliases_gin": {
+          "name": "dictionary_entries_aliases_gin",
+          "columns": [
+            {
+              "expression": "normalized_aliases",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "gin",
+          "concurrently": false
+        },
+        "dictionary_entries_name_trgm": {
+          "name": "dictionary_entries_name_trgm",
+          "columns": [
+            {
+              "expression": "normalized_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "gin_trgm_ops"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "gin",
+          "concurrently": false
+        },
+        "dictionary_entries_desc_trgm": {
+          "name": "dictionary_entries_desc_trgm",
+          "columns": [
+            {
+              "expression": "description",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "gin_trgm_ops"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "gin",
+          "concurrently": false
+        },
+        "dictionary_entries_source_idx": {
+          "name": "dictionary_entries_source_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_document_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "dictionary_entries_owner_id_users_id_fk": {
+          "name": "dictionary_entries_owner_id_users_id_fk",
+          "tableFrom": "dictionary_entries",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "dictionary_entries_project_id_projects_id_fk": {
+          "name": "dictionary_entries_project_id_projects_id_fk",
+          "tableFrom": "dictionary_entries",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "dictionary_entries_source_version_id_document_versions_id_fk": {
+          "name": "dictionary_entries_source_version_id_document_versions_id_fk",
+          "tableFrom": "dictionary_entries",
+          "columnsFrom": [
+            "source_version_id"
+          ],
+          "tableTo": "document_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "dictionary_entries_source_document_type_ck": {
+          "name": "dictionary_entries_source_document_type_ck",
+          "value": "\"dictionary_entries\".\"source_document_type\" IN ('worldbuilding','characters')"
+        },
+        "dictionary_entries_role_ck": {
+          "name": "dictionary_entries_role_ck",
+          "value": "\"dictionary_entries\".\"role\" IS NULL OR (\"dictionary_entries\".\"kind\" = 'person' AND \"dictionary_entries\".\"source_document_type\" = 'characters')"
+        },
+        "dictionary_entries_name_len_ck": {
+          "name": "dictionary_entries_name_len_ck",
+          "value": "char_length(\"dictionary_entries\".\"name\") BETWEEN 1 AND 100"
+        },
+        "dictionary_entries_description_len_ck": {
+          "name": "dictionary_entries_description_len_ck",
+          "value": "char_length(\"dictionary_entries\".\"description\") <= 2000"
+        },
+        "dictionary_entries_aliases_ck": {
+          "name": "dictionary_entries_aliases_ck",
+          "value": "cardinality(\"dictionary_entries\".\"aliases\") <= 20"
+        },
+        "dictionary_entries_normalized_aliases_ck": {
+          "name": "dictionary_entries_normalized_aliases_ck",
+          "value": "cardinality(\"dictionary_entries\".\"aliases\") = cardinality(\"dictionary_entries\".\"normalized_aliases\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.episode_summaries": {
+      "name": "episode_summaries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "episode_id": {
+          "name": "episode_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "episode_number": {
+          "name": "episode_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "episode_version_id": {
+          "name": "episode_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "headline": {
+          "name": "headline",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state_delta": {
+          "name": "state_delta",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "episode_summaries_episode_uq": {
+          "name": "episode_summaries_episode_uq",
+          "columns": [
+            {
+              "expression": "episode_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "episode_summaries_project_no_uq": {
+          "name": "episode_summaries_project_no_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "episode_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "episode_summaries_owner_id_users_id_fk": {
+          "name": "episode_summaries_owner_id_users_id_fk",
+          "tableFrom": "episode_summaries",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_summaries_project_id_projects_id_fk": {
+          "name": "episode_summaries_project_id_projects_id_fk",
+          "tableFrom": "episode_summaries",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_summaries_episode_id_episodes_id_fk": {
+          "name": "episode_summaries_episode_id_episodes_id_fk",
+          "tableFrom": "episode_summaries",
+          "columnsFrom": [
+            "episode_id"
+          ],
+          "tableTo": "episodes",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_summaries_episode_version_id_episode_versions_id_fk": {
+          "name": "episode_summaries_episode_version_id_episode_versions_id_fk",
+          "tableFrom": "episode_summaries",
+          "columnsFrom": [
+            "episode_version_id"
+          ],
+          "tableTo": "episode_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "episode_summaries_job_id_jobs_id_fk": {
+          "name": "episode_summaries_job_id_jobs_id_fk",
+          "tableFrom": "episode_summaries",
+          "columnsFrom": [
+            "job_id"
+          ],
+          "tableTo": "jobs",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "episode_summaries_headline_len_ck": {
+          "name": "episode_summaries_headline_len_ck",
+          "value": "char_length(\"episode_summaries\".\"headline\") BETWEEN 1 AND 80"
+        },
+        "episode_summaries_summary_len_ck": {
+          "name": "episode_summaries_summary_len_ck",
+          "value": "char_length(\"episode_summaries\".\"summary\") BETWEEN 300 AND 600"
+        },
+        "episode_summaries_state_delta_len_ck": {
+          "name": "episode_summaries_state_delta_len_ck",
+          "value": "char_length(\"episode_summaries\".\"state_delta\"::text) <= 20000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.story_states": {
+      "name": "story_states",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "as_of_episode": {
+          "name": "as_of_episode",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_summary_id": {
+          "name": "source_summary_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "characters": {
+          "name": "characters",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "facts": {
+          "name": "facts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "foreshadowing": {
+          "name": "foreshadowing",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "timeline": {
+          "name": "timeline",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "last_fact_no": {
+          "name": "last_fact_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "story_states_project_asof_uq": {
+          "name": "story_states_project_asof_uq",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "as_of_episode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "story_states_summary_uq": {
+          "name": "story_states_summary_uq",
+          "columns": [
+            {
+              "expression": "source_summary_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "story_states_owner_id_users_id_fk": {
+          "name": "story_states_owner_id_users_id_fk",
+          "tableFrom": "story_states",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "story_states_project_id_projects_id_fk": {
+          "name": "story_states_project_id_projects_id_fk",
+          "tableFrom": "story_states",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "story_states_source_summary_id_episode_summaries_id_fk": {
+          "name": "story_states_source_summary_id_episode_summaries_id_fk",
+          "tableFrom": "story_states",
+          "columnsFrom": [
+            "source_summary_id"
+          ],
+          "tableTo": "episode_summaries",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_states_as_of_episode_ck": {
+          "name": "story_states_as_of_episode_ck",
+          "value": "\"story_states\".\"as_of_episode\" >= 1"
+        },
+        "story_states_last_fact_no_ck": {
+          "name": "story_states_last_fact_no_ck",
+          "value": "\"story_states\".\"last_fact_no\" >= 0"
+        },
+        "story_states_size_ck": {
+          "name": "story_states_size_ck",
+          "value": "char_length(\"story_states\".\"characters\"::text) + char_length(\"story_states\".\"facts\"::text) + char_length(\"story_states\".\"foreshadowing\"::text) <= 1000000"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.approval_decision": {
+      "name": "approval_decision",
+      "schema": "public",
+      "values": [
+        "approve",
+        "request_changes",
+        "reject"
+      ]
+    },
+    "public.approval_target": {
+      "name": "approval_target",
+      "schema": "public",
+      "values": [
+        "document",
+        "episode_beats",
+        "episode",
+        "plan_revision"
+      ]
+    },
+    "public.beats_version_source": {
+      "name": "beats_version_source",
+      "schema": "public",
+      "values": [
+        "ai_generate",
+        "human_edit"
+      ]
+    },
+    "public.character_role": {
+      "name": "character_role",
+      "schema": "public",
+      "values": [
+        "main",
+        "supporting"
+      ]
+    },
+    "public.consistency_status": {
+      "name": "consistency_status",
+      "schema": "public",
+      "values": [
+        "clean",
+        "issues_found"
+      ]
+    },
+    "public.copyright_item_code": {
+      "name": "copyright_item_code",
+      "schema": "public",
+      "values": [
+        "input_filter",
+        "proper_noun",
+        "plot_similarity",
+        "text_similarity",
+        "quotation",
+        "trademark_person"
+      ]
+    },
+    "public.copyright_target_type": {
+      "name": "copyright_target_type",
+      "schema": "public",
+      "values": [
+        "document",
+        "episode",
+        "project_input"
+      ]
+    },
+    "public.copyright_verdict": {
+      "name": "copyright_verdict",
+      "schema": "public",
+      "values": [
+        "pass",
+        "warn",
+        "block"
+      ]
+    },
+    "public.created_by": {
+      "name": "created_by",
+      "schema": "public",
+      "values": [
+        "ai",
+        "human"
+      ]
+    },
+    "public.dictionary_entry_kind": {
+      "name": "dictionary_entry_kind",
+      "schema": "public",
+      "values": [
+        "person",
+        "place",
+        "organization",
+        "ability",
+        "item",
+        "event",
+        "other"
+      ]
+    },
+    "public.document_status": {
+      "name": "document_status",
+      "schema": "public",
+      "values": [
+        "draft",
+        "copyright_check",
+        "in_review",
+        "approved",
+        "blocked",
+        "stale"
+      ]
+    },
+    "public.document_type": {
+      "name": "document_type",
+      "schema": "public",
+      "values": [
+        "project_brief",
+        "worldbuilding",
+        "characters",
+        "arc_structure",
+        "episode_outline",
+        "style_guide"
+      ]
+    },
+    "public.document_version_source": {
+      "name": "document_version_source",
+      "schema": "public",
+      "values": [
+        "ai_generate",
+        "ai_revise",
+        "human_edit",
+        "revert"
+      ]
+    },
+    "public.episode_status": {
+      "name": "episode_status",
+      "schema": "public",
+      "values": [
+        "pending",
+        "beats_draft",
+        "beats_approved",
+        "generating",
+        "checking",
+        "in_review",
+        "editing",
+        "blocked",
+        "locked",
+        "discarded"
+      ]
+    },
+    "public.episode_version_source": {
+      "name": "episode_version_source",
+      "schema": "public",
+      "values": [
+        "ai_generate",
+        "ai_regenerate_full",
+        "ai_regenerate_beat",
+        "human_edit",
+        "revert"
+      ]
+    },
+    "public.export_format": {
+      "name": "export_format",
+      "schema": "public",
+      "values": [
+        "json",
+        "csv"
+      ]
+    },
+    "public.export_status": {
+      "name": "export_status",
+      "schema": "public",
+      "values": [
+        "pending",
+        "ready",
+        "failed"
+      ]
+    },
+    "public.genre_template": {
+      "name": "genre_template",
+      "schema": "public",
+      "values": [
+        "romance_fantasy",
+        "modern_fantasy",
+        "wuxia",
+        "fantasy"
+      ]
+    },
+    "public.job_queue": {
+      "name": "job_queue",
+      "schema": "public",
+      "values": [
+        "generation",
+        "check",
+        "maintenance"
+      ]
+    },
+    "public.job_status": {
+      "name": "job_status",
+      "schema": "public",
+      "values": [
+        "queued",
+        "running",
+        "succeeded",
+        "failed",
+        "canceled"
+      ]
+    },
+    "public.job_target_type": {
+      "name": "job_target_type",
+      "schema": "public",
+      "values": [
+        "project",
+        "document",
+        "document_version",
+        "episode",
+        "episode_version",
+        "plan_revision"
+      ]
+    },
+    "public.job_type": {
+      "name": "job_type",
+      "schema": "public",
+      "values": [
+        "document_generation",
+        "beat_generation",
+        "episode_generation",
+        "plan_revision",
+        "copyright_check",
+        "consistency_check",
+        "input_filter",
+        "episode_summary",
+        "state_extraction",
+        "text_index",
+        "embedding_index",
+        "review_log_export"
+      ]
+    },
+    "public.plan_revision_kind": {
+      "name": "plan_revision_kind",
+      "schema": "public",
+      "values": [
+        "extend",
+        "shrink"
+      ]
+    },
+    "public.plan_revision_status": {
+      "name": "plan_revision_status",
+      "schema": "public",
+      "values": [
+        "generating",
+        "proposed",
+        "approved",
+        "rejected",
+        "failed"
+      ]
+    },
+    "public.stale_reason": {
+      "name": "stale_reason",
+      "schema": "public",
+      "values": [
+        "upstream_changed",
+        "project_settings_changed",
+        "plan_revision"
+      ]
+    },
+    "public.text_source_type": {
+      "name": "text_source_type",
+      "schema": "public",
+      "values": [
+        "document",
+        "episode"
+      ]
+    }
+  },
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
