@@ -17,3 +17,15 @@ export {
   type DocumentStatusMap,
   type StaleTarget,
 } from './dependencies';
+export {
+  initialDocumentStates,
+  transitionDocument,
+  type DocumentEffect,
+  type DocumentEvent,
+  type DocumentEventType,
+  type DocumentGuardContext,
+  type DocumentStateSnapshot,
+  type DocumentTransition,
+  type DocumentTransitionResult,
+  type GuardFailure,
+} from './state-machine';
