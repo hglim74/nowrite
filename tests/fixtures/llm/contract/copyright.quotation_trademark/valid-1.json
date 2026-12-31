@@ -1,0 +1,24 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"quotations\": [],\n  \"entities\": [\n    {\n      \"entityType\": \"trademark\",\n      \"name\": \"은하콜라\",\n      \"quote\": \"하람은 미지근한 은하콜라를 단숨에 비웠다\",\n      \"usage\": \"in_world_name\",\n      \"livingStatus\": null,\n      \"deathYear\": null,\n      \"reason\": \"작품 안에서 만든 가상 상표명이다.\"\n    }\n  ],\n  \"notes\": []\n}",
+  "parsed": {
+    "quotations": [],
+    "entities": [
+      {
+        "entityType": "trademark",
+        "name": "은하콜라",
+        "quote": "하람은 미지근한 은하콜라를 단숨에 비웠다",
+        "usage": "in_world_name",
+        "livingStatus": null,
+        "deathYear": null,
+        "reason": "작품 안에서 만든 가상 상표명이다."
+      }
+    ],
+    "notes": []
+  },
+  "notes": "인용·상표 정상 응답: 가상 상표 1건. 창작 문장",
+  "expectedError": null
+}

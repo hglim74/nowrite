@@ -1,0 +1,79 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-opus-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"options\": [\n    {\n      \"title\": \"2아크 압축안\",\n      \"summary\": \"거꾸로 흐르는 바다 아크를 10화 줄이고 등대 길드 추격을 한 번으로 합친다.\",\n      \"arcs\": [\n        {\n          \"arc\": 1,\n          \"name\": \"출항\",\n          \"before\": {\n            \"from\": 1,\n            \"to\": 20\n          },\n          \"after\": {\n            \"from\": 1,\n            \"to\": 20\n          },\n          \"change\": \"unchanged_locked\",\n          \"goal\": null,\n          \"note\": null\n        },\n        {\n          \"arc\": 2,\n          \"name\": \"거꾸로 흐르는 바다\",\n          \"before\": {\n            \"from\": 21,\n            \"to\": 50\n          },\n          \"after\": {\n            \"from\": 21,\n            \"to\": 40\n          },\n          \"change\": \"shortened\",\n          \"goal\": \"보름달 해류 돌파\",\n          \"note\": \"추격 장면 통합\"\n        }\n      ],\n      \"removedEvents\": [\n        {\n          \"arc\": 2,\n          \"text\": \"두 번째 등대 길드 추격\",\n          \"episode\": 44\n        }\n      ],\n      \"movedEvents\": [\n        {\n          \"text\": \"도윤의 과거 고백\",\n          \"fromEpisode\": 48,\n          \"toEpisode\": 38\n        }\n      ],\n      \"addedEvents\": [],\n      \"foreshadowingActions\": [\n        {\n          \"id\": \"F-002\",\n          \"action\": \"reschedule\",\n          \"plantEpisode\": 25,\n          \"resolveEpisode\": 39,\n          \"mergeWith\": null,\n          \"note\": null\n        }\n      ],\n      \"addedForeshadowing\": [],\n      \"endingImpact\": \"결말 회차는 그대로이고 3아크 시작이 10화 앞당겨진다.\",\n      \"pros\": [\n        \"전개 속도가 빨라진다\"\n      ],\n      \"cons\": [\n        \"도윤의 심경 변화가 급해 보일 수 있다\"\n      ]\n    }\n  ],\n  \"notes\": [\n    \"잠긴 1아크는 바꾸지 않았습니다.\"\n  ]\n}",
+  "parsed": {
+    "options": [
+      {
+        "title": "2아크 압축안",
+        "summary": "거꾸로 흐르는 바다 아크를 10화 줄이고 등대 길드 추격을 한 번으로 합친다.",
+        "arcs": [
+          {
+            "arc": 1,
+            "name": "출항",
+            "before": {
+              "from": 1,
+              "to": 20
+            },
+            "after": {
+              "from": 1,
+              "to": 20
+            },
+            "change": "unchanged_locked",
+            "goal": null,
+            "note": null
+          },
+          {
+            "arc": 2,
+            "name": "거꾸로 흐르는 바다",
+            "before": {
+              "from": 21,
+              "to": 50
+            },
+            "after": {
+              "from": 21,
+              "to": 40
+            },
+            "change": "shortened",
+            "goal": "보름달 해류 돌파",
+            "note": "추격 장면 통합"
+          }
+        ],
+        "removedEvents": [
+          {
+            "arc": 2,
+            "text": "두 번째 등대 길드 추격",
+            "episode": 44
+          }
+        ],
+        "movedEvents": [
+          {
+            "text": "도윤의 과거 고백",
+            "fromEpisode": 48,
+            "toEpisode": 38
+          }
+        ],
+        "addedEvents": [],
+        "foreshadowingActions": [
+          {
+            "id": "F-002",
+            "action": "reschedule",
+            "plantEpisode": 25,
+            "resolveEpisode": 39,
+            "mergeWith": null,
+            "note": null
+          }
+        ],
+        "addedForeshadowing": [],
+        "endingImpact": "결말 회차는 그대로이고 3아크 시작이 10화 앞당겨진다.",
+        "pros": ["전개 속도가 빨라진다"],
+        "cons": ["도윤의 심경 변화가 급해 보일 수 있다"]
+      }
+    ],
+    "notes": ["잠긴 1아크는 바꾸지 않았습니다."]
+  },
+  "notes": "plan.revision 정상 응답: 조정안 1개. 창작 문장",
+  "expectedError": null
+}

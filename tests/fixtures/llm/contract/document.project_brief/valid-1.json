@@ -1,0 +1,10 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-opus-5-5",
+  "stopReason": "end_turn",
+  "text": "# 작품 기획서\n\n## 로그라인\n사라진 섬을 가리키는 나침반을 물려받은 견습 항해사 하람이 폭풍의 바다를 건너 잃어버린 가문의 이름을 되찾는다.\n\n## 핵심 재미\n- 항해마다 바뀌는 바다의 규칙을 풀어 가는 탐험\n- 선원들과 쌓아 가는 신뢰와 배신\n\n<<<NOTES>>>\n- 아크 길이는 총 회차에 맞춰 조정할 수 있습니다.\n",
+  "parsed": null,
+  "notes": "document.project_brief 정상 응답: Markdown + NOTES 1줄. 창작 문장",
+  "expectedError": null
+}

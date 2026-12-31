@@ -1,0 +1,35 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"findings\": [\n    {\n      \"code\": \"dead_character\",\n      \"subtype\": null,\n      \"excerpt\": \"선장 마루가 갑판 위에서 손을 흔들었다.\",\n      \"evidence\": {\n        \"source\": \"story_state\",\n        \"ref\": \"characters/마루\",\n        \"quote\": \"12화에서 폭풍에 휩쓸려 사망\"\n      },\n      \"message\": \"12화에서 사망한 마루가 15화에 다시 등장합니다.\",\n      \"suggestion\": \"마루 대신 부선장 소이가 손을 흔들게 바꿉니다.\"\n    }\n  ],\n  \"precheckReviews\": [\n    {\n      \"precheckId\": \"P-01\",\n      \"decision\": \"dismissed\",\n      \"excerpt\": null,\n      \"message\": \"회상 장면이라 시간 순서 모순이 아닙니다.\",\n      \"suggestion\": null\n    }\n  ],\n  \"notes\": []\n}",
+  "parsed": {
+    "findings": [
+      {
+        "code": "dead_character",
+        "subtype": null,
+        "excerpt": "선장 마루가 갑판 위에서 손을 흔들었다.",
+        "evidence": {
+          "source": "story_state",
+          "ref": "characters/마루",
+          "quote": "12화에서 폭풍에 휩쓸려 사망"
+        },
+        "message": "12화에서 사망한 마루가 15화에 다시 등장합니다.",
+        "suggestion": "마루 대신 부선장 소이가 손을 흔들게 바꿉니다."
+      }
+    ],
+    "precheckReviews": [
+      {
+        "precheckId": "P-01",
+        "decision": "dismissed",
+        "excerpt": null,
+        "message": "회상 장면이라 시간 순서 모순이 아닙니다.",
+        "suggestion": null
+      }
+    ],
+    "notes": []
+  },
+  "notes": "일관성 검사 정상 응답: 지적 1건 + 사전 검사 판정 1건. 창작 문장",
+  "expectedError": null
+}

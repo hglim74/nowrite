@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-opus-5-5",
+  "stopReason": "max_tokens",
+  "text": "<<<BEAT 1>>>\n항구의 종이 세 번 울렸을 때, 나는 할머니의 나침반을 처음 열었다. 바늘은 북쪽이 아니라 바다 한가운데를 가리켰다.\n\n",
+  "parsed": null,
+  "notes": "episode.length 위반: 최대 출력 길이에서 잘림(stop_reason=max_tokens)",
+  "expectedError": {
+    "code": "truncated",
+    "path": null
+  }
+}

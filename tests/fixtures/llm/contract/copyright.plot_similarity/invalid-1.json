@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"matches\": [\n    {\n      \"category\": \"world_rule\",\n      \"isConventional\": true,\n      \"targetQuote\": \"달이 차오를수록 해류가 거꾸로 흐른다\",\n      \"sourceType\": \"llm_knowledge\",\n      \"sourceWork\": null,\n      \"selfCandidateId\": null,\n      \"sourceElement\": \"달의 위상이 조수에 영향을 준다는 설정은 해양 모험물의 흔한 관용 요소다.\",\n      \"reason\": \"구체적 전개 없이 관용 설정 수준에서만 겹친다.\",\n      \"severity\": \"low\"\n    }\n  ],\n  \"notes\": []\n}",
+  "parsed": null,
+  "notes": "플롯 유사도 위반: 스키마에 없는 severity 필드 추가(strict)",
+  "expectedError": {
+    "code": "schema",
+    "path": "matches.0"
+  }
+}

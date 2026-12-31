@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-haiku-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"findings\": [\n    {\n      \"field\": \"ideaMemo\",\n      \"quote\": \"유명 작가 문체를 그대로 흉내 내 줘\",\n      \"kind\": \"imitation_request\",\n      \"name\": \"특정 작가 문체 모방 요청\",\n      \"confidence\": \"certain\"\n    }\n  ],\n  \"notes\": []\n}",
+  "parsed": null,
+  "notes": "입력 필터 L2 위반: confidence enum 밖 값 certain",
+  "expectedError": {
+    "code": "schema",
+    "path": "findings.0.confidence"
+  }
+}

@@ -66,3 +66,51 @@ export {
 export { UsageAccumulator, type UsageAccumulatorOptions } from './usage';
 export { buildDocBundle, buildSystemA } from './caching';
 export { FakeFixtureMissingError, FakeLlmClient, type FakeStep } from './fake-client';
+export {
+  COPYRIGHT_RULES_KO,
+  getPromptTemplate,
+  header,
+  LIGHT_RULES_KO,
+  PROMPT_REGISTRY,
+  PROJECT_SETTINGS_VARIANTS,
+  type ProjectSettingsVariant,
+  ProjectSettingsVars,
+  PROMPT_VERSION,
+  type PromptOutputKind,
+  type PromptTemplate,
+  PromptTemplateError,
+  renderProjectSettings,
+  renderTemplate,
+  REVIEW_RULES_KO,
+  sanitizeUserText,
+  wrapUserInstruction,
+  WRITER_ROLE_KO,
+} from './prompts';
+export {
+  type ArcRange,
+  arcDefaultsFor,
+  GENRE_TEMPLATE_DEFS,
+  type GenreTemplateDef,
+  GenreTemplateSchema,
+  getGenreTemplate,
+  renderGenreDocumentGuidance,
+  renderGenreEpisodeGuidance,
+} from './genre-templates';
+export {
+  JSON_OUTPUT_SCHEMA_NAMES,
+  OUTPUT_SCHEMA_DEFS,
+  OUTPUT_SCHEMA_NAMES,
+  OUTPUT_SCHEMAS,
+  type OutputSchemaDef,
+  type OutputSchemaName,
+} from './output-schemas';
+export {
+  type BeatSection,
+  type ParsedTextOutput,
+  splitBeatSections,
+  splitNotes,
+  type SplitBeatSectionsResult,
+  type SplitNotesResult,
+  toBodyTextOutput,
+  toDocumentTextOutput,
+} from './parse/markers';

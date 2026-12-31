@@ -1,0 +1,26 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-haiku-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"decisions\": [\n    {\n      \"newRef\": \"X1\",\n      \"matchRef\": \"C2\",\n      \"confidence\": \"high\",\n      \"reason\": \"같은 별명과 흉터 묘사가 겹친다.\"\n    },\n    {\n      \"newRef\": \"X2\",\n      \"matchRef\": null,\n      \"confidence\": \"medium\",\n      \"reason\": \"이전 회차에 같은 인물이 없다.\"\n    }\n  ],\n  \"notes\": []\n}",
+  "parsed": {
+    "decisions": [
+      {
+        "newRef": "X1",
+        "matchRef": "C2",
+        "confidence": "high",
+        "reason": "같은 별명과 흉터 묘사가 겹친다."
+      },
+      {
+        "newRef": "X2",
+        "matchRef": null,
+        "confidence": "medium",
+        "reason": "이전 회차에 같은 인물이 없다."
+      }
+    ],
+    "notes": []
+  },
+  "notes": "동일인 판정 정상 응답: 일치 1건 + 신규 1건. 창작 문장",
+  "expectedError": null
+}

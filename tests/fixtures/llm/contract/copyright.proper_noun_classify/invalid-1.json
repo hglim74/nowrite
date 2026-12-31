@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"results\": [\n    {\n      \"candidateId\": \"N1\",\n      \"matchType\": \"none\",\n      \"sourceKind\": \"place\",\n      \"distinctiveness\": \"low\",\n      \"sources\": []\n    },\n    {\n      \"candidateId\": \"N02\",\n      \"matchType\": \"partial\",\n      \"sourceKind\": \"organization\",\n      \"distinctiveness\": \"medium\",\n      \"sources\": [\n        {\n          \"url\": \"https://example.com/search?q=lighthouse-guild\",\n          \"work\": null,\n          \"medium\": \"other\",\n          \"description\": \"일반 명사 조합으로 쓰인 검색 결과가 여럿 있다.\"\n        }\n      ]\n    }\n  ],\n  \"notes\": []\n}",
+  "parsed": null,
+  "notes": "고유명사 분류 위반: candidateId 형식 N1(N\\d{2} 아님)",
+  "expectedError": {
+    "code": "schema",
+    "path": "results.0.candidateId"
+  }
+}

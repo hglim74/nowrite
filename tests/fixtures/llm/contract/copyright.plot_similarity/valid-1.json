@@ -1,0 +1,24 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "text": "{\n  \"matches\": [\n    {\n      \"category\": \"world_rule\",\n      \"isConventional\": true,\n      \"targetQuote\": \"달이 차오를수록 해류가 거꾸로 흐른다\",\n      \"sourceType\": \"llm_knowledge\",\n      \"sourceWork\": null,\n      \"selfCandidateId\": null,\n      \"sourceElement\": \"달의 위상이 조수에 영향을 준다는 설정은 해양 모험물의 흔한 관용 요소다.\",\n      \"reason\": \"구체적 전개 없이 관용 설정 수준에서만 겹친다.\"\n    }\n  ],\n  \"notes\": []\n}",
+  "parsed": {
+    "matches": [
+      {
+        "category": "world_rule",
+        "isConventional": true,
+        "targetQuote": "달이 차오를수록 해류가 거꾸로 흐른다",
+        "sourceType": "llm_knowledge",
+        "sourceWork": null,
+        "selfCandidateId": null,
+        "sourceElement": "달의 위상이 조수에 영향을 준다는 설정은 해양 모험물의 흔한 관용 요소다.",
+        "reason": "구체적 전개 없이 관용 설정 수준에서만 겹친다."
+      }
+    ],
+    "notes": []
+  },
+  "notes": "플롯 유사도 정상 응답: 관용 요소 1건. 창작 문장",
+  "expectedError": null
+}

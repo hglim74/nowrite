@@ -1,0 +1,43 @@
+// 렌더 스냅샷(14 3.3③)·길이 상한(④) 테스트의 고정 입력. 값을 바꾸면 스냅샷이 바뀌므로 PROMPT_VERSION도 올린다(10 10.1).
+import { GENRE_TEMPLATES, type GenreTemplate } from '@/db/schema/enums';
+import { getGenreTemplate, type ProjectSettingsVars } from '@/server/llm';
+import type { LlmTask } from '@/server/llm/client';
+
+export const SNAPSHOT_GENRES: readonly GenreTemplate[] = GENRE_TEMPLATES;
+
+// 프로젝트 설정 고정값. 장르 라벨만 장르 템플릿에서 가져온다. 키워드·메모는 창작 문장만 쓴다(14 3.2).
+export function projectSettingsFor(genre: GenreTemplate): ProjectSettingsVars {
+  return {
+    settingsRev: 1,
+    genreLabel: getGenreTemplate(genre).label,
+    keywords: ['성장', '복수', '동료'],
+    forbiddenElements: ['회귀', '동물 학대 묘사'],
+    totalEpisodes: 120,
+    charsPerEpisodeMin: 5000,
+    charsPerEpisodeMax: 6000,
+    allowedMin: 4500,
+    allowedMax: 6600,
+    ideaMemo: '몰락한 가문의 막내가 잃어버린 이름을 되찾으려 길을 나선다.',
+    beatTargets: [1100, 1100, 1100, 2200],
+  };
+}
+
+// 작업 지시 길이 상한(10 1.2-6). 문서 8,000자, 본문·재조정 5,000자. 심사·경량 작업은 상한이 없다(D-602).
+export const INSTRUCTION_LIMITS: Readonly<Partial<Record<LlmTask, number>>> = {
+  document_generation: 8000,
+  plan_revision: 8000,
+  beat_generation: 5000,
+  episode_generation: 5000,
+  length_adjustment: 5000,
+};
+
+// 레지스트리 항목별 렌더 입력. 템플릿을 등록하는 작업이 여기에 코드별 고정값을 더한다(D-586).
+const PROMPT_VARS: Readonly<Record<string, (genre: GenreTemplate) => unknown>> = {};
+
+export function promptVarsFor(code: string, genre: GenreTemplate): unknown {
+  const build = PROMPT_VARS[code];
+  if (build === undefined) {
+    throw new Error(`tests/prompts/fixtures/prompt-vars.ts에 ${code} 고정 입력이 없습니다`);
+  }
+  return build(genre);
+}

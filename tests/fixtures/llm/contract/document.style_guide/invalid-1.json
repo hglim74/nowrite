@@ -1,0 +1,13 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20261231.1",
+  "model": "claude-opus-5-5",
+  "stopReason": "end_turn",
+  "text": "<<<NOTES>>>\n- 본문을 쓰지 못했습니다.\n",
+  "parsed": null,
+  "notes": "document.style_guide 위반: NOTES만 있고 Markdown 본문이 빔(markdown min 1)",
+  "expectedError": {
+    "code": "schema",
+    "path": "markdown"
+  }
+}
