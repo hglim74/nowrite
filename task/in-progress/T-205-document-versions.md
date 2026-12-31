@@ -41,4 +41,4 @@ branch: feat/T-205-document-versions
 - decisions.md D-53, D-138
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작 / PR #번호 / 머지 커밋 해시

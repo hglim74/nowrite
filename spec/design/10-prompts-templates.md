@@ -46,7 +46,7 @@ src/server/llm/
 ├── output-schemas/                 # 1.4·3~7장 zod 스키마(common·document·episode·check·copyright·summary·plan). index.ts가 스키마 이름별 OUTPUT_SCHEMA_DEFS와 프롬프트 코드별 OUTPUT_SCHEMAS를 내보냄(D-599)
 ├── parse/
 │   ├── markers.ts                  # <<<BEAT k>>>·<<<NOTES>>> 파서(09 10.2)
-│   └── document.ts                 # parseDocument(type, markdown) → 3.9 파싱 스키마(T-206, D-584)
+│   └── (document.ts 없음)          # parseDocument(type, markdown)는 domain-no-llm 때문에 `src/server/domain/document/structure/`에 둔다(T-205, D-715)
 └── genre-templates/
     ├── types.ts                    # GenreTemplate zod 스키마(8.1). 코드 이름은 GenreTemplateSchema·GenreTemplateDef(D-582)
     ├── romance-fantasy.ts, modern-fantasy.ts, wuxia.ts, fantasy.ts
@@ -392,7 +392,7 @@ export const Confidence = z.enum(['high', 'medium', 'low']);
 
 ### 3.9 문서 파싱 스키마(구조화 필드, D-138)
 ```ts
-// src/server/llm/output-schemas/documents.ts — parseDocument() 결과. 섹션이 없으면 해당 필드 null
+// src/server/domain/document/structure/parsed.ts(D-715) — parseDocument() 결과. 섹션이 없으면 해당 필드 null
 import { z } from 'zod';
 const Item = z.string().min(1);
 const Field = z.record(z.string(), z.string());                 // "- **필드명**: 값" → { 필드명: 값 }

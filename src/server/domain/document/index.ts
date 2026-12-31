@@ -51,3 +51,10 @@ export {
   type DocumentSummary,
   type StaleInfo,
 } from './board';
+export {
+  analyzeDocument,
+  parseDocument,
+  validateDocumentStructure,
+  type DocumentParsed,
+  type StructureCheckProject,
+} from './structure';
