@@ -6,7 +6,7 @@ import { deepFreeze, type GenreTemplateDef, GenreTemplateSchema } from './types'
 export const ROMANCE_FANTASY: GenreTemplateDef = deepFreeze(
   GenreTemplateSchema.parse({
     id: 'romance_fantasy',
-    version: 'romance_fantasy@1',
+    version: 'romance_fantasy@2',
     label: '로맨스판타지',
     description:
       '중세·근대풍 서양식 귀족 사회를 배경으로 주인공의 운명 개척과 로맨스를 함께 그리는 장르입니다. 빙의·회귀로 바뀐 삶, 신분과 계약으로 얽힌 관계가 주된 재미입니다.',

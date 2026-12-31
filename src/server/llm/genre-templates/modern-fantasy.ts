@@ -6,7 +6,7 @@ import { deepFreeze, type GenreTemplateDef, GenreTemplateSchema } from './types'
 export const MODERN_FANTASY: GenreTemplateDef = deepFreeze(
   GenreTemplateSchema.parse({
     id: 'modern_fantasy',
-    version: 'modern_fantasy@1',
+    version: 'modern_fantasy@2',
     label: '현대판타지',
     description:
       '현대 한국 또는 현대 도시를 배경으로 초월적 능력·시스템·회귀가 더해진 장르입니다. 성장 수치가 눈에 보이는 상승감과 현실 사회의 반응이 주된 재미입니다.',

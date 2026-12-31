@@ -34,3 +34,4 @@ branch: chore/T-112-server-only-guard
 ## 작업 기록
 - 2027-01-01 시작 / PR 머지 커밋 해시는 다음 작업 브랜치의 decisions.md에 기록
 - 2027-01-01 재계획 Step 8: `server-only@0.0.1`, `src/server/**` 첫 줄 가드(예외 `schemas.ts`·`http/security-headers.ts`), ESLint `nowrite/server-only-first`·`tests/unit/config/eslint-server-only.test.ts`, Vitest 별칭·tsup 플러그인·`scripts/register-server-only.mjs` 로더 훅, `lib-pure` 예제 `bad-server-only.ts`(D-698).
+- 2027-01-01 PR #30 CI `check:prompt-version` 실패 → `PROMPT_VERSION` `20270101.1`, 장르 템플릿 `@2`, A_review 스냅샷 갱신(D-700).

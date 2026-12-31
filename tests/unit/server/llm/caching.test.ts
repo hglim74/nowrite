@@ -73,7 +73,7 @@ describe('buildSystemA', () => {
   });
 
   it('NFR-205: 장르 템플릿 버전이 바뀌면 A_review가 바뀐다', () => {
-    expect(buildSystemA('review', { ...ROMANCE, version: 'romance_fantasy@2' }).text).not.toBe(
+    expect(buildSystemA('review', { ...ROMANCE, version: 'romance_fantasy@3' }).text).not.toBe(
       buildSystemA('review', ROMANCE).text,
     );
   });
@@ -92,7 +92,7 @@ describe('buildSystemA', () => {
     const text = buildSystemA('review', WUXIA).text;
     const lines = WUXIA.conventionalElements.map((e) => `- ${e.name}: ${e.description}`);
     expect(text).toBe(
-      `${REVIEW_RULES_KO}\n\n[장르 관용 요소 · ${WUXIA.label}@1]\n${lines.join('\n')}`,
+      `${REVIEW_RULES_KO}\n\n[장르 관용 요소 · ${WUXIA.label}@2]\n${lines.join('\n')}`,
     );
   });
 

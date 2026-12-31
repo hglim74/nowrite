@@ -6,7 +6,7 @@ import { deepFreeze, type GenreTemplateDef, GenreTemplateSchema } from './types'
 export const WUXIA: GenreTemplateDef = deepFreeze(
   GenreTemplateSchema.parse({
     id: 'wuxia',
-    version: 'wuxia@1',
+    version: 'wuxia@2',
     label: '무협',
     description:
       '강호와 무림을 무대로 무공을 닦는 인물들의 성장·복수·대의를 그리는 장르입니다. 무공 경지의 상승과 문파·세력 간 다툼이 주된 재미입니다.',

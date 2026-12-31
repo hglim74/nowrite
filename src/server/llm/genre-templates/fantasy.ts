@@ -6,7 +6,7 @@ import { deepFreeze, type GenreTemplateDef, GenreTemplateSchema } from './types'
 export const FANTASY: GenreTemplateDef = deepFreeze(
   GenreTemplateSchema.parse({
     id: 'fantasy',
-    version: 'fantasy@1',
+    version: 'fantasy@2',
     label: '판타지',
     description:
       '마법과 이종족이 존재하는 이세계를 배경으로 모험·전쟁·영지 경영 등을 그리는 장르입니다. 세계의 비밀을 풀어 가는 탐험과 힘의 성장이 주된 재미입니다.',
