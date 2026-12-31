@@ -15,3 +15,4 @@ export const test = base.extend<object, { networkGuard: undefined }>({
 });
 
 export { expect } from '@playwright/test';
+export { E2E_OWNER_LOGIN_ID, E2E_OWNER_PASSWORD } from './e2e-env';

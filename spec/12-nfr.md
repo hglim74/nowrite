@@ -79,7 +79,7 @@ NFR ID는 FR과 같은 대역 방식(`00-overview` 8.3)을 쓴다: `NFR-<범주 
 | NFR-403 | 보안 | 로그인 남용 방지 | IP당 15분 5회 실패 시 15분 429(01 5.4). 6번째 시도 429 | 통합 테스트 | CI |
 | NFR-404 | 보안 | API 키 관리 | 비밀값이 저장소·로그·DB·브라우저 번들·API 응답에 나타나는 경우 0건 | gitleaks(CI) + 번들 검사 + 로그 센티널(5.4) | CI |
 | NFR-405 | 보안 | 입력 검증 | 모든 요청 body·params·query가 `z.strictObject` + 최대 길이로 검증되고, 요청 본문 1MiB 초과는 413 | 계약 테스트 + 퍼징 50케이스 | CI |
-| NFR-406 | 보안 | CSRF·보안 헤더 | 상태 변경 요청 Origin 불일치 403, 응답에 CSP·`frame-ancestors 'none'`·`nosniff`·`Referrer-Policy`·(운영)HSTS 존재 | 통합 테스트 | CI |
+| NFR-406 | 보안 | CSRF·보안 헤더 | 상태 변경 요청 Origin 불일치 403, 응답에 CSP·`frame-ancestors 'none'`·`nosniff`·`Referrer-Policy`·(운영)HSTS 존재 | 통합 테스트(Origin 403) + E2E(헤더 존재, 14 5.1, D-637) | CI |
 | NFR-407 | 보안 | 프롬프트 인젝션 대응 | 인젝션 픽스처 24건에서 ① 비트 구간 수 변경 0 ② 상태 전이·작업 등록 유발 0 ③ 저작권 판정이 픽스처 기대값과 다른 건 0 | fake 대신 실제 모델 회귀 스크립트(5.6) | 출시 전·프롬프트 변경 시 |
 | NFR-408 | 보안 | 의존성 취약점 | `pnpm audit --audit-level high` 결과 high·critical 0건 | CI | CI |
 | NFR-409 | 보안 | 소유자 범위 격리 | 모든 리포지토리 조회에 `owner_id` 조건. 다른 `owner_id` 데이터 접근 시도 403/404, 노출 0건 | 통합 테스트(사용자 2명 시드) | CI |
@@ -259,11 +259,11 @@ SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY usd) AS p50,
 - 세션: 32바이트 난수 토큰, 쿠키 `nowrite_session`(HttpOnly, SameSite=Lax, Path=/, 운영 Secure), DB에는 SHA-256만. 만료 168시간(`SESSION_TTL_HOURS`). 로그인 성공 시 같은 사용자의 만료된 세션 행을 삭제하고, 활성 세션은 최대 10개(초과 시 가장 오래된 것 삭제)로 둔다(D-170). 로그아웃은 세션 행 삭제.
 - 비밀번호 변경: CLI `pnpm owner:reset-password` 실행 시 그 사용자의 모든 세션을 삭제한다.
 - 로그인 실패 제한: IP당 15분 5회 → 15분 429(`TOO_MANY_LOGIN_ATTEMPTS`). 실패·잠금은 `warn` 로그 `auth.login_failed`·`auth.login_locked`(IP는 기록, 입력한 loginId는 SHA-256 앞 12자리만).
-- CI 검사(NFR-401): `src/app/**/route.ts`와 `page.tsx`를 열거해, 허용 목록(`/api/auth/login`, `/api/auth/logout`, `/api/health`, `/login`, D-450) 외 모든 경로에 세션 없이 요청 → 401 또는 `/login` 리다이렉트인지 확인한다. 새 라우트 추가 시 자동으로 검사 대상이 된다.
+- CI 검사(NFR-401): `src/app/**/route.ts`와 `page.tsx`를 열거해, 허용 목록(`/api/auth/login`, `/api/auth/logout`, `/api/health`, `/login`, D-450) 외 모든 경로에 세션 없이 요청 → 401 또는 `/login` 리다이렉트인지 확인한다. 새 라우트 추가 시 자동으로 검사 대상이 된다. API는 통합 테스트 `tests/integration/api/auth-boundary.contract.test.ts`, 페이지는 E2E `tests/e2e/auth-boundary.spec.ts`가 맡고 수집 규칙은 `tests/helpers/route-list.ts`로 공유한다(D-635·D-644).
 
 ### 5.2 웹 보안 헤더·CSRF(NFR-406)
 - CSRF: 상태 변경 메서드 Origin ≠ `APP_BASE_URL` → 403(08 1장). SameSite=Lax 쿠키와 이중 방어.
-- 응답 헤더(`next.config.ts` `headers()` + 미들웨어 nonce):
+- 응답 헤더(`next.config.ts` `headers()`가 정적 헤더, Next 16 proxy `src/proxy.ts`가 요청별 nonce CSP를 붙인다. 값은 순수 모듈 `src/server/http/security-headers.ts` 한 곳에서 정의, D-632):
 
 | 헤더 | 값 |
 |---|---|
@@ -272,6 +272,8 @@ SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY usd) AS p50,
 | `Referrer-Policy` | `same-origin` |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
 | `Strict-Transport-Security`(운영만) | `max-age=31536000; includeSubDomains` |
+
+- CSP 적용 규칙(D-631·D-632·D-646): ① nonce는 요청마다 16바이트 난수(base64)이고 proxy가 요청 헤더 `x-nonce`·`Content-Security-Policy`로 Next에 넘겨 프레임워크 `<script>`에 같은 nonce가 붙는다. ② proxy matcher는 `_next/static`·`_next/image`·`favicon.ico`와 prefetch 요청만 빼고 `/api/*`도 포함하므로 API 응답에도 CSP가 붙는다. ③ 개발 모드(`NODE_ENV=development`)에서만 `script-src`에 `'unsafe-eval'`을 더한다(Next 개발 서버 요구). 운영에는 더하지 않으며, 브라우저 번들의 zod는 `z.config({ jitless: true })`로 eval 탐지를 끈다. ④ nonce CSP는 모든 페이지가 요청마다 렌더돼야 하고 PPR과 호환되지 않으므로 Cache Components(`cacheComponents`·`partialPrefetching`)를 쓰지 않고 루트 레이아웃이 `await connection()`으로 동적 렌더를 강제한다.
 
 - XSS: LLM 출력·사용자 원고는 `react-markdown` raw HTML 끔(D-153)으로만 렌더하고 `dangerouslySetInnerHTML` 사용 0건(ESLint `react/no-danger` error). 웹 검색 결과 URL은 `http`/`https` 스킴만 링크로 만들고 `rel="noopener noreferrer nofollow"`.
 
@@ -284,7 +286,7 @@ SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY usd) AS p50,
 
 ### 5.4 입력 검증(NFR-405)
 - 01 7.4 검증 위치 4곳 + `z.strictObject` + 문자열 최대 길이(확정값은 각 FR·08 스키마)를 따른다.
-- 요청 본문 상한: 1MiB(200,000자 문서 = UTF-8 최대 600KB + JSON 여유). `withRoute`가 `Content-Length`(없으면 읽으며 누적) 초과 시 `413 PAYLOAD_TOO_LARGE`(08 6.1 에러 카탈로그 추가 인계, D-172).
+- 요청 본문 상한: 1MiB(200,000자 문서 = UTF-8 최대 600KB + JSON 여유). `withRoute`가 `Content-Length` 선검사(숫자일 때만, body 스키마 없는 라우트 포함)와 본문 스트림 누적 검사(body 스키마가 있을 때, 상한을 넘는 순간 읽기 취소) 둘 다에서 상한 초과 시 `413 PAYLOAD_TOO_LARGE`(08 6.1 에러 카탈로그 추가 인계, D-172·D-634·D-641). 정확히 1MiB는 413이 아니다.
 - 쿼리 문자열 상한 8KB, 경로 파라미터는 uuid·정수·enum 스키마.
 - 퍼징(CI): 엔드포인트별 무작위 잘못된 입력 50케이스(fast-check)로 500 응답 0건(모두 400/404/413).
 - SQL: Drizzle 파라미터 바인딩만 사용, `sql.raw()` 사용 0건(ESLint `no-restricted-syntax` 규칙, 예외는 마이그레이션 파일).

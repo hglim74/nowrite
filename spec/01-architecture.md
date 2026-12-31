@@ -337,17 +337,17 @@ nowrite/
 │   └── index.ts                        # 워커 진입점: 문서 의존 그래프 검사(D-616), 큐별 Worker 생성, reconciler 시작, SIGTERM 처리
 ├── src/
 │   ├── app/
-│   │   ├── layout.tsx                  # 루트 레이아웃(한국어 lang="ko")
-│   │   ├── page.tsx                    # T-210 전까지 UI 기반 확인 화면(shadcn Button), 이후 `/` → /projects 리다이렉트(11 2.1, D-354)
+│   │   ├── layout.tsx                  # 루트 레이아웃(한국어 lang="ko"), `await connection()`으로 모든 페이지 동적 렌더(nonce CSP, D-631)
+│   │   ├── page.tsx                    # `/` → /projects 리다이렉트(11 2.1, T-107에서 적용, D-636)
 │   │   ├── not-found.tsx               # 없는 프로젝트·회차·보고서·조정(11 4.3)
 │   │   ├── globals.css                 # Tailwind 진입, shadcn 테마 토큰·한국어 시스템 글꼴 스택(D-350·D-357)
 │   │   ├── (auth)/
-│   │   │   └── login/page.tsx          # 로그인
+│   │   │   └── login/page.tsx          # 로그인(11 5.0), 유효 세션이면 safeNextPath(next)로 리다이렉트(D-638)
 │   │   ├── (app)/
 │   │   │   ├── layout.tsx              # 세션 확인(requireOwner), 미로그인 시 /login 리다이렉트
 │   │   │   ├── usage/page.tsx          # 사용량·운영 화면(D-167, 11 5.10)
 │   │   │   └── projects/
-│   │   │       ├── page.tsx            # 프로젝트 목록
+│   │   │       ├── page.tsx            # 프로젝트 목록(T-107은 제목만 있는 자리 화면, T-210이 채움, D-636)
 │   │   │       ├── new/page.tsx        # 생성 마법사(6장 1)
 │   │   │       └── [projectId]/
 │   │   │           ├── layout.tsx      # 상단 내비·배너·SSE 연결(탭당 1개, D-151)
@@ -376,6 +376,8 @@ nowrite/
 │   │           └── jobs/[jobId]/route.ts
 │   ├── components/
 │   │   ├── ui/                         # shadcn/ui 복사본(button.tsx, dialog.tsx, …)
+│   │   ├── auth/
+│   │   │   └── login-form.tsx          # 'use client' LoginForm: A-01 호출, 401·429 카운트다운(11 5.0, D-643)
 │   │   ├── providers/
 │   │   │   └── query-provider.tsx      # 'use client' QueryClientProvider(클라이언트당 QueryClient 1개, D-352)
 │   │   ├── common/                     # status-badge.tsx, version-diff.tsx, job-progress.tsx, …
@@ -386,6 +388,7 @@ nowrite/
 │   │   ├── copyright/
 │   │   ├── plan-revision/
 │   │   └── usage/                      # 사용량·운영 화면(11 5.10)
+│   ├── proxy.ts                        # Next 16 proxy: 요청별 nonce CSP·x-nonce·x-nowrite-path(원래 경로) 헤더, API 포함(12-nfr 5.2, D-632)
 │   ├── instrumentation.ts              # Next register(): nodejs 런타임에서 문서 의존 그래프 검사(EC-DOC-04, D-616)
 │   ├── hooks/
 │   │   └── use-project-events.ts       # EventSource 구독 → TanStack Query 무효화
@@ -399,6 +402,8 @@ nowrite/
 │   │   │   └── client.ts               # makeQueryClient(): 쿼리 공통 기본값(D-159·D-352)
 │   │   ├── ui/labels.ts                # 상태 코드값 → 한국어 라벨(11 6장)
 │   │   ├── privacy/notice.ts           # 외부 전송 고지 문구·privacyNoticeVersion(12-nfr 9.2, 11 5.2·5.3.1)
+│   │   ├── auth/next-path.ts           # safeNextPath(): 같은 출처 경로만 허용, 아니면 /projects(11 5.0, D-638·D-643)
+│   │   ├── auth/retry-countdown.ts     # 429 retryAfterSec → 마감 시각·mm:ss 문구(11 5.0, D-643)
 │   │   ├── result.ts                   # Result<T, E> 타입과 ok/err 헬퍼
 │   │   ├── utils.ts                    # cn()(clsx + tailwind-merge, shadcn/ui 기본 위치)
 │   │   └── api-client.ts               # 클라이언트용 fetch 래퍼(에러 JSON → ApiError, fetch 실패·시간 초과 → NetworkError, D-351)
@@ -431,18 +436,20 @@ nowrite/
 │       │   ├── heartbeat.ts            # 워커 하트비트 키·주기·TTL·기록(12-nfr 8.2)
 │       │   └── events.ts               # publishEvent(XADD), readEvents(XREAD)
 │       ├── http/
-│       │   ├── route.ts                # withRoute(): 세션·zod·에러→HTTP 매핑·requestId
+│       │   ├── route.ts                # withRoute(): 세션·Origin 403·본문 1MiB 413·zod·에러→HTTP 매핑·requestId(08 1.4, D-633·D-634)
+│       │   ├── security-headers.ts     # 순수 모듈: buildCsp·staticSecurityHeaders·createNonce·ORIGINAL_PATH_HEADER(next.config.ts·proxy 공용, 12-nfr 5.2)
 │       │   └── errors.ts               # 도메인 에러 → { status, body } 변환표
 │       ├── errors.ts                   # DomainError 기반 클래스 계층(7.3) + ExternalError(Retryable/NonRetryable, 6.1-4)
 │       ├── lib/
 │       │   └── clock.ts                # Clock(now·sleep) + systemClock(14 2.4, D-387)
 │       ├── domain/
 │       │   ├── auth/                   # document와 같은 공개 규칙(index.ts·schemas.ts만 외부 import)
-│       │   │   ├── index.ts            # 공개 API(login·logout·getSessionUser·resolveSession·createOwner·resetPassword)
+│       │   │   ├── index.ts            # 공개 API(login·logout·getSessionUser·resolveSession·createOwner·resetPassword·requireOwner)
 │       │   │   ├── service.ts          # createAuthService(deps)·getAuthService() 기본 인스턴스(D-463)
 │       │   │   ├── repository.ts       # users·sessions 쿼리, 세션 상한 10개 정리(D-462)
 │       │   │   ├── password.ts         # argon2id 해시·검증(파라미터 상수, NFR-402·D-456)
 │       │   │   ├── token.ts            # 32바이트 세션 토큰·SHA-256 해시
+│       │   │   ├── require-owner.ts    # requireOwner(): 페이지용 세션 확인, 무세션이면 /login?next=<원래 경로> 리다이렉트(11 2.1, D-638·D-642)
 │       │   │   ├── cookie.ts           # nowrite_session 쿠키 생성·만료·읽기
 │       │   │   ├── client-ip.ts        # 클라이언트 IP 결정(5.4, D-452)
 │       │   │   ├── login-limiter.ts    # Redis 로그인 실패 제한기(5.4, D-454)
@@ -522,17 +529,23 @@ nowrite/
 │   │   │   └── eslint-owner-scope.test.ts  # nowrite/no-unscoped-select 위반·허용 예제 회귀(NFR-409, D-481)
 │   │   ├── db/owner-scope.test.ts      # 헬퍼 생성 SQL의 owner_id 조건·타입 거부(가짜 pg 클라이언트, D-478)
 │   │   ├── app/api/                    # Route Handler 단위 테스트(서비스 모킹, D-465)
+│   │   ├── app/proxy.test.ts           # proxy nonce·전달 헤더·matcher(NFR-406, D-639)
+│   │   ├── lib/auth/                   # safeNextPath·429 카운트다운 서식(11 5.0)
 │   │   ├── scripts/                    # scripts/lib CLI 단위 테스트(D-466)
 │   │   └── server/domain/<module>/     # 도메인 모듈 단위 테스트
 │   ├── integration/                    # 실제 Postgres·Redis + 가짜 LLM (*.test.ts)
-│   │   ├── api/                        # API 계약 테스트 <module>.contract.test.ts(14 5.1)
+│   │   ├── api/                        # API 계약 테스트 <module>.contract.test.ts(14 5.1), auth-boundary.contract.test.ts(라우트 목록 무세션 401·Origin 403·본문 413, D-644)
 │   │   ├── db/                         # 07 5장 스키마 ↔ DB 카탈로그 대조(컬럼·CHECK·인덱스·FK, D-413), owner-scope.test.ts 사용자 2명 소유자 격리(NFR-409, D-482)
 │   │   ├── domain/                     # 도메인 서비스 + 실제 DB(예: auth-sessions.test.ts)
 │   │   ├── scripts/                    # CLI 자식 프로세스 실행 테스트(owner:create·reset-password, 임시 git 저장소 check:prompt-version)
 │   │   └── llm/                        # 재시도 대기·llm.call 로그 수·캐시 무효화 fake 테스트(NFR-301·603·205, D-406), system-block.test.ts(GWT-413-1, D-591)
 │   ├── prompts/                        # 14 3.3 ①~⑦ 프롬프트 계약 테스트(U), __snapshots__/render/(렌더 스냅샷, D-602), fixtures/prompt-vars.ts
 │   ├── e2e/                            # Playwright (*.spec.ts)
-│   │   ├── global-setup.ts             # 템플릿 DB → nowrite_e2e 복제(14 7.1)
+│   │   ├── global-setup.ts             # 템플릿 DB → nowrite_e2e 복제(14 7.1), E2E 소유자 시드·로그인 실패 키 정리(D-645)
+│   │   ├── e2e-env.ts                  # E2E 포트·기준 URL·DB·Redis URL 상수(playwright.config.ts·global-setup 공용)
+│   │   ├── auth-boundary.spec.ts       # 페이지 목록 무세션 → /login 리다이렉트(NFR-401, D-635)
+│   │   ├── login.spec.ts               # 로그인 화면 401·429 카운트다운·next 처리(11 5.0)
+│   │   ├── security-headers.spec.ts    # 실서버 보안 헤더·스크립트 nonce·CSP 위반 0건(NFR-406, D-637)
 │   │   └── fixtures.ts                 # test·expect re-export, network-guard localhost-only auto fixture
 │   ├── fixtures/                       # LLM 고정 응답 JSON, 샘플 문서·회차 텍스트
 │   │   ├── llm/t201/                   # T-201 LLM 계층 테스트 전용 픽스처 세트(default·alt, D-392)
@@ -553,7 +566,8 @@ nowrite/
 │       ├── test-env.ts                 # 테스트 DB·Redis URL 보충(.env), owner/app 접속 URL
 │       ├── integration-global.ts       # 템플릿 DB·fork별 복제(14 2.2)
 │       ├── integration-setup.ts        # fork별 DATABASE_URL·REDIS_URL, 파일 시작 시 정리
-│       └── redis.ts                    # 키 접두 nowrite:test:<workerId>: 헬퍼(D-304)
+│       ├── redis.ts                    # 키 접두 nowrite:test:<workerId>: 헬퍼(D-304)
+│       └── route-list.ts               # src/app의 route.ts·page.tsx 수집 → URL(라우트 그룹 제거·동적 세그먼트 샘플, D-644·D-645)
 ├── .env.example                        # 9장 환경 변수 전체(비밀값은 빈 값)
 ├── .gitignore                          # .env*, !.env.example, node_modules, .next, dist, .model-cache
 ├── .npmrc                              # save-exact=true
@@ -605,7 +619,7 @@ nowrite/
 ## 5. 주요 구성 요소 규칙
 
 ### 5.1 Route Handler 작성 규칙
-- 모든 `/api/*` 핸들러는 `withRoute()`로 감싼다. `withRoute`가 하는 일: ① `requestId`(UUIDv7) 생성·응답 헤더 `X-Request-Id`, ② 세션 확인(`auth: 'required'`가 기본, `/api/auth/login`·`/api/auth/logout`·`/api/health`만 `'none'`, 로그아웃은 세션이 없어도 204라서다(08 A-02, D-450)), ③ params/query/body zod 파싱, ④ 상태 변경 메서드(POST/PUT/PATCH/DELETE)의 `Origin` 헤더가 `APP_BASE_URL`과 다르면 403, ⑤ 예외를 7.3의 에러 응답으로 변환, ⑥ 요청 로그 1줄.
+- 모든 `/api/*` 핸들러는 `withRoute()`로 감싼다. `withRoute`가 하는 일: ① `requestId`(UUIDv7) 생성·응답 헤더 `X-Request-Id`, ② 세션 확인(`auth: 'required'`가 기본, `/api/auth/login`·`/api/auth/logout`·`/api/health`만 `'none'`, 로그아웃은 세션이 없어도 204라서다(08 A-02, D-450)), ③ 상태 변경 메서드(POST/PUT/PATCH/DELETE)의 `Origin` 헤더가 `APP_BASE_URL`과 다르거나 없으면 403(D-633), ④ 요청 본문 1MiB 초과 413(`Content-Length` 선검사 + 스트림 누적, D-634) 후 params/query/body zod 파싱(순서는 08 1.4), ⑤ 예외를 7.3의 에러 응답으로 변환, ⑥ 요청 로그 1줄.
 - 상태 변경은 **Route Handler로만** 한다. Server Actions는 쓰지 않는다(D-23). 이유: Step 9에서 REST 계약과 에러 코드를 문서화하고, 통합 테스트에서 HTTP 단위로 검증하기 위해서다.
 - LLM 작업을 시작하는 엔드포인트는 `202 Accepted`와 `{ jobId }`만 돌려준다.
 
@@ -627,6 +641,7 @@ nowrite/
 - 세션: 로그인 성공 시 32바이트 난수 토큰을 만들어 쿠키 `nowrite_session`(HttpOnly, `SameSite=Lax`, `Path=/`, 운영 환경 `Secure`)에 넣고, DB `sessions`에는 토큰의 SHA-256 해시와 만료 시각(`SESSION_TTL_HOURS`, 기본 168시간)을 저장한다.
 - 로그인 실패 제한: 같은 IP에서 15분 동안 5회 실패하면 15분간 로그인 요청에 429를 돌려준다(Redis 키 `nowrite:login-fail:{ip}`, TTL 900초).
 - 실패 제한 창: 고정 창이다. 첫 실패에 `INCR` + `EXPIRE NX 900`, 카운트 ≥ 5면 비밀번호를 검사하지 않고 429이며 `retryAfterSec`·`Retry-After`는 키 PTTL을 초 단위로 올림(1~900)한다. 로그인 성공은 카운터를 지우지 않는다(D-453·D-454).
+- 페이지 경계: `(app)/layout.tsx`가 `requireOwner()`를 호출한다. 쿠키가 없거나 형식이 아니면 DB를 조회하지 않고, 세션이 없거나 만료면 `/login?next=<원래 경로>`로 리다이렉트한다. 원래 경로는 proxy가 넘긴 요청 헤더 `x-nowrite-path`(`pathname + search`)에서 읽는다(D-638·D-642).
 - 클라이언트 IP: `X-Forwarded-For`의 마지막 값(같은 호스트 리버스 프록시가 붙인 값, 8.3) → `X-Real-IP` → `'unknown'` 순으로 정한다. 앞쪽 XFF 값은 위조할 수 있어 쓰지 않으며, IP 형식이 아니면 `sessions.ip`에 null로 저장한다(D-452).
 
 ---

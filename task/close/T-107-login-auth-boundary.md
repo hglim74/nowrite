@@ -23,10 +23,10 @@ branch: feat/T-107-login-auth-boundary
   - 인증 도메인·A-01~A-03 API·로그인 실패 제한은 T-106
 
 ## 완료 조건
-- [ ] 라우트 목록 자동 테스트: `/api/auth/login`·`/api/health` 외 전 라우트 무세션 401/리다이렉트(NFR-401)
-- [ ] Origin 불일치 403
-- [ ] 1MiB+1B 본문 413
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] 라우트 목록 자동 테스트: `/api/auth/login`·`/api/health` 외 전 라우트 무세션 401/리다이렉트(NFR-401)
+- [x] Origin 불일치 403
+- [x] 1MiB+1B 본문 413
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.1 T-107, 4.4 P-2
@@ -36,4 +36,5 @@ branch: feat/T-107-login-auth-boundary
 - spec/01-architecture.md 5.4
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2026-12-31 시작
+- 2026-12-31 완료 조건·DoW 확인(D-648), 주제별 커밋 6개 + close 이동. PR #번호 / 머지 커밋 해시는 머지 뒤 적는다

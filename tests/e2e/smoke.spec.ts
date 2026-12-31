@@ -16,16 +16,18 @@ test('A-04 T-007① E2E 서버 기동 → /api/health 200, db·redis true, worke
     .toMatchObject({ status: 200, body: { status: 'ok', db: true, redis: true, worker: 'ok' } });
 });
 
-test('T-007① 홈 화면 → 200 렌더', async ({ page }) => {
+test('T-007① 홈 화면 → 무세션이면 /login 렌더', async ({ page }) => {
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
+  expect(new URL(page.url()).pathname).toBe('/login');
   await expect(page.locator('main')).toBeVisible();
 });
 
-test('T-009① 홈 화면 → shadcn Button 렌더(lang=ko)', async ({ page }) => {
-  await page.goto('/');
+// D-636: `/`가 리다이렉트로 바뀌어 Button 스모크를 로그인 화면의 "로그인" 버튼으로 옮겼다.
+test('T-009① 로그인 화면 → shadcn Button 렌더(lang=ko)', async ({ page }) => {
+  await page.goto('/login');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
-  const button = page.getByRole('button', { name: '시작하기' });
+  const button = page.getByRole('button', { name: '로그인' });
   await expect(button).toBeVisible();
   await expect(button).toHaveAttribute('data-slot', 'button');
 });
