@@ -29,6 +29,8 @@
 3. 현재 상태에서 그 이벤트가 허용되는지 → `409 *_INVALID_TRANSITION`. 단, 현재 상태가 `blocked`인데 승인·확정을 요청하면 `422 COPYRIGHT_BLOCKED`를 돌려준다(사용자에게 더 정확한 이유).
 4. 그 전이의 가드를 전이 표에 적힌 순서대로 평가 → 각 가드의 에러 코드
 
+예외: 회차의 종료 상태(`locked`·`discarded`)는 나가는 전이가 없으므로 2단계보다 먼저 `409 EPISODE_INVALID_TRANSITION`을 돌려준다. 확정 직후에는 회차 요약·상태 기록 갱신 작업이 그 회차를 대상으로 돌고 있어(07 D-96), 2단계를 먼저 보면 확정 회차 수정 요청이 `JOB_ALREADY_RUNNING`으로 바뀌기 때문이다(AC-251-1, EC-EP-13, D-654).
+
 ### 1.4 공통 가드 정의
 | 가드 ID | 조건(참이어야 통과) | 실패 시 에러 |
 |---|---|---|
@@ -285,7 +287,7 @@ flowchart LR
 | TE-11 | `checking` | `checks_completed` (워커, 일관성·저작권 모두 완료, 저작권 최종 판정 `pass`/`warn`) | 보고서 대상 버전 = 현재 버전 | `in_review` | `CopyrightReport`·일관성 검사 결과·분량 결과 저장. 일관성 지적과 분량 범위 이탈은 경고로만 표시하고 확정을 막지 않음(D-38) |
 | TE-12 | `checking` | `checks_completed` (워커, 저작권 최종 판정 `block`) | TE-11과 같음 | `blocked` | 보고서 저장, 차단 해시 등록 |
 | TE-13 | `checking` | `check_failed` (워커: 일관성·저작권 중 하나라도 재시도 소진·비재시도 오류·취소) | — | `editing` | 완료된 쪽 결과는 저장하되 저작권 보고서가 없으면 확정 불가(`G-REPORT`) |
-| TE-14 | `in_review`, `editing`, `blocked` | `body_edited` (사용자: 직접 편집 저장) | `G-NOJOB` → 본문 길이 ≤ 30,000자(초과 시 400) | `editing` | 회차 버전(`created_by=human`) 저장, `char_count` 재계산 |
+| TE-14 | `in_review`, `editing`, `blocked` | `body_edited` (사용자: 직접 편집 저장) | `G-NOJOB` → 본문 길이 ≤ 30,000자(초과 시 400). 되돌리기(`body_reverted`, FR-245)면 `G-NOJOB` → 대상 버전 구간 수 = 현재 비트 수(아니면 422 `EPISODE_VERSION_INCOMPATIBLE`) | `editing` | 회차 버전(`created_by=human`) 저장, `char_count` 재계산. 되돌리기는 `source = revert`, `created_by`는 원본 버전 값 복사(D-70) |
 | TE-15 | `editing` | `submit_check` (사용자: "재검사") | `G-NOJOB` → `G-GATE` → `G-NONEMPTY` → `G-NOT-BLOCKED-HASH` | `checking` | 일관성·저작권 검사 등록 |
 | TE-16 | `in_review`, `editing`, `blocked` | `reopen_beats` (사용자: "비트 다시 수정") | `G-NOJOB` | `beats_draft` | 본문 버전은 이력으로 보존. 이후 TE-06 → TE-07로 본문을 새로 생성 |
 | TE-17 | `in_review` | `lock` (사용자: "확정") | `G-NOJOB` → `G-GATE` → `G-ORDER` → `G-NONEMPTY` → `G-REPORT` → `G-REASON` | `locked` | `locked_at = now()`, `Approval`(target=`episode`, decision=`approve`, reason, `copyright_report_id`) 생성, 이후 본문·비트 수정 API는 409 `EPISODE_INVALID_TRANSITION`. 커밋 후 `maintenance` 큐에 회차 요약·상태 기록 갱신 등록 |
@@ -525,6 +527,7 @@ Step 8은 위 값과 1:1로 같은 enum을 만들고, 값을 추가·삭제하�
 | `EPISODE_ORDER_VIOLATION` | 422 | `GateError` | `G-ORDER`(TE-01, TE-07, TE-17) |
 | `STORY_STATE_NOT_READY` | 422 | `GateError` | `G-STATE-READY`(TE-01, TE-07) |
 | `BEATS_INVALID` | 422 | `GateError` | `G-BEATS`(TE-06, TE-07) |
+| `EPISODE_VERSION_INCOMPATIBLE` | 422 | `GateError` | TE-14(되돌리기: 구간 수 ≠ 비트 수, D-659) |
 | `TOTAL_UNCHANGED` | 422 | `GateError` | TP-00 ② |
 | `TOTAL_BELOW_LOCKED_COUNT` | 422 | `GateError` | TP-00 ③, TP-03 ③ |
 | `PLAN_REVISION_PREREQUISITE` | 422 | `GateError` | TP-00 ⑤, TP-03 ⑥(D-74), TP-05(TP-00 ⑤ 준용) |
@@ -569,6 +572,14 @@ export function transitionDocument(
 - TD-00은 이전 상태가 없으므로 `transitionDocument`가 아니라 `initialDocumentStates()`로 만든다(D-614).
 - TD-08/09에서 보고서 대상 버전이 현재 버전과 다르면 실패가 아니라 상태 변화 없이 보고서 저장·작업 종료 효과만 돌려준다. TD-13의 "전이적 하위가 아님", TD-14의 type ≠ ①, TD-15의 type ∉ {④,⑤}는 `DOCUMENT_INVALID_TRANSITION`이다(D-614·D-619).
 - TD-14의 설정 리비전 +1(D-42)은 ① 상태와 무관하게 일어나야 하므로 문서 전이 효과가 아니라 프로젝트 도메인이 맡는다. 대상 문서는 `computeSettingsChangeTargets`, 3.2 전파 대상은 `computeStaleTargets`가 위상 순서로 계산한다(D-614·D-615). 집필 게이트(4장)는 `writing-gate.ts`의 `evaluateWritingGate`가 판정한다.
+- 회차(`src/server/domain/episode/state-machine.ts`)도 같은 형태다(D-651~D-659).
+  - `transitionEpisode(ep, event, ctx): Result<{ next: EpisodeStatus; effects: EpisodeEffect[] }, GuardFailure>`. 이벤트 이름은 5.2 이벤트 열 그대로이고(TE-11·12는 `checks_completed`, TE-19·20은 `plan_revision_approved` 하나), 되돌리기는 별도 이벤트 `body_reverted { versionSegments }`(TE-14)다. 가드 값은 이벤트에 싣는다: `regenerate_body { mode: 'full' | 'beat'; beatIndex? }`, `generation_succeeded { mode; matchesBlockedHash }`, `*_failed { canceled }`, `checks_completed { verdict; reportVersionId }`, `body_edited { bodyLength }`(코드포인트 수), `approve_beats`·`lock { reason? }`, `document_approved_content_changed { documents }`, `plan_revision_approved { planRevisionId; newTotal }`(D-652·D-653).
+  - `EpisodeGuardContext`는 `hasActiveJob`, `writingGate`(4장 `evaluateWritingGate` 결과), `previousEpisode`(n−1화 비폐기 행, 없으면 `null` → `G-ORDER` 위반), `storyState { previousSummaryExists; latestAsOfEpisode; summaryFailed }`, `currentBeats`, `currentVersion`, `blockedContentHashes`, `latestReport`다(D-653·D-661).
+  - 평가 순서는 1.3(종료 상태 예외 포함)이고, `G-NOJOB`은 사용자 이벤트(TE-01·05~08·14~17)만 본다. 서비스는 낙관적 잠금(`VERSION_CONFLICT`)을 상태 확인 뒤에 보려고 공개 함수 `isEpisodeEventAllowed(status, eventType)`를 먼저 부른다(D-659·D-662).
+  - TE-00은 `planEpisodeRows({ existingMaxNumber, newTotal })`(새 번호 목록, 모두 `pending`)로 만든다. TE-20은 결과 형태를 유지하려고 `next = 'pending'` + 효과 `delete_episode`로 표현하고, TE-19·20에서 "번호 > 새 총 회차"가 아니면 `EPISODE_INVALID_TRANSITION`이다(D-655).
+  - TE-18 허용 상태는 `beats_approved`·`in_review`·`editing`·`blocked`(`EPISODE_STATUSES_RESET_ON_DOCUMENT_CHANGE`)이고, `pending`·`beats_draft`는 서비스가 대상에서 빼므로 상태 머신에서는 `EPISODE_INVALID_TRANSITION`이다(D-656).
+  - 워커 결과의 허용 상태는 TE-02·03 = TE-01 허용 상태, TE-09·10 = `generating`, TE-11~13 = `checking`이다. TE-11·12에서 보고서 대상 버전 ≠ 현재 버전이면 실패가 아니라 상태 변화 없이 결과 저장·작업 종료 효과만 돌려주고, TE-10에서 `pre_job_status`가 `null`이면 불변식 위반(07 `episodes` CHECK)으로 throw한다(D-657).
+  - TE-09 버전 출처는 TE-07 진입(`pre_job_status = beats_approved`)이면 `ai_generate`, 아니면 `mode`에 따라 `ai_regenerate_full`·`ai_regenerate_beat`이다. 차단 해시와 같으면 `editing` + 작업 경고 `blocked_content_unchanged`(EC-EP-10)다(D-658).
 - 전이 표의 각 행은 단위 테스트 1개 이상과 대응한다(행 ID를 테스트 이름에 넣는다. 예: `TD-11 warn 판정은 사유 10자 미만이면 WARN_REASON_REQUIRED`). Step 15가 추적 표를 만든다.
 
 ---

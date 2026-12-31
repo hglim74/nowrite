@@ -54,6 +54,7 @@
 | 6 | 상태 갱신·부수효과 기록 → 커밋 → 큐 등록 → SSE `entity.updated` 발행 | — |
 
 - 순서 0의 본문 크기 검사: `Content-Length`가 숫자이고 1MiB를 넘으면 본문을 읽지 않고 413, body 스키마가 있으면 본문 스트림을 누적해 읽다가 1MiB를 넘는 순간 읽기를 취소하고 413이다. 크기 검사는 params·query zod보다 먼저다("잘못된 params + 대용량 본문"은 413). 빈 본문·잘못된 UTF-8·JSON 파싱 실패는 400 `VALIDATION_ERROR`(D-634·D-641).
+- 회차의 종료 상태(`locked`·`discarded`)는 3단계보다 먼저 409 `EPISODE_INVALID_TRANSITION`을 돌려준다(02 1.3 예외, D-654).
 - 회차 조정 승인(TP-03)은 05 FR-331의 순서(`G-NO-EPISODE-JOB` → ④⑤ 활성 작업 → 상태 → …)를 따른다. 3·4단계 순서가 같으므로 위 표와 모순되지 않는다.
 - 400 검증은 트랜잭션 전에 끝난다. 따라서 "없는 프로젝트 + 잘못된 본문"은 400이 먼저다. 이는 02 1.3의 "대상 존재 확인 → …" 순서가 **가드** 순서이고, 형식 검증은 가드 이전 단계(`withRoute`)라는 01 5.1 규칙을 따른 것이다.
 
@@ -488,7 +489,7 @@ export const Beat = z.strictObject({
 **E-05 `POST …/beats/approve`** (TE-06)
 - 요청: `z.strictObject({ reason: z.string().max(2000).optional(), baseVersionId: z.uuid().optional() })`
 - 응답 200: `{ episode, approval }`
-- 가드: 404 → 409 `PROJECT_ARCHIVED` → 409 `JOB_ALREADY_RUNNING` → 상태 ≠ `beats_draft` 409 `EPISODE_INVALID_TRANSITION` → 409 `VERSION_CONFLICT` → `G-GATE` 422 `WRITING_GATE_CLOSED` → `G-BEATS` 422 `BEATS_INVALID`(`details.violations = [{ code: "count" | "missing_field", beatIndex?, field?, actual? }]`)
+- 가드: 404 → 409 `PROJECT_ARCHIVED` → 409 `JOB_ALREADY_RUNNING` → 상태 ≠ `beats_draft` 409 `EPISODE_INVALID_TRANSITION` → 409 `VERSION_CONFLICT` → `G-GATE` 422 `WRITING_GATE_CLOSED` → `G-BEATS` 422 `BEATS_INVALID`(`details.violations = [{ code: "count" | "field_empty", beatIndex?, field?, actual? }]`, 04 FR-213)
 
 **E-06 `POST …/beats/reopen`** (TE-16) — 본문 없음. 응답 200 `{ episode }`. 가드: 404 → 409 `PROJECT_ARCHIVED` → 409 `JOB_ALREADY_RUNNING` → 상태 ∉ {`in_review`,`editing`,`blocked`} 409 `EPISODE_INVALID_TRANSITION`.
 
@@ -847,7 +848,7 @@ export const Resync = z.object({ reason: z.enum(['stream_trimmed', 'invalid_last
 | `INTERNAL_ERROR` | 500 | (그 외) | 예상 못 한 오류 | — | 전부 |
 | `SERVICE_UNAVAILABLE` | 503 | (헬스체크 전용) | DB·Redis 연결 불가 | `{ db, redis }` | A-04 |
 
-- 02 9.2의 23개 코드는 모두 위 표에 포함된다. 이 문서가 추가한 코드: `INVALID_CREDENTIALS`, `EPISODE_SUMMARY_NOT_FOUND`, `DICTIONARY_ENTRY_NOT_FOUND`, `JOB_NOT_FOUND`, `VERSION_CONFLICT`, `JOB_NOT_CANCELABLE`, `EXPORT_NOT_READY`, `EXPORT_TOO_LARGE`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`, `SERVICE_UNAVAILABLE`(D-116). T-010 개정으로 `PAYLOAD_TOO_LARGE`(D-172)·`INPUT_FILTER_REPORT_INVALID`(D-156, D-241)를 더했다.
+- 02 9.2의 24개 코드(D-659로 `EPISODE_VERSION_INCOMPATIBLE` 추가)는 모두 위 표에 포함된다. 이 문서가 추가한 코드: `INVALID_CREDENTIALS`, `EPISODE_SUMMARY_NOT_FOUND`, `DICTIONARY_ENTRY_NOT_FOUND`, `JOB_NOT_FOUND`, `VERSION_CONFLICT`, `JOB_NOT_CANCELABLE`, `EXPORT_NOT_READY`, `EXPORT_TOO_LARGE`, `IDEMPOTENCY_IN_PROGRESS`, `IDEMPOTENCY_KEY_REUSED`, `SERVICE_UNAVAILABLE`(D-116). T-010 개정으로 `PAYLOAD_TOO_LARGE`(D-172)·`INPUT_FILTER_REPORT_INVALID`(D-156, D-241)를 더했다.
 - 코드 상수는 `src/server/errors/codes.ts`에 `as const` 객체로 두고 HTTP 상태를 함께 정의한다. 이 표와 상수는 1:1이어야 하며 Step 15가 스냅샷 테스트로 확인한다.
 
 ### 6.2 화면 문구 기본값
@@ -1133,4 +1134,4 @@ for (const d of staleDocs) await events.publish(projectId, 'entity.updated', { e
 | 모든 엔드포인트에 메서드, 경로, 요청/응답 예시, 에러 코드가 있다 | 충족 | 2장 표(메서드·경로·성공 코드) + 3장 엔드포인트별 요청 zod·응답 형식·에러 목록. 대표 예시 JSON은 A-01, P-01, D-03, D-10, R-01(05 FR-304), R-05(05 FR-331), 1.5 에러 예시 |
 | 상태를 바꾸는 엔드포인트마다 Step 3의 가드 조건과 대응 에러 코드가 명시되어 있다 | 충족 | 3장 각 엔드포인트의 "가드(순서)"와 4장 대응표. 02 사용자 전이 TD-01·05·06·07·11·12, TE-01·05·06·07·08·14·15·16·17, TP-00·03·04·05와 취소 복구(TD-04/10, TE-03/10/13, TP-02) 전부 포함. 시스템 전이는 4장 끝에 SSE로만 알림을 명시 |
 | SSE 이벤트 페이로드 스키마가 모두 정의되어 있다 | 충족 | 5.3 zod: `job.started`, `job.progress`, `job.succeeded`, `job.failed`, `entity.updated`, `resync` 6종 + 봉투(5.2)·단계 코드(5.4)·재연결 규칙(5.5) |
-| (추가) 02 9.2 에러 코드 23개가 카탈로그에 모두 있다 | 충족 | 6.1 표에 23개 전부 + FR 문서 코드(`PROJECT_ARCHIVED` 등) + 신규 11개 |
+| (추가) 02 9.2 에러 코드 24개가 카탈로그에 모두 있다 | 충족 | 6.1 표에 24개 전부 + FR 문서 코드(`PROJECT_ARCHIVED` 등) + 신규 11개 |
