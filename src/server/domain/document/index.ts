@@ -29,3 +29,9 @@ export {
   type DocumentTransitionResult,
   type GuardFailure,
 } from './state-machine';
+export {
+  evaluateWritingGate,
+  type WritingGate,
+  type WritingGateBlockingDocument,
+  type WritingGateDocumentInput,
+} from './writing-gate';
