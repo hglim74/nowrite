@@ -22,13 +22,16 @@ branch: chore/T-112-server-only-guard
   - `'use client'` 화면·`requireOwner`·Origin 검사(T-107)
 
 ## 완료 조건
-- [ ] `src/server/**` 진입 파일 전부 첫 줄에 `import 'server-only'`(schemas.ts 예외), 누락을 잡는 단위 테스트 또는 lint 규칙
-- [ ] `pnpm build`·`pnpm test`·`pnpm test:integration`·`pnpm owner:create`가 그대로 통과
-- [ ] `tests/fixtures/depcruise` `lib-pure` `server-only` 예제 추가
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] `src/server/**` 진입 파일 전부 첫 줄에 `import 'server-only'`(schemas.ts 예외), 누락을 잡는 단위 테스트 또는 lint 규칙
+- [x] `pnpm build`·`pnpm test`·`pnpm test:integration`·`pnpm owner:create`가 그대로 통과
+- [x] `tests/fixtures/depcruise` `lib-pure` `server-only` 예제 추가
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/01-architecture.md 3.3-5, 7.4
 - decisions.md D-291, D-324, D-325, D-569
 
 ## 작업 기록
+- 2027-01-01 시작 / PR 머지 커밋 해시는 다음 작업 브랜치의 decisions.md에 기록
+- 2027-01-01 재계획 Step 8: `server-only@0.0.1`, `src/server/**` 첫 줄 가드(예외 `schemas.ts`·`http/security-headers.ts`), ESLint `nowrite/server-only-first`·`tests/unit/config/eslint-server-only.test.ts`, Vitest 별칭·tsup 플러그인·`scripts/register-server-only.mjs` 로더 훅, `lib-pure` 예제 `bad-server-only.ts`(D-698).
+- 2027-01-01 PR #30 CI `check:prompt-version` 실패 → `PROMPT_VERSION` `20270101.1`, 장르 템플릿 `@2`, A_review 스냅샷 갱신(D-700).

@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 출력 검증과 재요청(09 10.3, 10 1.5, D-391). 파서는 Result<T, OutputViolation[]>를 돌려주는 순수 함수이고,
 // generateValidated가 최대 3번(첫 호출 + 재요청 2회) 호출한다. client는 withRetry로 감싼 것을 넘긴다.
 import type { Result } from '@/lib/result';

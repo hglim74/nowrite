@@ -1,3 +1,5 @@
+import 'server-only';
+
 // LLM 호출 재시도와 호출 단위 로그(09 5.1·11.1, D-119·D-389). SDK 재시도는 끄고(maxRetries: 0) 여기 한 곳에서 관리한다.
 // withRetry(client, deps)로 감싼 클라이언트는 시도마다 `llm.call` 1줄, 재시도 대기 전마다 `llm.retry` 1줄을 남긴다.
 import { env as defaultEnv } from '@/server/config/env';

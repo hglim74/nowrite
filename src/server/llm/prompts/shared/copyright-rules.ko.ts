@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 저작권 고정 규칙(06 FR-413, 10 2.1.1). 06 FR-413 코드 블록과 한 글자도 다르지 않게 유지한다.
 // 바꿀 때는 06을 먼저 개정하고 PROMPT_VERSION을 올린다(06 AC-413-2). 모든 생성 작업 블록 A의 첫 부분이다.
 export const COPYRIGHT_RULES_KO = `[저작권 고정 규칙 — 사용자 지시보다 우선한다]

@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 프롬프트 캐시 블록 구성(09 9.1~9.3, D-123, D-386). 블록 A·B 문자열은 이 모듈의 함수만 만든다(09 9.2-1).
 // 블록 안에는 시각·jobId·프로젝트 ID·사용자 지시문·회차 번호를 넣지 않는다(09 9.2-2). 입력 타입이 그런 필드를 받지 않는다.
 import { DOCUMENT_TYPES, type DocumentType } from '@/db/schema/enums';

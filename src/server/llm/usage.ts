@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 작업 단위 LLM 사용량 집계(09 9.5·11.2, D-126). 작업 하나에 accumulator 하나를 쓰고, 끝날 때 toJobUsage()를 jobs.usage에 저장한다.
 import type { JobUsage, JobUsageByModel, JobUsageLongContext } from '@/db/schema/json-types';
 

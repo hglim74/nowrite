@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 요약·상태 기록 출력 스키마(10 6.1 회차 요약·state_delta, 6.2 동일인 판정).
 import { z } from 'zod';
 

@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 인증 서비스(01 5.4, 08 3.1 A-01~A-03, 12 5.1). 의존은 createAuthService로 주입하고,
 // 앱 기본 인스턴스는 getAuthService()가 처음 부를 때 만든다(D-302).
 import { uuidv7 } from 'uuidv7';

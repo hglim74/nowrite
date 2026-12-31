@@ -1,5 +1,6 @@
 // 응답 보안 헤더 값(12 5.2, NFR-406, D-632). next.config.ts가 상대 경로로 import하고 proxy와 함께 쓰므로
-// Next·env·별칭 import 없이 Web Crypto만 쓰는 순수 모듈로 둔다.
+// Next·env·별칭 import 없이 Web Crypto만 쓰는 순수 모듈로 둔다. next.config.ts는 Next 밖 Node에서 로드되므로
+// server-only 가드의 예외다(01 3.3-5, D-698).
 
 export interface HeaderEntry {
   key: string;

@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 커밋 후 발행용 Redis Streams 이벤트 모듈(01 2.3-5·7.1, 08 5.2, D-24). SSE·페이로드 스키마는 T-110이 얹는다.
 // 이벤트에는 본문·원고 텍스트를 넣지 않는다(01 7.5, 08 5.2). 클라이언트는 받은 뒤 API로 다시 읽는다.
 import { logger } from './logger';

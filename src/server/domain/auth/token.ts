@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 세션 토큰(01 5.4, NFR-402). 원문은 쿠키에만 두고 DB에는 SHA-256 hex만 저장한다.
 import { createHash, randomBytes } from 'node:crypto';
 

@@ -18,6 +18,7 @@ import { type ReconcileResult, type Reconciler, startReconciler } from '@/server
 import { FakeClock } from '../../helpers/fake-clock';
 import { createMemoryLogger } from '../../helpers/memory-logger';
 import { createTestRedis, testRedisPrefix } from '../../helpers/redis';
+import { SERVER_ONLY_HOOK } from '../../helpers/spawn-worker';
 
 const INTERVAL_MS = 60_000;
 const BULL_PREFIX = `${testRedisPrefix()}bull`;
@@ -113,7 +114,14 @@ describe('reconciler 타임아웃(09 5.3)', () => {
 
     child = spawn(
       process.execPath,
-      ['--import', 'tsx', 'tests/fixtures/jobs/hang-worker.ts', BULL_PREFIX],
+      [
+        '--import',
+        'tsx',
+        '--import',
+        SERVER_ONLY_HOOK,
+        'tests/fixtures/jobs/hang-worker.ts',
+        BULL_PREFIX,
+      ],
       { env: process.env, stdio: ['ignore', 'ignore', 'inherit'] },
     );
     const running = await waitFor(async () => {

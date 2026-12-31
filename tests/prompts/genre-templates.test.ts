@@ -33,7 +33,7 @@ describe.each(GENRE_TEMPLATES)('장르 템플릿 %s(14 3.3⑥, 10 8장)', (id) =
   it('14 3.3⑥: GenreTemplate.parse()를 통과하고 id·version이 맞다', () => {
     expect(() => GenreTemplateSchema.parse(template)).not.toThrow();
     expect(template.id).toBe(id);
-    expect(template.version).toBe(`${id}@1`);
+    expect(template.version).toBe(`${id}@2`);
     expect(GENRE_TEMPLATE_DEFS[id]).toBe(template);
   });
 

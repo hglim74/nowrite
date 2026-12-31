@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 출력 스키마 진입점(10 1.1·1.2). 프롬프트 코드 → 스키마 표와 스키마 이름 → 스키마 표를 내보낸다.
 // P-CR-WS(copyright.web_search)는 도구 결과라 스키마가 없어 빠진다.
 import type { z } from 'zod';

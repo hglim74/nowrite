@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 인증 도메인 공개 API. 도메인 밖에서는 이 파일과 schemas.ts로만 import한다(01 4장, dependency-cruiser).
 import { getAuthService, type LoginInput } from './service';
 

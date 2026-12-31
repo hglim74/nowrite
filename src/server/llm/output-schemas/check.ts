@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 검사 출력 스키마(10 5.1 일관성 검사, 5.3 입력 필터 L2).
 import { z } from 'zod';
 

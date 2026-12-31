@@ -1,3 +1,5 @@
+import 'server-only';
+
 // LLM 계층의 공개 진입점(09 12.1). 모듈 import만으로는 SDK 인스턴스를 만들지 않는다(D-302 관례).
 import type { Env } from '@/server/config/env';
 import { logger as appLogger } from '@/server/infra/logger';

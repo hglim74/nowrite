@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 예외 → 공통 에러 응답(08 1.5, 01 7.3). 500에는 내부 메시지·스택을 넣지 않는다.
 import type { ZodError } from 'zod';
 

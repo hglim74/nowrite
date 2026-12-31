@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 앱 버전(12-nfr 7.1 `version`). package.json version + git 짧은 해시를 1회 계산한다(D-264).
 import { execFileSync } from 'node:child_process';
 

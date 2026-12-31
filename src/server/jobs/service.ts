@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 작업 조회·취소 서비스(08 3.7 J-01~J-03, 09 5.5). 라우트는 queue.ts에서 다시 내보낸 함수만 쓴다(01 3.3).
 // 앱 기본 인스턴스는 getJobService()가 처음 부를 때 만든다(D-302). 테스트는 의존을 바꿔 끼운다.
 import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';

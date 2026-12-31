@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 환경 변수 검증(01 9장, 01 7.4-④). import 시 1회 검증하고, 실패하면 변수 이름과 사유만 출력한 뒤 종료 코드 1로 끝낸다.
 import { z } from 'zod';
 

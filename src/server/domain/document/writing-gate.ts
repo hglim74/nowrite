@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 집필 게이트 판정(02 4.1, 03 FR-151). 저장하지 않는 파생 값이고 문서 상태만 본다.
 // DB 조회 래퍼 `isWritingGateOpen(projectId)`는 문서를 읽는 서비스 작업이 만든다(D-611).
 import {

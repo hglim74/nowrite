@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 클라이언트 IP(D-452). Route Handler는 원격 주소를 모르므로 같은 호스트 리버스 프록시(01 8.3)가 붙인 헤더를 쓴다.
 import { isIP } from 'node:net';
 

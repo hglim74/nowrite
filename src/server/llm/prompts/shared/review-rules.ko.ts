@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 심사 공통 규칙(10 2.2). 블록 A_review의 앞부분이고, 장르 관용 요소 목록 머리표부터는 caching.ts가 붙인다.
 export const REVIEW_RULES_KO = `[심사 공통 규칙]
 너는 한국 웹소설 원고의 저작권 위험과 설정 일관성을 점검하는 심사자다. 아래 규칙을 지킨다.

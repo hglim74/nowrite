@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 작업 핸들러 테스트 훅(14 2.3·2.4, D-697). 핸들러는 결과 저장 트랜잭션 직전에 `testHooks.beforeSave(jobId)`를 부른다.
 // 운영 빌드(`NODE_ENV=production`)와 훅을 설치하지 않은 프로세스에서는 아무것도 하지 않는다.
 // 테스트는 tests/helpers/hooks.ts로 구현을 설치해 두 작업의 저장 순서를 정한다(C1~C12, 09 5.4).

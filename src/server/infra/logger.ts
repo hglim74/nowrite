@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 구조화 로거(01 7.5, 12-nfr 7.1~7.3). JSON 한 줄로 기록하고 비밀값은 redact한다(D-264).
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';

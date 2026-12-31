@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 기획 문서 상태 머신(02 2장, 9.3). DB를 모르는 순수 함수이고, 가드에 필요한 사실은 서비스가
 // 트랜잭션 안에서 조회해 `DocumentGuardContext`로 넘긴다(02 1.2-1, D-611·D-613).
 import {

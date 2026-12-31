@@ -1,3 +1,5 @@
+import 'server-only';
+
 // JSON 출력 공통 조각(10 1.4.2). 모든 객체는 strict(additionalProperties: false)이고 optional 필드는 쓰지 않는다(D-140).
 import { z } from 'zod';
 

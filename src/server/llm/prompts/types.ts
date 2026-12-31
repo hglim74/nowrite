@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 프롬프트 템플릿 계약(10 1.2 마지막 항목). 템플릿 모듈은 이 모양을 내보내고 PROMPT_REGISTRY에 등록한다.
 import type { z } from 'zod';
 

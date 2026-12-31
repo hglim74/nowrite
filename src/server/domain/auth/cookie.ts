@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 세션 쿠키(01 5.4). Set-Cookie 문자열을 직접 만들고, Cookie 헤더도 라이브러리 없이 읽는다.
 import { SESSION_TOKEN_PATTERN } from './token';
 

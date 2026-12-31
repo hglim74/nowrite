@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 에러 코드 카탈로그(08 6.1·6.3). 명세 표와 1:1이며 tests/unit/server/errors.test.ts가 스냅샷으로 확인한다.
 // HTTP 코드 message는 08 6.2 기본 문구, 없으면 상태별 기본 문구다. FR별 문구는 도메인이 throw 시 넘긴다(D-266).
 // 작업 오류 코드 message는 09 5.8 사용자 문구다(D-367·D-368).

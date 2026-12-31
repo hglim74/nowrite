@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 고정 블록 A 문자열 출처(09 9.1, D-386, D-582). caching.ts#buildSystemA가 이 값만 읽어 블록을 만든다.
 // 원문은 prompts/shared/*.ko.ts 한 곳에 있고, 여기서는 묶기만 한다. 테스트는 SystemBlockSources를 주입해 바꿀 수 있다.
 // 원문을 바꾸는 커밋은 PROMPT_VERSION을 올린다(09 9.4). 시각·jobId·프로젝트 ID 같은 가변 값은 넣지 않는다(09 9.2-2).

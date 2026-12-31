@@ -1,10 +1,12 @@
+import 'server-only';
+
 // 현대판타지 장르 템플릿(10 8.4). 명세 표를 글자 그대로 옮긴다. 내용을 바꾸면 version 정수를 올린다(10 10.1, D-146).
 import { deepFreeze, type GenreTemplateDef, GenreTemplateSchema } from './types';
 
 export const MODERN_FANTASY: GenreTemplateDef = deepFreeze(
   GenreTemplateSchema.parse({
     id: 'modern_fantasy',
-    version: 'modern_fantasy@1',
+    version: 'modern_fantasy@2',
     label: '현대판타지',
     description:
       '현대 한국 또는 현대 도시를 배경으로 초월적 능력·시스템·회귀가 더해진 장르입니다. 성장 수치가 눈에 보이는 상승감과 현실 사회의 반응이 주된 재미입니다.',

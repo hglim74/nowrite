@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 가짜 LLM 클라이언트(14 3.1~3.2, D-181·D-392). U·I·E 테스트와 LLM_PROVIDER=fake에서 실제 API 대신 쓴다.
 // 응답 선택 순서: ① script()로 등록한 step ② `<fixturesRoot>/<set>/<task>/<key>.json` ③ `<fixturesRoot>/default/<task>/default.json`.
 // 아무것도 없으면 FakeFixtureMissingError를 던진다(조용히 빈 응답을 주지 않는다).

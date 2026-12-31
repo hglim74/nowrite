@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 장르 템플릿 4종과 아크 기본값 계산(10 8장).
 import type { GenreTemplate } from '@/db/schema/enums';
 

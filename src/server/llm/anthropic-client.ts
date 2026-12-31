@@ -1,3 +1,5 @@
+import 'server-only';
+
 // Anthropic Messages API 구현(09 8·10장, 12.1, D-393·D-395). 1회 호출만 하고 재시도는 retry.ts가 감싼다.
 // 모든 호출은 스트리밍으로 보내고 finalMessage()로 받는다(09 10.1). SDK 재시도는 끄고(maxRetries 0) 타임아웃은 호출자 신호로 제어한다.
 import Anthropic, {

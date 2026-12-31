@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 큐 포트(14 2.4, D-180). 등록·제거만 둔다. 테스트는 실패 주입 래퍼(`failingQueue`)나 메모리 구현으로 바꿔 끼운다.
 import { Queue } from 'bullmq';
 

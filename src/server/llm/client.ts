@@ -1,3 +1,5 @@
+import 'server-only';
+
 // LLM 클라이언트 포트(09 12.1, 01 6.2). 모든 LLM 호출은 이 인터페이스를 지난다.
 // 구현은 anthropic-client.ts·fake-client.ts, 재시도·출력 검증·사용량은 retry.ts·structured.ts·usage.ts가 감싼다.
 // 오류: RetryableExternalError | NonRetryableExternalError(01 6.1-4, @/server/errors), cause에 원본 status·type 보존.

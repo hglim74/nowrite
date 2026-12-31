@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 워커 하트비트(12-nfr 8.2, 09 5.9, D-290). 쓰는 쪽(worker)과 읽는 쪽(health)이 같은 키·스키마를 쓴다.
 import { z } from 'zod';
 

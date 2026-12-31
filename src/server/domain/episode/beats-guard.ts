@@ -1,3 +1,5 @@
+import 'server-only';
+
 // `G-BEATS` 순수 판정(02 1.4, 04 FR-210·FR-213, D-660). 비트 승인(TE-06)과 비트 저장(T-403)이 같이 쓴다.
 import type { Beat } from '@/db/schema/json-types';
 import type { GuardFailure } from '@/server/domain/document';

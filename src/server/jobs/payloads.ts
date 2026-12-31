@@ -1,3 +1,5 @@
+import 'server-only';
+
 // 작업 종류별 payload 스키마(09 1.2~1.13, D-692). 등록(createJobRow)과 워커 시작 때 모두 이 스키마로 검증한다.
 // payload에는 원문 텍스트를 넣지 않고 ID와 등록 시 고정값만 넣는다. 직렬화 상한 16KB(09 1.13).
 import { z } from 'zod';

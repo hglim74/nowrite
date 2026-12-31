@@ -1,3 +1,5 @@
+import 'server-only';
+
 // reconciler(01 2.3-2, 09 5.3·5.9, 12 4.2 NFR-304). 워커 프로세스 안에서 60초마다 두 가지를 한다.
 // ① queued인데 Redis에 없는 행을 같은 jobId로 다시 add ② running인데 (타임아웃 + 120초)가 지난 행을 JOB_TIMEOUT으로 끝낸다.
 // 시각은 Clock 값을 SQL 파라미터로 넘긴다(14 1.1-5, D-180). 소유자와 무관한 시스템 스캔이다(D-473).
