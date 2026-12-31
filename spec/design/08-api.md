@@ -38,7 +38,7 @@
 - 상태 변경 메서드(POST/PUT/PATCH/DELETE)는 `Origin` 헤더가 `APP_BASE_URL`의 origin(`new URL(APP_BASE_URL).origin`)과 문자열로 다르면 `403 FORBIDDEN`(CSRF 방어, `withRoute`). `Origin` 헤더가 없거나 `null`이어도 403이고, 세션이 필요 없는 A-01·A-02에도 적용한다(로그인 CSRF 방지). GET·HEAD·OPTIONS는 검사하지 않는다(D-633).
 - 다른 `owner_id`의 리소스와 없는 리소스는 구별하지 않고 `404 *_NOT_FOUND`(`01-architecture` 7.3).
 - 모든 응답 헤더에 `X-Request-Id`(UUIDv7). 에러 본문의 `requestId`와 같다.
-- 응답에는 `Cache-Control: no-store`를 붙인다(원고·설정이 공유 캐시에 남지 않게). 다운로드는 1.8.
+- 응답에는 `Cache-Control: no-store`를 붙인다(원고·설정이 공유 캐시에 남지 않게). 다운로드는 1.8. 핸들러가 직접 정한 값(S-01 `no-cache, no-transform`, C-10 `private, no-store`)은 `withRoute`가 덮어쓰지 않는다(D-704).
 
 ### 1.4 요청 처리 순서(모든 상태 변경 엔드포인트 공통)
 `withRoute` → 도메인 서비스 순서로 아래를 평가하고, **처음 실패한 1개**만 에러로 돌려준다(02 1.3 + 03 1.3-2).
@@ -669,7 +669,7 @@ export const RegenerateBodyBody = z.discriminatedUnion('mode', [
 - **요청 헤더**: `Last-Event-ID`(재연결 시 브라우저가 자동 전송). 수동 재연결용으로 쿼리 `?lastEventId=`도 받는다(헤더 우선).
 - **인증**: 쿠키 세션. 연결 시작 전에 세션·소유자 확인 → 실패면 일반 JSON 에러(401/404)로 응답하고 스트림을 열지 않는다. 보관 프로젝트도 연결 가능(읽기).
 - **응답 헤더**: `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-cache, no-transform`, `Connection: keep-alive`, `X-Accel-Buffering: no`(`01-architecture` 2.3-4).
-- **서버 동작**: 연결 직후 `retry: 3000` 한 줄을 보낸다. 이후 Redis `XREAD BLOCK 15000 STREAMS nowrite:events:{projectId} {lastId | $}`를 반복하고, 블록이 시간 초과되면 `: ping` 주석을 보낸다(15초 keep-alive). 요청 `AbortSignal`이 끊기면 Redis 연결을 닫는다.
+- **서버 동작**: 연결 직후 `retry: 3000` 한 줄을 보낸다. 이후 Redis `XREAD BLOCK 15000 STREAMS nowrite:events:{projectId} {lastId | $}`를 반복하고, 블록이 시간 초과되면 `: ping` 주석을 보낸다(15초 keep-alive). 요청 `AbortSignal`이 끊기면 Redis 연결을 닫는다. `Last-Event-ID`가 없으면 `$` 대신 연결 시점 스트림의 마지막 ID(비었으면 `0-0`)부터 읽어 BLOCK 사이에 들어온 이벤트를 놓치지 않는다(D-704). 구현은 `src/server/events/sse.ts`의 `createSseHandler({ maxConnectionMs, pingMs })`다.
 - **세션 만료 중 연결**: 서버는 연결을 최대 `SESSION_TTL` 또는 30분 중 짧은 시간 유지한 뒤 닫는다. 브라우저 재연결 시 세션을 다시 확인하게 하기 위함이다(D-115).
 
 ### 5.2 프레임 형식
@@ -764,7 +764,7 @@ export const Resync = z.object({ reason: z.enum(['stream_trimmed', 'invalid_last
 
 ### 5.5 재연결·유실 복구 규칙
 1. 브라우저 `EventSource`는 끊기면 `retry`(3초) 뒤 `Last-Event-ID`를 붙여 자동 재연결한다.
-2. 서버는 `Last-Event-ID` 다음 이벤트부터 재생한다. 해당 ID가 스트림의 가장 오래된 ID보다 오래됐으면(MAXLEN ~1000으로 잘림) 첫 프레임으로 `event: resync`(`reason = stream_trimmed`)를 보낸 뒤 `$`부터 이어서 보낸다. ID 형식이 잘못됐으면 `invalid_last_event_id`.
+2. 서버는 `Last-Event-ID` 다음 이벤트부터 재생한다. 해당 ID가 스트림의 가장 오래된 ID보다 오래됐으면(MAXLEN ~1000으로 잘림) 첫 프레임으로 `event: resync`(`reason = stream_trimmed`)를 보낸 뒤 `$`부터 이어서 보낸다. ID 형식이 잘못됐으면 `invalid_last_event_id`, 스트림의 최신 ID보다 앞선 ID(또는 빈 스트림, Redis 초기화)면 `server_restart`. `resync` 프레임의 `id:`는 이어서 보낼 위치(현재 마지막 ID)이고, 클라이언트는 이 값으로 마지막 처리 ID를 다시 맞춘다(D-704).
 3. 클라이언트는 `resync`를 받으면 그 프로젝트의 TanStack Query 키 전체를 무효화해 다시 읽는다.
 4. 클라이언트는 `error` 이벤트가 연속 3회 나면 `GET /api/auth/session`을 호출해 401이면 로그인 화면으로 보내고, 아니면 EventSource를 닫고 지수 백오프(3→6→12→30초 상한)로 새로 연다.
 5. 재연결에 성공하면(`open`) `GET …/jobs?active=true`와 현재 화면 쿼리를 1회 다시 읽는다. 재생된 이벤트와 겹쳐도 결과가 같다(조회는 멱등).
