@@ -59,12 +59,12 @@
 | S8 | `/projects/{projectId}/plan-revisions` | `…/plan-revisions/page.tsx` | 총 회차 조정 이력 | (보조) | R-03 | 〃 |
 | S8-D | `/projects/{projectId}/plan-revisions/{revisionId}` | `…/plan-revisions/[revisionId]/page.tsx` | 조정 전후 비교·검토 | (보조) | R-04 | 〃 |
 | U | `/usage?tab=usage\|ops&from=&to=&range=` | `(app)/usage/page.tsx` | 사용량·운영(5.10) | (보조, 12-nfr 3.6·8.4) | A-05(사용량 탭) / A-06(운영 탭) | 없음 |
-| — | 루트 `/` | `app/page.tsx` | `/projects`로 리다이렉트 | — | — | — |
+| — | 루트 `/` | `app/page.tsx` | `/projects`로 리다이렉트(T-107에서 적용, D-636) | — | — | — |
 
 - `/usage`는 프로젝트에 속하지 않는 전역 화면이다. 상단 내비 "사용량" 링크(S1 머리글·2.3 `ProjectHeader`)로 연다(12-nfr 3.6, D-167).
 - 06 FR-480의 가칭 경로 `/review-log`는 `01-architecture` 트리의 `reviews`로 확정한다(D-150). API 경로(`/api/projects/{id}/review-log/…`)는 08 그대로다.
 - 모달·시트는 별도 라우트를 두지 않고 URL 검색 파라미터로 연다: 프로젝트 설정 `?panel=settings`, 총 회차 조정 요청 `?planRevision=new&newTotal=`, diff `?compare=<leftVersionId>,<rightVersionId>`. 새로 고침·뒤로 가기에서 같은 모달이 다시 열린다.
-- 세션이 없으면 `(app)/layout.tsx`의 `requireOwner`가 `/login?next=<원래 경로>`로 리다이렉트한다(`01-architecture` 4장).
+- 세션이 없으면 `(app)/layout.tsx`의 `requireOwner`가 `/login?next=<원래 경로>`로 리다이렉트한다(`01-architecture` 4장·5.4). 원래 경로는 `pathname + search`를 `encodeURIComponent`한 값이다(예: `/projects?a=1` → `next=%2Fprojects%3Fa%3D1`, D-642).
 - 없는 프로젝트·회차·보고서·조정은 서버 컴포넌트가 `notFound()`를 호출해 `not-found.tsx`(4.3)를 보여 준다.
 
 ### 2.2 화면 이동 흐름
@@ -197,7 +197,7 @@ flowchart LR
 │               [로그인]                  │
 └─────────────────────────────────────────┘
 ```
-- 컴포넌트: `LoginForm`(`components/auth/login-form.tsx`). API: A-01. 성공 시 `next`(같은 출처 경로만 허용, 아니면 `/projects`)로 이동.
+- 컴포넌트: `LoginForm`(`components/auth/login-form.tsx`). API: A-01. 성공 시 `next`(같은 출처 경로만 허용, 아니면 `/projects`)로 이동. 허용 판정은 `src/lib/auth/next-path.ts` `safeNextPath`가 맡는다: `/`로 시작하고 `//`·스킴·역슬래시·제어 문자가 없어야 하며, `/login`·`/login/…`은 루프 방지로 `/projects`로 바꾼다(D-638·D-643).
 - 화면 상태: 로딩 — 버튼 스피너 / 빈 — 해당 없음 / 오류 — 401 `INVALID_CREDENTIALS` 문구, 429 "로그인 시도가 너무 많습니다. {mm:ss} 후 다시 시도하세요"(`details.retryAfterSec` 카운트다운, 그동안 버튼 비활성) / 권한 — 이미 로그인됨(A-03 200)이면 `/projects`로 리다이렉트.
 
 ### 5.1 ① 프로젝트 목록 `/projects`

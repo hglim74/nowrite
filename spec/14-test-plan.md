@@ -260,9 +260,9 @@ CI에서 검증할 수 없는 "LLM이 실제로 잘 분류·생성하는가"를 
 ### 5.1 API 계약·가드 에러 코드(08 8.4)
 - **행 × 가드 실패 조건**: 08 4장 엔드포인트 표의 각 행마다 성공 1개 + 그 엔드포인트가 낼 수 있는 가드 실패 코드마다 1개. 파일은 모듈별(`tests/integration/api/<module>.contract.test.ts`), 이름 예: `D-10 TD-11 warn 사유 9자 → 422 WARN_REASON_REQUIRED`.
 - **공통 응답 형식**: 모든 에러 응답이 `{ error: { code, message, details? } }`이고 `message`가 한국어·비어 있지 않음(DoD-11). 에러 코드별로 HTTP 상태가 `codes.ts` 정의와 일치.
-- **인증·권한**: 라우트 목록을 `src/app/api/**/route.ts`에서 자동 수집해 세션 없이 호출 → `/api/auth/login`·`/api/auth/logout`·`/api/health` 외 전부 401(NFR-401, D-450). 사용자 2명 시드에서 다른 소유자 리소스 → 404(NFR-409).
+- **인증·권한**: 라우트 목록을 `src/app/api/**/route.ts`에서 자동 수집해 세션 없이 호출 → `/api/auth/login`·`/api/auth/logout`·`/api/health` 외 전부 401(NFR-401, D-450, `auth-boundary.contract.test.ts`). 페이지(`src/app/**/page.tsx`)의 무세션 → `/login` 리다이렉트는 `requireOwner`·proxy가 실서버에서만 돌기 때문에 E2E `tests/e2e/auth-boundary.spec.ts`가 같은 수집 규칙(`tests/helpers/route-list.ts`)으로 확인한다(D-635). 사용자 2명 시드에서 다른 소유자 리소스 → 404(NFR-409).
 - **입력 검증**: 엔드포인트마다 알 수 없는 필드·최대 길이 초과·타입 오류 각 1개 → 400 `VALIDATION_ERROR`, 본문 1MiB 초과 → 413(D-172), 퍼징 50케이스(NFR-405, `fast-check` 시드 고정).
-- **보안 헤더·CSRF**: Origin 불일치 상태 변경 403, CSP·`frame-ancestors 'none'`·`nosniff`·`Referrer-Policy` 존재(NFR-406).
+- **보안 헤더·CSRF**: Origin 불일치·누락 상태 변경 403(NFR-406, D-633). 헤더(CSP nonce·`frame-ancestors 'none'`·`nosniff`·`Referrer-Policy`·`Permissions-Policy`·운영 HSTS)는 `next.config.ts` `headers()`·proxy가 실서버에서만 붙이므로 존재·스크립트 nonce 일치·CSP 위반 0건은 E2E `tests/e2e/security-headers.spec.ts`, 값 조합은 U `tests/unit/server/http/security-headers.test.ts`·`tests/unit/app/proxy.test.ts`로 확인한다(D-637).
 - **멱등성**: `Idempotency-Key` 같은 요청 2회(완료 후 → 첫 응답 재사용, 처리 중 → 409 `IDEMPOTENCY_IN_PROGRESS`), 같은 키 다른 본문 → 422(D-108).
 - **낙관적 잠금**: `baseVersionId`·`reportId`·`baseSettingsRev` 불일치 → 409 `VERSION_CONFLICT`(D-109).
 - **로그인 제한**: 같은 IP 5회 실패 후 6번째 429(NFR-403).
@@ -326,7 +326,7 @@ CI에서 검증할 수 없는 "LLM이 실제로 잘 분류·생성하는가"를 
 | NFR-207 | I 가짜 사용량 주입(80%·100%) → 배너 API 값·알림 1회, 작업 등록 202 유지(D-168) |
 | NFR-301 | I 5.3 재시도 정책 |
 | NFR-303·304·305 | I 5.3 카오스 |
-| NFR-401·403·405·406·409 | I 5.1 |
+| NFR-401·403·405·406·409 | I 5.1(NFR-401 페이지 경계·NFR-406 헤더 존재는 E `auth-boundary.spec.ts`·`security-headers.spec.ts`, D-635·D-637) |
 | NFR-402 | U argon2id 파라미터 + I `users`·`sessions` 행에 평문 0 |
 | NFR-404 | CI `gitleaks` + 빌드 번들 검사(`.next/static`에서 `sk-ant-` 패턴 0) + I 로그 센티널(가짜 키 문자열이 로그·응답·DB에 0) |
 | NFR-408 | CI `pnpm audit --prod --audit-level high` |
@@ -358,7 +358,7 @@ CI에서 검증할 수 없는 "LLM이 실제로 잘 분류·생성하는가"를 
 ## 7. E2E 시나리오(E)
 
 ### 7.1 실행 구성
-- `playwright.config.ts`: `webServer` 2개(`pnpm start --port 3100`, 준비 확인 `url`은 DB를 쓰지 않는 `/`; `pnpm start:worker`, 준비 확인 `wait.stdout`의 `worker.started` 로그), 두 서버 환경 `NODE_ENV=production`, `LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`, `PLAGIARISM_PROVIDER=none`, `FAKE_LLM_FIXTURE_SET=e2e-main`(T-201 이후), 전용 DB `nowrite_e2e`(globalSetup에서 템플릿 복제), Redis는 같은 서버의 DB 14번(개발 하트비트 키와 분리), `workers: 1`(단일 소유자·순차 집필 시나리오라 병렬 이득이 작음), `retries: 1`(9.2 flaky 규칙), `trace: 'retain-on-failure'`. `pnpm start`가 빌드 결과를 쓰므로 `pnpm build`가 선행되어야 한다(9.3 순서 9→10). webServer가 globalSetup보다 먼저 뜨므로 공급자 검사(`assertFakeProviders`)는 설정 파일 맨 위에서 하고, `/api/health`의 `worker: "ok"`는 스펙이 `expect.poll`로 기다린다(D-306·D-312).
+- `playwright.config.ts`: `webServer` 2개(`pnpm start --port 3100`, 준비 확인 `url`은 DB를 쓰지 않는 `/`(T-107 이후 쿠키 없는 `/` → `/projects` → `/login` 리다이렉트도 DB를 조회하지 않는다, D-638); `pnpm start:worker`, 준비 확인 `wait.stdout`의 `worker.started` 로그), 두 서버 환경 `NODE_ENV=production`, `LLM_PROVIDER=fake`, `WEB_SEARCH_PROVIDER=fake`, `EMBEDDING_PROVIDER=fake`, `PLAGIARISM_PROVIDER=none`, `FAKE_LLM_FIXTURE_SET=e2e-main`(T-201 이후), 전용 DB `nowrite_e2e`(globalSetup에서 템플릿 복제), Redis는 같은 서버의 DB 14번(개발 하트비트 키와 분리), `workers: 1`(단일 소유자·순차 집필 시나리오라 병렬 이득이 작음), `retries: 1`(9.2 flaky 규칙), `trace: 'retain-on-failure'`. `pnpm start`가 빌드 결과를 쓰므로 `pnpm build`가 선행되어야 한다(9.3 순서 9→10). webServer가 globalSetup보다 먼저 뜨므로 공급자 검사(`assertFakeProviders`)는 설정 파일 맨 위에서 하고, `/api/health`의 `worker: "ok"`는 스펙이 `expect.poll`로 기다린다(D-306·D-312).
 - 테스트 프로세스에는 `tests/e2e/fixtures.ts`의 auto fixture로 network-guard `localhost-only`를 건다. E2E 스펙은 `@playwright/test` 대신 이 파일의 `test`·`expect`를 import한다.
 - 시드: Playwright 테스트 코드가 `tests/helpers/factories.ts`를 직접 import해 DB에 상태를 만든다. **테스트 전용 HTTP 엔드포인트는 만들지 않는다**(운영 빌드 노출 위험 제거).
 - fake LLM 응답 선택(3.1)은 워커 프로세스 안에서 일어나므로, E2E는 스크립트 대신 `e2e-main` 세트의 키 규칙으로 결과를 정한다. 예: `copyright/episode:4/plot_similarity.json` = 비관용 일치 2개 → 4화 `warn`.
@@ -385,6 +385,9 @@ CI에서 검증할 수 없는 "LLM이 실제로 잘 분류·생성하는가"를 
 ### 7.3 그 밖의 E2E 파일
 | 파일 | 시나리오 |
 |---|---|
+| `auth-boundary.spec.ts` | `src/app/**/page.tsx` 수집 → 허용 목록(`/login`) 외 무세션 요청이 3xx를 거쳐 `/login` 도착, `/projects` → `/login?next=%2Fprojects`(NFR-401, D-635) |
+| `login.spec.ts` | 틀린 비밀번호 `INVALID_CREDENTIALS` 문구, 성공 → `next`·`/projects`, 로그인 상태 `/login` → `/projects`, `next=//evil.com` 거부, 5회 실패 후 429 카운트다운·버튼 비활성(11 5.0, A-01, D-645) |
+| `security-headers.spec.ts` | 페이지·`/api/health` 응답 보안 헤더, `<script>` nonce = 응답 CSP nonce, 콘솔 CSP 위반 0건·로그인 폼 하이드레이션(NFR-406, D-637·D-646) |
 | `wizard.spec.ts` | 키워드 0개 "다음" 비활성(GWT-101-1), 입력 필터 경고 확인 모달(GWT-412-1), 임시 저장 복원 |
 | `project-list.spec.ts` | 탭·정렬(GWT-104-1), 보관·해제 |
 | `document-board.spec.ts` | 버튼 문구·비활성 이유(GWT-150-1·152-1), stale 카드 "무엇이 바뀌었나"(GWT-141-1·373-1), 다른 탭 저장 충돌 안내(EC-DOC-07 화면) |

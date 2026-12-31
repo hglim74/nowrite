@@ -35,7 +35,7 @@
 
 ### 1.3 인증·보안
 - 단일 소유자 세션 쿠키 `nowrite_session`(`01-architecture` 5.4). `POST /api/auth/login`, `POST /api/auth/logout`(세션이 없어도 204, A-02), `GET /api/health` 외 모든 엔드포인트는 세션 필수 → 없거나 만료면 `401 UNAUTHENTICATED`.
-- 상태 변경 메서드(POST/PUT/PATCH/DELETE)는 `Origin` 헤더가 `APP_BASE_URL`과 다르면 `403 FORBIDDEN`(CSRF 방어, `withRoute`).
+- 상태 변경 메서드(POST/PUT/PATCH/DELETE)는 `Origin` 헤더가 `APP_BASE_URL`의 origin(`new URL(APP_BASE_URL).origin`)과 문자열로 다르면 `403 FORBIDDEN`(CSRF 방어, `withRoute`). `Origin` 헤더가 없거나 `null`이어도 403이고, 세션이 필요 없는 A-01·A-02에도 적용한다(로그인 CSRF 방지). GET·HEAD·OPTIONS는 검사하지 않는다(D-633).
 - 다른 `owner_id`의 리소스와 없는 리소스는 구별하지 않고 `404 *_NOT_FOUND`(`01-architecture` 7.3).
 - 모든 응답 헤더에 `X-Request-Id`(UUIDv7). 에러 본문의 `requestId`와 같다.
 - 응답에는 `Cache-Control: no-store`를 붙인다(원고·설정이 공유 캐시에 남지 않게). 다운로드는 1.8.
@@ -53,6 +53,7 @@
 | 5 | 전이 표의 가드를 적힌 순서대로 | 각 가드의 에러(4장 표) |
 | 6 | 상태 갱신·부수효과 기록 → 커밋 → 큐 등록 → SSE `entity.updated` 발행 | — |
 
+- 순서 0의 본문 크기 검사: `Content-Length`가 숫자이고 1MiB를 넘으면 본문을 읽지 않고 413, body 스키마가 있으면 본문 스트림을 누적해 읽다가 1MiB를 넘는 순간 읽기를 취소하고 413이다. 크기 검사는 params·query zod보다 먼저다("잘못된 params + 대용량 본문"은 413). 빈 본문·잘못된 UTF-8·JSON 파싱 실패는 400 `VALIDATION_ERROR`(D-634·D-641).
 - 회차 조정 승인(TP-03)은 05 FR-331의 순서(`G-NO-EPISODE-JOB` → ④⑤ 활성 작업 → 상태 → …)를 따른다. 3·4단계 순서가 같으므로 위 표와 모순되지 않는다.
 - 400 검증은 트랜잭션 전에 끝난다. 따라서 "없는 프로젝트 + 잘못된 본문"은 400이 먼저다. 이는 02 1.3의 "대상 존재 확인 → …" 순서가 **가드** 순서이고, 형식 검증은 가드 이전 단계(`withRoute`)라는 01 5.1 규칙을 따른 것이다.
 
