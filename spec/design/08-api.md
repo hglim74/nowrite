@@ -319,13 +319,13 @@ export const Project = z.object({
 **P-04 `PATCH /api/projects/{projectId}`** (FR-106, FR-107)
 - 요청: `CreateProjectBody`의 모든 필드를 `.partial()`, 최소 1개 필드. `baseSettingsRev?: int`(보내면 현재 `settingsRev`와 다를 때 409 `VERSION_CONFLICT`).
 - 처리: ① 입력 필드(`genreTemplate`·`keywords`·`forbiddenElements`·`ideaMemo`)가 실제로 바뀌면 `settingsRev + 1`, ①이 `approved`면 TD-14, 커밋 후 `input_filter` 재등록. ② `totalEpisodes`는 FR-107 조건에서만.
-- 응답 200: `{ project, staleDocuments: DocumentType[], inputFilterJobId: uuid | null, episodeRows: { added: {from,to} | null, deleted: {from,to} | null } }`
+- 응답 200: `{ project, changed: boolean, staleDocuments: DocumentType[], inputFilterJobId: uuid | null, episodeRows: { added: {from,to} | null, deleted: {from,to} | null } }`. 실제로 바뀐 필드가 없으면 `changed: false`(D-53, D-711).
 - 에러: 400 `VALIDATION_ERROR`, 404 `PROJECT_NOT_FOUND`, 409 `PROJECT_ARCHIVED`, 409 `VERSION_CONFLICT`, 422 `TOTAL_EPISODES_CHANGE_NOT_ALLOWED`(④⑤ 중 버전 있음 또는 ④⑤ 활성 작업)
 - 가드 대응: `totalEpisodes` 변경 = FR-107 허용 조건 → 422 `TOTAL_EPISODES_CHANGE_NOT_ALLOWED`. TD-14는 시스템 전이라 사용자 가드 없음.
 
-**P-05 `POST …/archive`** — 본문 없음. 가드: 활성 작업 없음 ∧ `generating` 조정 없음 → 409 `PROJECT_HAS_ACTIVE_JOBS`(`details.jobs = [{ id, type }]`). 이미 보관됨 → 200(변화 없음, `changed: false`). 응답 `{ project }`.
+**P-05 `POST …/archive`** — 본문 없음. 가드: 활성 작업 없음 ∧ `generating` 조정 없음 → 409 `PROJECT_HAS_ACTIVE_JOBS`(`details.jobs = [{ id, type }]`). 이미 보관됨 → 200(변화 없음, `changed: false`). 응답 `{ project, changed }`.
 
-**P-06 `POST …/unarchive`** — 본문 없음. 응답 `{ project }`. 보관 아님 → 200 `changed: false`. 1.4의 2단계(보관 확인)를 적용하지 않는 유일한 상태 변경.
+**P-06 `POST …/unarchive`** — 본문 없음. 응답 `{ project, changed }`. 보관 아님 → 200 `changed: false`. 1.4의 2단계(보관 확인)를 적용하지 않는 유일한 상태 변경.
 
 **P-07 / P-08 `POST …/input-filter/preview`** (FR-411 L1, 동기·LLM 없음)
 - 요청: `z.strictObject({ text: z.string().max(4000) })`
