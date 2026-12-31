@@ -1,9 +1,11 @@
 // 프롬프트 캐시 무효화 조건(14 6장, 09 9.3). 캐시 적중은 fake로 잴 수 없으므로 요청 형태(블록 바이트·cache 표지·effort)를 비교한다.
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildDocBundle, buildSystemA, type GenreConventions } from '@/server/llm/caching';
+import { buildDocBundle, buildSystemA } from '@/server/llm/caching';
 import type { LlmContentBlock, LlmResult } from '@/server/llm/client';
 import type { FakeLlmCall } from '@/server/llm/fake-client';
+import { ROMANCE_FANTASY as ROMANCE } from '@/server/llm/genre-templates/romance-fantasy';
+import { WUXIA } from '@/server/llm/genre-templates/wuxia';
 import type * as SystemBlockSourcesModule from '@/server/llm/system-block-sources';
 import { UsageAccumulator } from '@/server/llm/usage';
 
@@ -21,17 +23,6 @@ const WORLD_V2 = {
   versionNo: 2,
   content: '섬이 사라지고 돌아오는 바다',
 } as const;
-
-const ROMANCE: GenreConventions = {
-  template: 'romance_fantasy',
-  version: 'g1',
-  conventions: [{ code: 'contract_marriage', label: '계약 결혼' }],
-};
-const WUXIA: GenreConventions = {
-  template: 'wuxia',
-  version: 'g1',
-  conventions: [{ code: 'secret_manual', label: '비급' }],
-};
 
 // 요청 형태 비교용 직렬화: 블록 텍스트와 cache 표지
 const shape = (call: FakeLlmCall) =>

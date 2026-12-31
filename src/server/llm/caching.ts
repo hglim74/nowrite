@@ -1,8 +1,10 @@
 // 프롬프트 캐시 블록 구성(09 9.1~9.3, D-123, D-386). 블록 A·B 문자열은 이 모듈의 함수만 만든다(09 9.2-1).
 // 블록 안에는 시각·jobId·프로젝트 ID·사용자 지시문·회차 번호를 넣지 않는다(09 9.2-2). 입력 타입이 그런 필드를 받지 않는다.
-import { DOCUMENT_TYPES, type DocumentType, type GenreTemplate } from '@/db/schema/enums';
+import { DOCUMENT_TYPES, type DocumentType } from '@/db/schema/enums';
 
 import type { CacheTtl, LlmContentBlock } from './client';
+import type { GenreTemplateDef } from './genre-templates/types';
+import { PromptTemplateError, renderTemplate } from './prompts/render';
 import { DEFAULT_SYSTEM_BLOCK_SOURCES, type SystemBlockSources } from './system-block-sources';
 
 // API 규칙상 요청당 명시 중단점은 4개지만 이 설계는 system에 최대 2개만 쓴다(09 9.1).
@@ -27,11 +29,28 @@ export function stableStringify(value: unknown): string {
 
 export type SystemBlockKind = 'generation' | 'review' | 'light';
 
-// 블록 A_review에 붙는 장르 관용 요소 목록. 원문과 버전은 T-202의 장르 템플릿이 넘긴다(09 9.3 `genreTemplateVersion`).
-export interface GenreConventions {
-  template: GenreTemplate;
-  version: string;
-  conventions: readonly unknown[];
+// 블록 A_review에 붙는 장르 관용 요소 목록의 입력. 장르 템플릿 객체(10 8장)를 그대로 넘긴다(D-583).
+export type ReviewGenreTemplate = Pick<
+  GenreTemplateDef,
+  'id' | 'label' | 'version' | 'conventionalElements'
+>;
+
+// 10 2.2 장르 관용 요소 머리표. 버전은 `wuxia@1`의 정수부만 쓴다(D-583).
+const GENRE_CONVENTIONS_TEMPLATE =
+  '[장르 관용 요소 · {{genreLabel}}@{{genreTemplateVersion}}]\n{{conventionalElements}}';
+
+function renderGenreConventions(template: ReviewGenreTemplate): string {
+  const match = /^[a-z_]+@(\d+)$/.exec(template.version);
+  if (!match?.[1]) {
+    throw new PromptTemplateError(`장르 템플릿 버전 형식이 아닙니다: ${template.version}`);
+  }
+  return renderTemplate(GENRE_CONVENTIONS_TEMPLATE, {
+    genreLabel: template.label,
+    genreTemplateVersion: match[1],
+    conventionalElements: template.conventionalElements
+      .map((element) => `- ${element.name}: ${element.description}`)
+      .join('\n'),
+  });
 }
 
 export interface BuildSystemAOptions {
@@ -44,7 +63,7 @@ export interface BuildSystemAOptions {
 // genreTemplate은 review에서만 쓰고 다른 kind에서는 무시한다.
 export function buildSystemA(
   kind: SystemBlockKind,
-  genreTemplate?: GenreConventions,
+  genreTemplate?: ReviewGenreTemplate,
   options: BuildSystemAOptions = {},
 ): LlmContentBlock {
   const sources = options.sources ?? DEFAULT_SYSTEM_BLOCK_SOURCES;
@@ -57,9 +76,7 @@ export function buildSystemA(
     case 'review': {
       const parts = [sources.reviewRules];
       if (genreTemplate) {
-        parts.push(
-          `장르 관용 요소(${genreTemplate.template}@${genreTemplate.version})\n${stableStringify(genreTemplate.conventions)}`,
-        );
+        parts.push(renderGenreConventions(genreTemplate));
       }
       return { text: parts.join(BLOCK_SEPARATOR), cache: '5m' };
     }
