@@ -106,6 +106,22 @@ describe('withRoute(08 1.3·1.5, D-262)', () => {
     expect(await response.json()).toEqual({ ok: '한글' });
   });
 
+  it('S-01 D-704 핸들러가 정한 Cache-Control(SSE no-cache, no-transform)은 덮어쓰지 않는다', async () => {
+    const { withRoute } = setup();
+    const handler = withRoute({ route: '/api/sse', auth: 'none' }, () =>
+      Promise.resolve(
+        new Response('retry: 3000\n\n', {
+          headers: { 'Cache-Control': 'no-cache, no-transform' },
+        }),
+      ),
+    );
+
+    const response = await handler(new Request('http://localhost/api/sse'), ctx());
+
+    expect(response.headers.get('Cache-Control')).toBe('no-cache, no-transform');
+    expect(response.headers.get('X-Request-Id')).toMatch(UUID_V7);
+  });
+
   it('VALIDATION_ERROR body zod 실패 → 400 details.fields', async () => {
     const { withRoute } = setup();
     const handler = withRoute(

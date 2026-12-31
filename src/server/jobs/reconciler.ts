@@ -23,6 +23,7 @@ import {
 import type { QueuePort } from './queue-port';
 import {
   type JobRecoveries,
+  publishJobFailed,
   type PublishJobEvent,
   type RecoveredRef,
   resolveJobTarget,
@@ -191,12 +192,10 @@ async function afterTimeout(
   );
   try {
     const target = await resolveJobTarget(db, row.ownerId, row);
-    await publish(
-      row.projectId,
-      'job.failed',
+    await publishJobFailed(
+      publish,
       {
-        jobId: row.id,
-        jobType: row.type,
+        row,
         target,
         status: 'failed',
         error: { code: error.code, message: error.message },

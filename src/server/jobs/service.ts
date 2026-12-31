@@ -18,7 +18,8 @@ import type { DocumentType, JobStatus, JobType } from '@/db/schema/enums';
 import type { JobError, JobProgress, JobResult, JobUsage } from '@/db/schema/json-types';
 import { ConflictError, NotFoundError } from '@/server/errors';
 import { formatJobErrorMessage } from '@/server/errors/codes';
-import { publishEvent } from '@/server/infra/events';
+import { createProjectEventPublisher, type PublishProjectEvent } from '@/server/events/publisher';
+import type { EntityType } from '@/server/events/schemas';
 import { type Logger, logger as defaultLogger } from '@/server/infra/logger';
 import { type Clock, systemClock } from '@/server/lib/clock';
 
@@ -63,10 +64,16 @@ export interface JobList {
   nextCursor: string | null;
 }
 
-// 02 8장 복구 전이 결과(08 5.3 JobFailed.recovered).
+// 02 8장 복구 전이 결과. `entityType`·`status`는 JobFailed.recovered로, 전체는 그보다 먼저 내는
+// entity.updated(08 5.3 "복구 전이가 있으면 entity.updated를 먼저 발행")로 나간다(D-703).
 export interface RecoveredRef {
-  entityType: string;
+  entityType: EntityType;
+  entityId: string;
   status: string;
+  prevStatus?: string;
+  transition?: string;
+  docType?: DocumentType;
+  episodeNumber?: number;
 }
 
 // 02 8장 복구 전이. queued 취소(09 5.5)와 reconciler 타임아웃(09 5.3)이 같은 훅을 쓴다.
@@ -74,12 +81,7 @@ export interface RecoveredRef {
 export type JobRecovery = (tx: Tx, job: JobRow) => Promise<RecoveredRef | null>;
 export type JobRecoveries = Partial<Record<JobType, JobRecovery>>;
 
-export type PublishJobEvent = (
-  projectId: string,
-  type: string,
-  data: unknown,
-  now: Date,
-) => Promise<unknown>;
+export type PublishJobEvent = PublishProjectEvent;
 
 export interface JobServiceDeps {
   db: Db;
@@ -207,6 +209,45 @@ export async function resolveJobTarget(
 
 async function summarize(db: DbOrTx, ownerId: string, row: JobRow): Promise<JobSummary> {
   return toSummary(row, await resolveJobTarget(db, ownerId, row));
+}
+
+export interface JobFailedEvent {
+  row: JobRow;
+  target: TargetRef;
+  status: 'failed' | 'canceled';
+  error: { code: string; message: string };
+  recovered: RecoveredRef | null;
+}
+
+// 복구 전이 entity.updated → job.failed 순서로 발행한다(08 5.3). 발행 실패는 호출자가 warn으로 남긴다.
+export async function publishJobFailed(
+  publish: PublishJobEvent,
+  { row, target, status, error, recovered }: JobFailedEvent,
+  now: Date,
+): Promise<void> {
+  if (recovered !== null) {
+    const { entityType, entityId, status: next, ...rest } = recovered;
+    await publish(
+      row.projectId,
+      'entity.updated',
+      { entityType, entityId, status: next, ...rest, cause: { kind: 'job', jobId: row.id } },
+      now,
+    );
+  }
+  await publish(
+    row.projectId,
+    'job.failed',
+    {
+      jobId: row.id,
+      jobType: row.type,
+      target,
+      status,
+      error,
+      recovered:
+        recovered === null ? null : { entityType: recovered.entityType, status: recovered.status },
+    },
+    now,
+  );
 }
 
 // 회차 자동 검사 짝(J5 ∥ J6, 09 3.3·5.5). 하나를 취소하면 짝도 취소한다.
@@ -345,12 +386,10 @@ export function createJobService({
         'job canceled',
       );
       try {
-        await publish(
-          row.projectId,
-          'job.failed',
+        await publishJobFailed(
+          publish,
           {
-            jobId: row.id,
-            jobType: row.type,
+            row,
             target,
             status: 'canceled',
             error: { code: error.code, message: error.message },
@@ -378,7 +417,7 @@ export function getJobService(): JobService {
     db: getDb(),
     queue: getQueuePort(),
     clock: systemClock,
-    publish: (projectId, type, data, now) => publishEvent(projectId, type, data, { now }),
+    publish: createProjectEventPublisher(),
     logger: defaultLogger,
   });
   return globalForJobs.__nowriteJobService;
