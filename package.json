@@ -26,6 +26,7 @@
     "db:seed": "tsx scripts/seed-dev.ts",
     "owner:create": "tsx scripts/create-owner.ts",
     "owner:reset-password": "tsx scripts/reset-password.ts",
+    "check:prompt-version": "tsx scripts/check-prompt-version.ts",
     "prepare": "husky"
   },
   "dependencies": {
