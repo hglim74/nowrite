@@ -161,10 +161,10 @@ describe('T-101 DoD-11 에러 코드 ↔ 08 6.1·6.3 명세 표', () => {
     expect(Object.keys(JOB_ERROR_CODES)).toEqual(spec);
   });
 
-  // 본문의 "22개"는 PLAN_REVISION_NOT_LATEST(D-78) 추가 전 수치이고 표는 23행이다(D-381).
+  // 본문의 "22개"는 PLAN_REVISION_NOT_LATEST(D-78)·EPISODE_VERSION_INCOMPATIBLE(D-659) 추가 전 수치이고 표는 24행이다(D-381, D-674).
   it('T-101 DoD-11 02 9.2 표의 코드 전부가 ERROR_CODES에 같은 HTTP 상태로 있다', () => {
     const spec = readCodeStatusRows('spec/02-state-machines.md', '### 9.2');
-    expect(spec).toHaveLength(23);
+    expect(spec).toHaveLength(24);
     const statusByCode = new Map(Object.entries(ERROR_CODES).map(([c, { status }]) => [c, status]));
     for (const [code, status] of spec) {
       expect(statusByCode.get(code), code).toBe(status);

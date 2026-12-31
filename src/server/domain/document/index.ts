@@ -19,6 +19,8 @@ export {
 } from './dependencies';
 export {
   initialDocumentStates,
+  MAX_REASON_CHARS,
+  MIN_WARN_REASON_CHARS,
   transitionDocument,
   type DocumentEffect,
   type DocumentEvent,

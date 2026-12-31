@@ -181,7 +181,7 @@ CI에서 검증할 수 없는 "LLM이 실제로 잘 분류·생성하는가"를 
 | 대상 | 파일 | 방식 | 합격 기준 |
 |---|---|---|---|
 | `transitionDocument`(TD-00~TD-15) | `tests/unit/document/state-machine.test.ts` | 02 2.3 전이 표를 테이블 데이터로 옮겨 `it.each`. 각 행: 허용 이벤트 → `next`·`effects` 일치, 각 가드 실패 조건 → `GuardFailure.code` 일치 | 전이 표의 모든 행 × 모든 가드 실패 조건 1개 이상. 정의되지 않은 (상태, 이벤트) 조합 전부 → `DOCUMENT_INVALID_TRANSITION`(조합 전수 생성) |
-| `transitionEpisode`(TE-00~TE-20, 02 5.2 표에 정의된 행 전부) | `tests/unit/episode/state-machine.test.ts` | 같음 | 같음 + `locked`에서 모든 쓰기 이벤트 → `EPISODE_INVALID_TRANSITION` |
+| `transitionEpisode`(TE-00~TE-20, 02 5.2 표에 정의된 행 전부) | `tests/unit/episode/state-machine.test.ts` | 같음 | 같음 + `locked`·`discarded`에서 모든 이벤트 → `EPISODE_INVALID_TRANSITION`(활성 작업이 있어도 `G-NOJOB`보다 먼저, 02 1.3 예외) |
 | `transitionPlanRevision`(TP-00~TP-05) | `tests/unit/plan-revision/state-machine.test.ts` | 같음 + 05 FR-331 보완 가드 ⑥·TP-05 최신 조정 조건 | 같음 |
 | 가드 평가 순서 | `tests/unit/approval/guard-order.test.ts` | 여러 가드가 동시에 실패하는 입력 → 첫 실패 코드가 02 1.3 순서(활성 작업 → 상태 → 전이 가드)와 같음 | 11-ui-screens 비활성 이유 표의 다중 조건 행 전부 |
 - 테스트 이름에 전이 ID와 에러 코드를 넣는다(02 9.3 예시 형식). 9.3의 전이·에러 코드 커버리지 리포트가 이 이름을 읽는다.
