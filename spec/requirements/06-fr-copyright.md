@@ -416,6 +416,7 @@
 | R-QT-5 | `kind ∈ {dialogue, prose}` ∧ W ≤ L < B | `warn` |
 | R-QT-6 | `kind ∈ {dialogue, prose}` ∧ L < W ∧ `sourceWork ≠ null` | `pass`(note) — 짧은 유명 대사의 패러디는 경고하지 않음 |
 
+  - 어떤 규칙에도 맞지 않는 인용(가사·시 L < 10 ∧ `lineCount = 0`, 대사·산문 L < W ∧ `sourceWork = null`)은 `rule = null`인 `pass`(note)다(D-742).
   - 가사·시를 더 엄격하게 보는 이유: 짧아도 하나의 저작물 단위로 보호되는 경우가 많고, 노래 가사 인용은 국내 분쟁 사례가 잦다(D-90). 예: 본문에 유명 가요 후렴 1행을 그대로 넣음 → `block`. 노래 제목과 가수명만 언급 → `pass`(R-QT-1).
 - **항목 판정**: 인용 판정 중 가장 심한 것. 인용 0건이면 `pass`.
 - **출력 형식**: `CopyrightFinding`(`itemCode = quotation`) `details = { kind, sourceWork, creator, verbatim, lineCount, normalizedLength, creatorDeathYear, rule: "R-QT-n", reason }`.
@@ -444,6 +445,7 @@
 | R-TP-7 | 상표 | `usage = in_world_name` | `warn` |
 | R-TP-8 | 상표 | `usage ∈ {background, mention, character}` | `pass`(note) |
 
+  - 실존 인물에 상표용 코드가 붙으면 근현대 인물의 `product_defect`는 `negative`(R-TP-3), `in_world_name`은 `character`(R-TP-4)로 본다. 역사 인물은 `negative`만 R-TP-1이다(D-742).
   - 예: "주인공이 [실존 생존 배우]를 살해 용의자로 지목" → `block`. "[실존 아이돌]이 주인공과 대화" → `warn`. "편의점에서 [실제 음료 상표]를 샀다" → `pass`. "작중 악덕 기업 이름이 [실제 대기업명]" → `warn`. "[실제 자동차 상표] 브레이크 결함으로 사고" → `block`.
 - **항목 판정**: 건별 판정 중 가장 심한 것. 0건이면 `pass`.
 - **출력 형식**: `CopyrightFinding`(`itemCode = trademark_person`) `details = { entityType, name, usage, livingStatus, deathYear, rule: "R-TP-n", reason }`.

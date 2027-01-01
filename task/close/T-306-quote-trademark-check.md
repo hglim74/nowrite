@@ -20,8 +20,8 @@ branch: feat/T-306-quote-trademark-check
   - 운영 레지스트리 등록·fake 제거는 T-307
 
 ## 완료 조건
-- [ ] CF-QT-*·CF-TP-* 전부 통과(가사 1행 → `block`, 실존 인물 범죄 묘사 → `block`)
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] CF-QT-*·CF-TP-* 전부 통과(가사 1행 → `block`, 실존 인물 범죄 묘사 → `block`)
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.3 T-306, 4.4 P-5, 7.1 L-4~L-6
@@ -31,4 +31,5 @@ branch: feat/T-306-quote-trademark-check
 - decisions.md D-90
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-02 시작(Step 32, D-742) / PR #번호 / 머지 커밋 해시
+- 2027-01-02 J5 `quotation`·`trademark_person` 운영 항목: P-CR-QT 공동 심사(묶음마다 1호출, fake), R-QT-1~6·R-TP-1~8 결정적 판정, L-4~L-6 규칙 상수. CF-QT-01~05·CF-TP-01~05 단위·통합 통과.

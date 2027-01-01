@@ -4,12 +4,13 @@ import 'server-only';
 import { INPUT_FILTER_PROMPT } from './check/input-filter';
 import { PLOT_SIMILARITY_PROMPT } from './copyright/plot-similarity';
 import { PROPER_NOUN_PROMPTS } from './copyright/proper-noun';
+import { QUOTATION_TRADEMARK_PROMPT } from './copyright/quotation-trademark';
 import { DOCUMENT_PROMPTS, OUTLINE_PROMPT } from './document/templates';
 import { PromptTemplateError } from './render';
 import type { PromptTemplate } from './types';
 
 // 'YYYYMMDD.n'. 같은 날 두 번째 변경이면 n을 올린다(D-589).
-export const PROMPT_VERSION = '20270102.3';
+export const PROMPT_VERSION = '20270102.4';
 
 // 코드 이름 → 템플릿. 작업별 템플릿은 그 작업을 맡은 작업이 등록한다(D-586).
 export const PROMPT_REGISTRY: ReadonlyMap<string, PromptTemplate> = new Map<string, PromptTemplate>(
@@ -19,6 +20,7 @@ export const PROMPT_REGISTRY: ReadonlyMap<string, PromptTemplate> = new Map<stri
     INPUT_FILTER_PROMPT,
     ...PROPER_NOUN_PROMPTS,
     PLOT_SIMILARITY_PROMPT,
+    QUOTATION_TRADEMARK_PROMPT,
   ].map((template) => [template.code, template as PromptTemplate]),
 );
 
@@ -64,6 +66,11 @@ export {
   WEB_SEARCH_PROMPT,
   WebSearchPromptVars,
 } from './copyright/proper-noun';
+export {
+  QUOTATION_TRADEMARK_PROMPT,
+  QuotationTrademarkPromptVars,
+  renderQuotationTrademarkInstruction,
+} from './copyright/quotation-trademark';
 export {
   DOCUMENT_LABELS,
   DOCUMENT_MAX_CHARS,

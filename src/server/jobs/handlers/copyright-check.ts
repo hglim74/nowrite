@@ -45,6 +45,7 @@ import type { JobHandler } from '../registry';
 import type { PublishJobEvent, RecoveredRef } from '../service';
 import { createPlotSimilarityItem } from './plot-similarity-check';
 import { createProperNounItem } from './proper-noun-check';
+import { createQuotationTrademarkItems } from './quotation-trademark-check';
 import { runJob } from './run-job';
 
 // 09 5.3 문서 J5 마감. 분할 수는 글자 수 / 분할 단위로 어림한다(H2 경계 분할 묶음 수와 다를 수 있다, D-722·D-741): min(1,800, 600 + 120 × (분할 묶음 수 − 1))초
@@ -89,31 +90,44 @@ function textSimilarityExtraOf(
   };
 }
 
+// 공동 심사 항목(10 5.2.5 P-CR-QT). 호출은 앞 항목으로만 세고 뒤 항목은 그 호출 수를 함께 쓴다(D-742).
+const SHARED_CALLS: Partial<Record<CopyrightItemCode, CopyrightItemCode>> = {
+  trademark_person: 'quotation',
+};
+
 const engineOf = (
   base: EngineBase,
   genreTemplateVersion: string,
   outcomes: readonly ItemOutcome[],
   llmCalls: ReadonlyMap<CopyrightItemCode, number>,
-): CopyrightEngine => ({
-  ...base,
-  models: outcomes.flatMap((outcome) =>
+): CopyrightEngine => {
+  const callsOf = (code: CopyrightItemCode) => {
+    const shared = SHARED_CALLS[code];
+    return llmCalls.get(code) ?? (shared === undefined ? undefined : llmCalls.get(shared));
+  };
+  const models = outcomes.flatMap((outcome) =>
     outcome.applicable && outcome.status === 'completed' && outcome.output.model !== null
       ? [
           {
             itemCode: outcome.itemCode,
             model: outcome.output.model,
-            calls: llmCalls.get(outcome.itemCode) ?? 1,
+            calls: callsOf(outcome.itemCode) ?? 1,
             inputTokens: 0,
             outputTokens: 0,
           },
         ]
       : [],
-  ),
-  promptVersions: {
-    genreTemplate: genreTemplateVersion,
-    ...Object.fromEntries([...llmCalls.keys()].map((code) => [code, PROMPT_VERSION])),
-  },
-});
+  );
+  const codes = new Set([...llmCalls.keys(), ...models.map((m) => m.itemCode)]);
+  return {
+    ...base,
+    models,
+    promptVersions: {
+      genreTemplate: genreTemplateVersion,
+      ...Object.fromEntries([...codes].map((code) => [code, PROMPT_VERSION])),
+    },
+  };
+};
 
 interface CheckOutput {
   documentId: string;
@@ -232,7 +246,7 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
   };
 }
 
-// 운영 기본값. 구현된 항목(input_filter T-301, proper_noun T-303, plot_similarity T-304, text_similarity T-305)만 운영 구현이고 나머지는 임시 항목(FakeCopyrightItem)이다(D-187, T-307이 교체).
+// 운영 기본값. 항목 6종(T-301·T-303~T-306)이 모두 운영 구현이다. 임시 항목(FakeCopyrightItem) 걸러내기와 파일 삭제는 T-307이 한다(D-187).
 export const defaultEngineBase = (): EngineBase => ({
   appVersion: APP_VERSION,
   webSearch: { provider: env.WEB_SEARCH_PROVIDER, toolVersion: WEB_SEARCH_TOOL_VERSION },
@@ -246,6 +260,8 @@ const OPERATIONAL_ITEMS: ReadonlySet<CopyrightItemCode> = new Set([
   'proper_noun',
   'plot_similarity',
   'text_similarity',
+  'quotation',
+  'trademark_person',
 ]);
 
 export const createDefaultCopyrightItems = (
@@ -267,6 +283,7 @@ export const createDefaultCopyrightItems = (
   }),
   createPlotSimilarityItem({ db, clock, logger, llm, embedding, routingEnv: env }),
   createTextSimilarityItem({ db, clock, logger }),
+  ...createQuotationTrademarkItems({ clock, logger, llm, routingEnv: env }),
 ];
 
 export const createDefaultCopyrightCheckHandler = (embedding: EmbeddingProvider): JobHandler =>

@@ -113,6 +113,13 @@ const PROMPT_VARS: Readonly<Record<string, (genre: GenreTemplate) => unknown>> =
       { content: '회색 탑의 시험관은 층마다 이름을 하나씩 준다.' },
     ],
   }),
+  'copyright.quotation_trademark': () => ({
+    subjectKind: 'episode_outline',
+    versionNo: 2,
+    chunkIndex: 1,
+    chunkCount: 1,
+    text: '## 3화\n편의점에서 콜라를 산 서하는 라디오에서 흘러나온 후렴을 따라 불렀다.',
+  }),
 };
 
 export function promptVarsFor(code: string, genre: GenreTemplate): unknown {
