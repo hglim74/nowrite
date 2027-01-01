@@ -70,3 +70,13 @@ export function applicabilityOf(
     applicable: isItemApplicable(itemCode, target),
   }));
 }
+
+// 항목 이름(06 15.1). CHECK_INCOMPLETE 문구의 {item}(09 5.8)과 화면 표시에 쓴다.
+export const COPYRIGHT_ITEM_LABELS: Readonly<Record<CopyrightItemCode, string>> = {
+  input_filter: '입력 필터',
+  proper_noun: '고유명사 충돌',
+  plot_similarity: '설정·플롯 유사도',
+  text_similarity: '텍스트 유사도',
+  quotation: '인용 검사',
+  trademark_person: '상표·실존 인물',
+};

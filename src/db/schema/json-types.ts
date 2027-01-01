@@ -570,6 +570,8 @@ export type JobResultWarning =
 export interface JobResult {
   versionId?: string;
   reportId?: string;
+  /** 저작권 검사 판정(09 1.6 J5). */
+  verdict?: CopyrightVerdict;
   warning?: JobResultWarning;
   genreTemplateVersion?: string;
   promptVersion?: string;

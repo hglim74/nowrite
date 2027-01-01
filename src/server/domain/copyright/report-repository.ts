@@ -2,7 +2,7 @@ import 'server-only';
 
 // copyright_reports·copyright_findings 리포지토리(07 5.18·5.19·9.5, D-87). 둘 다 append-only라 INSERT와 조회만 둔다.
 // UPDATE·DELETE 함수를 만들지 않는다(01 7.7). DB 트리거 forbid_update_delete(07 9.6)도 막는다.
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 
 import type { DbOrTx, Tx } from '@/db/client';
 import { scoped } from '@/db/owner-scope';
@@ -89,4 +89,21 @@ export async function findCopyrightReport(
     .from(copyrightFindings, eq(copyrightFindings.reportId, reportId))
     .orderBy(asc(copyrightFindings.ordinal));
   return { report, findings };
+}
+
+// G-NOT-BLOCKED-HASH(02 1.4, D-36): 같은 대상에서 block 판정을 받은 버전들의 내용 해시(중복 제거).
+// 차단 해시는 보고서에서 파생하므로 TD-09의 "비교 대상 추가"는 block 보고서 저장으로 끝난다(D-722).
+export async function findBlockedContentHashes(
+  db: DbOrTx,
+  ownerId: string,
+  target: { documentId: string } | { episodeId: string },
+): Promise<string[]> {
+  const targetCondition =
+    'documentId' in target
+      ? eq(copyrightReports.documentId, target.documentId)
+      : eq(copyrightReports.episodeId, target.episodeId);
+  const rows = await scoped(db, ownerId)
+    .selectDistinct({ contentHash: copyrightReports.contentHash })
+    .from(copyrightReports, and(targetCondition, eq(copyrightReports.verdict, 'block')));
+  return rows.map((row) => row.contentHash);
 }
