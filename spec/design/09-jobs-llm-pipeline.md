@@ -166,7 +166,7 @@
 |---|---|---|
 | payload | `{ sourceType: 'document'\|'episode', sourceId(documentId\|episodeId), versionId }` | 같음 |
 | 처리 | 정규화(06 FR-440, D-84) → 20자 shingle xxHash64 → `text_index_sources`·`text_shingles` 교체 | 청크 분할(07 5.7·5.12, 최대 600자) → `EmbeddingProvider.embed(chunks, 'passage')` 32개 단위 배치 → `document_chunks`/`episode_chunks` 교체 |
-| 출력 | 그 소스의 이전 버전 색인 DELETE + 새 버전 INSERT(5,000행 단위 다중 INSERT), 한 트랜잭션 | 같은 방식 |
+| 출력 | 그 소스의 이전 버전 색인 DELETE + 새 버전 INSERT(5,000행 단위 다중 INSERT), 한 트랜잭션 | 같은 방식. 청크 행은 384차원 벡터가 있어 1,000행 단위 다중 INSERT(D-730) |
 | 모델 | 없음 | 임베딩 어댑터(`EMBEDDING_PROVIDER`, 기본 로컬 e5-small) |
 | 재시도 | 작업 재시도 3회(지수 백오프 10초·20초), 임베딩 배치 호출 재시도 2회 | 같음 |
 | 대체된 버전 | 시작 시와 저장 트랜잭션에서 `versionId`가 문서의 현재 `approved_version_id`가 아니면 저장 없이 `succeeded`(`result.skipped = 'superseded'`). 회차는 확정본이라 대체되지 않음 | 같음 |

@@ -23,11 +23,11 @@ branch: feat/T-209-embedding-adapter
   - J11 성능 실측은 T-609
 
 ## 완료 조건
-- [ ] 통합: 문서 승인 → `document_chunks` 생성
-- [ ] `EMBEDDING_MODEL` 차원 불일치 시 워커 시작 실패
-- [ ] 기본 구현의 외부 네트워크 호출 0(NFR-802)
-- [ ] 착수 시 외부 확인 X-05(임베딩 모델 라이선스)를 확인하고 결과를 작업 기록에 남김(15 7.2)
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] 통합: 문서 승인 → `document_chunks` 생성
+- [x] `EMBEDDING_MODEL` 차원 불일치 시 워커 시작 실패
+- [x] 기본 구현의 외부 네트워크 호출 0(NFR-802)
+- [x] 착수 시 외부 확인 X-05(임베딩 모델 라이선스)를 확인하고 결과를 작업 기록에 남김(15 7.2)
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.2 T-209, 4.4 P-4, 7.2 X-05
@@ -38,4 +38,4 @@ branch: feat/T-209-embedding-adapter
 - decisions.md D-22, D-100
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작·완료(D-730). X-05: `Xenova/multilingual-e5-small`은 `intfloat/multilingual-e5-small`(MIT)의 ONNX 변환본이라 상용 사용 제약 없음, 기본값 유지. T-304를 `open/`으로 옮김, T-403은 T-402 대기로 `backlog/`. / PR #번호 / 머지 커밋 해시

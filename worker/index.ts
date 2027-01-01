@@ -3,6 +3,7 @@
 import { Queue, Worker } from 'bullmq';
 
 import { getDb } from '@/db/client';
+import { assertEmbeddingDimensions, createEmbeddingProvider } from '@/server/adapters/embedding';
 import { env } from '@/server/config/env';
 import { createProjectEventPublisher } from '@/server/events/publisher';
 import { logger } from '@/server/infra/logger';
@@ -26,6 +27,18 @@ async function checkDocumentGraph(): Promise<void> {
     assertDocumentGraph();
   } catch (error: unknown) {
     logger.fatal({ event: 'worker.error', err: error }, 'document dependency graph check failed');
+    process.exit(1);
+  }
+}
+
+// 09 12.3·01 9장: 임베딩 모델 차원이 pgvector 컬럼(384)과 다르면 연결을 만들기 전에 끝낸다.
+async function startEmbedding() {
+  try {
+    const embedding = await createEmbeddingProvider({ env });
+    assertEmbeddingDimensions(embedding);
+    return embedding;
+  } catch (error: unknown) {
+    logger.fatal({ event: 'worker.error', err: error }, 'embedding provider check failed');
     process.exit(1);
   }
 }
@@ -70,6 +83,7 @@ async function main(): Promise<void> {
   }
 
   await checkDocumentGraph();
+  const embedding = await startEmbedding();
 
   // Worker·Queue가 함께 쓰는 연결이다. Worker는 blocking 연결을 따로 복제한다(D-292).
   const connection = createRedis('bullmq');
@@ -99,7 +113,7 @@ async function main(): Promise<void> {
     heartbeatRedis,
     logger,
     version: APP_VERSION,
-    handlers: createJobHandlers(),
+    handlers: createJobHandlers({ embedding }),
   });
 
   const reconciler = startReconciler({
