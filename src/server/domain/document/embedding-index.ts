@@ -30,12 +30,23 @@ export interface DocumentIndexSource {
   superseded: boolean;
 }
 
-// 버전이 그 문서의 것이 아니거나 없으면 null이다.
-export async function loadDocumentIndexSource(
+export interface DocumentTextSource {
+  projectId: string;
+  documentId: string;
+  docType: DocumentType;
+  versionId: string;
+  // 승인본 원문(J10 정규화 입력)
+  content: string;
+  // versionId가 문서의 현재 approved_version_id가 아니다(09 1.11 대체된 버전)
+  superseded: boolean;
+}
+
+// 버전이 그 문서의 것이 아니거나 없으면 null이다. J10 `text_index`는 원문을 그대로 쓴다.
+export async function loadDocumentTextSource(
   db: DbOrTx,
   ownerId: string,
   { sourceId, versionId }: DocumentIndexRef,
-): Promise<DocumentIndexSource | null> {
+): Promise<DocumentTextSource | null> {
   const [row] = await scoped(db, ownerId)
     .select({
       projectId: documents.projectId,
@@ -59,9 +70,21 @@ export async function loadDocumentIndexSource(
     documentId: sourceId,
     docType: row.docType,
     versionId,
-    chunks: splitMarkdownChunks(row.content),
+    content: row.content,
     superseded: row.approvedVersionId !== versionId,
   };
+}
+
+// J11은 승인본을 600자 청크로 나눠 쓴다.
+export async function loadDocumentIndexSource(
+  db: DbOrTx,
+  ownerId: string,
+  ref: DocumentIndexRef,
+): Promise<DocumentIndexSource | null> {
+  const source = await loadDocumentTextSource(db, ownerId, ref);
+  if (source === null) return null;
+  const { content, ...rest } = source;
+  return { ...rest, chunks: splitMarkdownChunks(content) };
 }
 
 export interface EmbeddedChunk extends SectionChunk {
@@ -84,16 +107,28 @@ export async function lockIndexSource(tx: Tx, sourceId: string): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`index:${sourceId}`}, 0))`);
 }
 
+// 소스 잠금 뒤 저장 직전 대체 여부를 다시 본다(09 1.11 "저장 트랜잭션에서").
+export async function isApprovedDocumentVersion(
+  tx: Tx,
+  ownerId: string,
+  documentId: string,
+  versionId: string,
+): Promise<boolean> {
+  const [current] = await scoped(tx, ownerId)
+    .select({ approvedVersionId: documents.approvedVersionId })
+    .from(documents, eq(documents.id, documentId));
+  return current?.approvedVersionId === versionId;
+}
+
 // 코퍼스 = 현재 승인본(07 5.7 갱신 규칙): 그 문서의 청크를 모두 지우고 새 승인본 청크를 넣는다.
 export async function replaceDocumentChunks(
   tx: Tx,
   { ownerId, source, chunks, embeddingModel, now }: ReplaceDocumentChunksInput,
 ): Promise<ReplaceDocumentChunksResult> {
   await lockIndexSource(tx, source.documentId);
-  const [current] = await scoped(tx, ownerId)
-    .select({ approvedVersionId: documents.approvedVersionId })
-    .from(documents, eq(documents.id, source.documentId));
-  if (current?.approvedVersionId !== source.versionId) return { kind: 'superseded' };
+  if (!(await isApprovedDocumentVersion(tx, ownerId, source.documentId, source.versionId))) {
+    return { kind: 'superseded' };
+  }
 
   await tx
     .delete(documentChunks)

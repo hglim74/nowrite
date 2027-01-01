@@ -48,4 +48,25 @@ export type {
   ProperNounCandidate,
   SubjectKind,
 } from './types';
+export { NORMALIZER_VERSION, normalizeForSimilarity, type NormalizedText } from './normalize';
+export {
+  buildTextShingles,
+  replaceTextIndex,
+  type ReplaceTextIndexInput,
+} from './text-index-repository';
+export {
+  computeShingles,
+  computeTextSimilarity,
+  isComparableSource,
+  judgeTextMatch,
+  SHINGLE_CHARS,
+  type CorpusSourceText,
+  type JudgedTextMatch,
+  type Shingle,
+  type ShingleHit,
+  type TextCorpus,
+  type TextSimilarityInput,
+  type TextSimilarityResult,
+  type TextThresholds,
+} from './text-similarity';
 export { aggregateVerdict, itemVerdict, VERDICT_RANK, type ItemResult } from './verdict';

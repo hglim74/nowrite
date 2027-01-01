@@ -166,11 +166,14 @@ export {
   type DictionarySearchResult,
 } from './dictionary-service';
 export {
+  isApprovedDocumentVersion,
   loadDocumentIndexSource,
+  loadDocumentTextSource,
   lockIndexSource,
   replaceDocumentChunks,
   type DocumentIndexRef,
   type DocumentIndexSource,
+  type DocumentTextSource,
   type EmbeddedChunk,
   type ReplaceDocumentChunksResult,
 } from './embedding-index';
