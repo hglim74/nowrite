@@ -407,7 +407,7 @@ branch: feat/T-203-project-domain-api
 | X-01 | Claude API 가격표 | `pricing.ts` 2026-10-06 기준 값(D-126) | T-201 착수 시 + 출시 전(T-613), Anthropic 공식 가격 페이지 | 기존 값 사용, 비용 표시에 `pricingVersion` 노출 | T-201, T-604 |
 | X-02 | 웹 검색 서버 도구 버전·한도 | `web_search_20260209`, max_uses 1(D-132) | T-303 착수 시, API 문서 | 도구 호출 실패는 `CHECK_INCOMPLETE`로 처리(보고서 0건) | T-303 |
 | X-03 | 모델 ID·서버 측 대체 모델 기능 | `claude-opus-5-5`/`claude-sonnet-5-5`/`claude-haiku-5-5`(D-16), `fallbacks: "default"`(D-131) | T-201 착수 시, API 문서 | `LLM_REFUSAL_FALLBACK=off`로 운영 | T-201 |
-| X-04 | Claude API 데이터 보존·학습 사용 정책(외부 전송 고지 문구 근거) | 12-nfr 9.1 전송 범위 표 | T-210 착수 시, Anthropic 상용 약관 | 고지 문구에 "공급자 약관에 따름"과 약관 링크만 표시 | T-210 |
+| X-04 | Claude API 데이터 보존·학습 사용 정책(외부 전송 고지 문구 근거) | 12-nfr 9.1 전송 범위 표 | T-210 착수 시, Anthropic 상용 약관 | 고지 문구에 "공급자 약관에 따름"과 약관 링크만 표시 | T-210(2027-01-01 확인, 학습 미사용 문장 + 약관 링크 반영, D-731) |
 | X-05 | 임베딩 모델 라이선스(`Xenova/multilingual-e5-small`) | 로컬 기본 구현(D-22) | T-209 착수 시, 모델 카드 | 라이선스가 상용 사용을 막으면 Voyage 구현으로 기본값 전환 결정 필요 | T-209 |
 | X-06 | 입력 필터 사전(`lexicon.ko.json`) 300항목의 출처 | 10 9장 선정 절차 | T-301 착수 시 | 공개 정보(작가명·작품명)만 수록, 설명 문구 미수록 | T-301 |
 

@@ -254,8 +254,8 @@ flowchart LR
 | 컴포넌트 | `WizardStepper`, `GenreTemplateCards`(4장, 장르 설명 2~3문장·대표 관습 3개·추천 키워드 10개는 `src/server/llm/genre-templates/`의 공개 메타를 서버 컴포넌트가 props로 전달, D-92), `ChipInput`(Enter·쉼표로 추가, × 삭제, 대소문자 무시 중복 제거), `NumberField`(천 단위 쉼표 표시·전송 시 제거), `AllowedRangeHint`(D-57 계산식 `src/lib/text/length-range.ts` 공용 함수), `CharCounterTextarea`("n/2,000"), `InputFilterHint`(06 FR-412 인라인 경고), `WizardSummaryTable` |
 | API | P-07(입력 필터 미리보기: 키워드·금지 요소 칩 추가 시, 제목·메모는 입력 정지 500ms 후 호출. 4,000자 상한), P-01(`Idempotency-Key` 포함) |
 | 검증 | 클라이언트는 서버와 같은 zod 스키마 `CreateProjectBody`(`src/server/domain/project/schemas.ts`를 클라이언트 번들에 포함 가능한 순수 모듈로 둠)로 단계별 필드를 검증한다. "다음" 활성 조건은 03 FR-101 표 그대로 |
-| 외부 전송 고지 | 1단계 하단에 `PrivacyNotice variant="summary"`로 요약 문구 "생성·검사를 위해 작품 설정과 원고가 Anthropic Claude API로 전송됩니다. 고유명사 충돌 검사는 이름만 웹 검색에 사용합니다. 자세한 내용은 설정 > 데이터 처리에서 확인하세요."를 표시한다(12-nfr 9.2 ①, 문구는 `src/lib/privacy/notice.ts`). 동의 기록은 저장하지 않는다(표시만) |
-| 임시 저장 | 단계 이동마다 `sessionStorage['nowrite:wizard']`에 입력값 저장, 새로 고침 시 복원, 201 성공 시 삭제(03 FR-101) |
+| 외부 전송 고지 | 1단계 하단에 `PrivacyNotice variant="summary"`로 요약 문구 "생성·검사를 위해 작품 설정과 원고가 Anthropic Claude API로 전송됩니다. 고유명사 충돌 검사는 이름만 웹 검색에 사용합니다. 자세한 내용은 설정 > 데이터 처리에서 확인하세요."를 표시한다(12-nfr 9.2 ①, 문구는 `src/lib/privacy/notice.ts`). 요약 아래에 X-04 확인 결과 문장(학습 미사용·보존 기간은 공급자 약관)과 Anthropic 상용 약관 링크를 붙인다(D-731). 동의 기록은 저장하지 않는다(표시만) |
+| 임시 저장 | 입력값이 바뀔 때마다(단계 이동 포함) `sessionStorage['nowrite:wizard']`에 저장, 새로 고침 시 복원(하이드레이션 뒤), 201 성공 시 삭제(03 FR-101, D-731) |
 | 제출 | 6단계 "프로젝트 만들기": 입력 필터 발견 ≥ 1이면 전송 확인 모달(06 FR-412) → P-01 → 201이면 `router.replace('/projects/{id}')`. 400이면 첫 오류 필드의 단계로 이동해 필드 메시지 표시 |
 
 | 화면 상태 | 정의 |

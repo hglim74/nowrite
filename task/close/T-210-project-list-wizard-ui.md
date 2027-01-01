@@ -23,9 +23,9 @@ branch: feat/T-210-project-list-wizard-ui
   - 입력 필터 경고 UX는 T-302
 
 ## 완료 조건
-- [ ] `wizard.spec.ts`·`project-list.spec.ts` 통과(GWT-101-1·104-1)
-- [ ] 착수 시 외부 확인 X-04(Claude API 데이터 보존·학습 사용 정책)를 확인하고 고지 문구에 반영(15 7.2)
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] `wizard.spec.ts`·`project-list.spec.ts` 통과(GWT-101-1·104-1)
+- [x] 착수 시 외부 확인 X-04(Claude API 데이터 보존·학습 사용 정책)를 확인하고 고지 문구에 반영(15 7.2)
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.2 T-210, 4.4 P-3, 7.2 X-04
@@ -35,4 +35,5 @@ branch: feat/T-210-project-list-wizard-ui
 - spec/14-test-plan.md 7.3
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작. X-04 확인 결과와 구현 판단은 D-731. 로컬 CI 재현(format·lint·lint:deps·typecheck·prompt-version·unit 95파일 2,221건·integration 35파일 542건·db:generate 변경 없음·build·e2e 32건) 통과. 단위 커버리지 하락(66.63% → 64.11%)은 14 9.4 제외 범위(`src/components/**`·`page.tsx`)의 화면 코드 때문이다.
+- PR #번호 / 머지 커밋 해시
