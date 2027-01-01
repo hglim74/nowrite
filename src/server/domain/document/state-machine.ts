@@ -112,7 +112,11 @@ export type DocumentEffect =
     }
   // 02 3.2: 서비스가 `computeStaleTargets(source, ...)`로 대상을 골라 TD-13을 실행한다.
   | { type: 'propagate_stale'; source: DocumentType }
-  | { type: 'reset_episodes' };
+  | { type: 'reset_episodes' }
+  // FR-160: ②③ 승인은 설정 사전을 그 승인본으로 교체한다(내용이 같아도 교체).
+  | { type: 'replace_dictionary' }
+  // 09 1.1: 승인 내용 해시가 바뀌면(첫 승인 포함) J10·J11을 등록한다.
+  | { type: 'enqueue_index_jobs'; versionId: string };
 
 export interface GuardFailure {
   code: ErrorCode;
@@ -374,6 +378,12 @@ const onApprove = (
     { type: 'set_approved_version', versionId: version.id, contentHash: version.contentHash },
     { type: 'clear_stale' },
   ];
+  if (doc.type === 'worldbuilding' || doc.type === 'characters') {
+    effects.push({ type: 'replace_dictionary' });
+  }
+  if (doc.approvedContentHash !== version.contentHash) {
+    effects.push({ type: 'enqueue_index_jobs', versionId: version.id });
+  }
   if (shouldPropagateStale(doc.approvedContentHash, version.contentHash)) {
     effects.push({ type: 'propagate_stale', source: doc.type }, { type: 'reset_episodes' });
   }

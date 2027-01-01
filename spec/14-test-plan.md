@@ -597,10 +597,10 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 | GWT-127-1 | FR-127 | I | `tests/integration/document/lifecycle.test.ts` | AC-127-1 |
 | GWT-128-1 | FR-128 | I+E | `tests/integration/document/lifecycle.test.ts` + `tests/e2e/document-board.spec.ts` | AC-128-1 |
 | GWT-128-2 | FR-128 | I | `tests/integration/document/lifecycle.test.ts` | AC-402-1 (EC-CR-01) |
-| GWT-130-1 | FR-130 | I | `tests/integration/document/lifecycle.test.ts` | AC-130-1 |
-| GWT-130-2 | FR-130 | I | `tests/integration/document/lifecycle.test.ts` | (TD-11) |
-| GWT-131-1 | FR-131 | I | `tests/integration/document/lifecycle.test.ts` | AC-131-1 |
-| GWT-132-1 | FR-132 | I | `tests/integration/document/lifecycle.test.ts` | AC-132-1 |
+| GWT-130-1 | FR-130 | I | `tests/integration/document/approval.test.ts` | AC-130-1 |
+| GWT-130-2 | FR-130 | I | `tests/integration/document/approval.test.ts` | (TD-11) |
+| GWT-131-1 | FR-131 | I | `tests/integration/document/approval.test.ts` | AC-131-1 |
+| GWT-132-1 | FR-132 | I | `tests/integration/document/approval.test.ts` | AC-132-1 |
 | GWT-140-1 | FR-140 | I | `tests/integration/document/stale-propagation.test.ts` | AC-140-1 (EC-DOC-01) |
 | GWT-141-1 | FR-141 | E | `tests/e2e/document-board.spec.ts` | AC-141-1 |
 | GWT-142-1 | FR-142 | I | `tests/integration/document/stale-propagation.test.ts` | AC-142-1 |

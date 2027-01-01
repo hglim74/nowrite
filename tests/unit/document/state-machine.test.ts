@@ -926,6 +926,8 @@ describe('TD-11 approve(02 2.3·3.2, D-37, D-40)', () => {
           { type: 'create_approval', decision: 'approve', reason: null, copyrightReportId: 'cr_1' },
           { type: 'set_approved_version', versionId: 'v_current', contentHash: 'hash_current' },
           { type: 'clear_stale' },
+          { type: 'replace_dictionary' },
+          { type: 'enqueue_index_jobs', versionId: 'v_current' },
         ],
       },
     });
@@ -1159,7 +1161,42 @@ describe('TD-11 approve(02 2.3·3.2, D-37, D-40)', () => {
       }),
     );
     expect(result.ok && result.value.next).toBe('approved');
-    expect(effectTypes(result)).toEqual(['create_approval', 'set_approved_version', 'clear_stale']);
+    expect(effectTypes(result)).toEqual([
+      'create_approval',
+      'set_approved_version',
+      'clear_stale',
+      'replace_dictionary',
+    ]);
+  });
+
+  it('TD-11 FR-160 ②③ 승인은 내용이 같아도 설정 사전 교체 효과를 낸다, 그 밖의 문서는 내지 않는다', () => {
+    const same = { approvedVersionId: 'v_old', approvedContentHash: 'hash_current' };
+    expect(effectTypes(approveWith({ type: 'approve' }, {}, reviewing(same)))).toContain(
+      'replace_dictionary',
+    );
+    const brief = approveWith(
+      { type: 'approve' },
+      { projectSettingsRev: 3 },
+      reviewing({ ...same, type: 'project_brief', basis: { project_settings_rev: 3 } }),
+    );
+    expect(brief.ok && brief.value.next).toBe('approved');
+    expect(effectTypes(brief)).not.toContain('replace_dictionary');
+  });
+
+  it('TD-11 J10·J11 등록은 승인 내용 해시가 바뀔 때(첫 승인 포함)만 낸다', () => {
+    const first = approveWith({ type: 'approve' }, {}, reviewing({ approvedContentHash: null }));
+    expect(first.ok && first.value.effects).toContainEqual({
+      type: 'enqueue_index_jobs',
+      versionId: 'v_current',
+    });
+    const changed = approveWith({ type: 'approve' }, {}, reviewing({ approvedContentHash: 'old' }));
+    expect(effectTypes(changed)).toContain('enqueue_index_jobs');
+    const same = approveWith(
+      { type: 'approve' },
+      {},
+      reviewing({ approvedVersionId: 'v_old', approvedContentHash: 'hash_current' }),
+    );
+    expect(effectTypes(same)).not.toContain('enqueue_index_jobs');
   });
 });
 

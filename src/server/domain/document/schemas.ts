@@ -2,7 +2,7 @@
 // server-only·Node 모듈을 import하지 않는다(01 7.4).
 import { z } from 'zod';
 
-import { DOCUMENT_TYPES } from '@/db/schema/enums';
+import { DICTIONARY_ENTRY_KINDS, DOCUMENT_TYPES } from '@/db/schema/enums';
 
 // TD-05 본문 상한(01 7.4). 상태 머신의 MAX_DOCUMENT_CHARS와 같은 값이다.
 export const DOCUMENT_CONTENT_MAX = 200_000;
@@ -70,3 +70,26 @@ export type RequestDocumentChangesBody = z.output<typeof requestDocumentChangesB
 // D-12. 커서는 서버가 만든 불투명 문자열(created_at·id 키셋)이라 형식 검사는 서비스가 한다.
 export const listDocumentApprovalsQuerySchema = listDocumentVersionsQuerySchema;
 export type ListDocumentApprovalsQuery = z.output<typeof listDocumentApprovalsQuerySchema>;
+
+// D-13 설정 사전 검색(03 FR-161). q는 trim·NFC 뒤 1~50자(코드 포인트), 빈 문자열이면 검색어 없음으로 본다.
+// 커서는 빈 검색어 목록에서만 쓰고 형식 검사는 서비스가 한다.
+export const DICTIONARY_QUERY_MAX = 50;
+export const DICTIONARY_PAGE_LIMIT = 50;
+export const DICTIONARY_ROLE_FILTERS = ['main', 'supporting', 'other'] as const;
+
+export const searchDictionaryQuerySchema = z.strictObject({
+  q: z
+    .string()
+    .transform((value) => value.normalize('NFC').trim())
+    .refine((value) => Array.from(value).length <= DICTIONARY_QUERY_MAX, {
+      error: `검색어는 ${String(DICTIONARY_QUERY_MAX)}자 이하여야 합니다`,
+    })
+    .optional(),
+  kind: z.enum(DICTIONARY_ENTRY_KINDS).optional(),
+  role: z.enum(DICTIONARY_ROLE_FILTERS).optional(),
+  limit: z.coerce.number().int().min(1).max(DICTIONARY_PAGE_LIMIT).default(DICTIONARY_PAGE_LIMIT),
+  cursor: z.string().min(1).optional(),
+});
+export type SearchDictionaryQuery = z.output<typeof searchDictionaryQuerySchema>;
+
+export const dictionaryParamsSchema = z.strictObject({ projectId: z.uuid() });

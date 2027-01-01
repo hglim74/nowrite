@@ -264,6 +264,7 @@ beforeEach(() => {
   });
   globals.__nowriteDocumentApprovalService = createDocumentApprovalService({
     db: db(),
+    queue,
     clock,
     logger,
     publish,
@@ -291,7 +292,7 @@ describe('D-10 POST …/approve(FR-130, TD-11)', () => {
     expect(await approvalsOf(doc.id)).toHaveLength(0);
   });
 
-  it('AC-130-1 WARN_REASON_REQUIRED: 사유 "확인함"(3자) → 422', async () => {
+  it('GWT-130-1 AC-130-1 D-10 TD-11 WARN_REASON_REQUIRED: 사유 "확인함"(3자) → 422', async () => {
     const projectId = await seedWorldbuildingInReview(WARN);
     const res = await approve(projectId, 'worldbuilding', { reason: '확인함' });
     expect(res.status).toBe(422);
@@ -317,7 +318,7 @@ describe('D-10 POST …/approve(FR-130, TD-11)', () => {
         contentChanged: false,
         staleDocuments: [],
         resetEpisodes: [],
-        dictionaryUpdated: false,
+        dictionaryUpdated: true,
         writingGate: { open: false },
       },
     });
@@ -349,7 +350,7 @@ describe('D-10 POST …/approve(FR-130, TD-11)', () => {
     );
   });
 
-  it('TD-11 pass 판정은 사유 없이 승인되고 reason은 null로 저장된다', async () => {
+  it('GWT-130-2 D-10 TD-11 pass 판정은 사유 없이 승인되고 reason은 null로 저장된다', async () => {
     const projectId = await seedWorldbuildingInReview();
     const res = await approve(projectId, 'worldbuilding', { reason: '   ' });
     expect(res.status).toBe(200);
@@ -593,7 +594,7 @@ describe('FR-140 stale 전파(TD-11 → TD-13)', () => {
 });
 
 describe('D-11 POST …/request-changes(FR-131, TD-12)', () => {
-  it('AC-131-1 TD-12: in_review에서 사유 없이 요청 → 200, draft, decision request_changes, reason null, 현재 버전 보고서 연결', async () => {
+  it('GWT-131-1 AC-131-1 D-11 TD-12: in_review에서 사유 없이 요청 → 200, draft, decision request_changes, reason null, 현재 버전 보고서 연결', async () => {
     const projectId = await seedWorldbuildingInReview(WARN);
     const before = await docRow(projectId, 'worldbuilding');
     const report = await latestReportOf(before.currentVersionId!);
@@ -631,7 +632,7 @@ describe('D-11 POST …/request-changes(FR-131, TD-12)', () => {
 });
 
 describe('D-12 GET …/approvals(FR-132)', () => {
-  it('AC-132-1: 수정 요청 1회 → 승인 1회 후 이력 2행, 첫 행 승인(최신순), 키셋 페이지', async () => {
+  it('GWT-132-1 AC-132-1 D-12: 수정 요청 1회 → 승인 1회 후 이력 2행, 첫 행 승인(최신순), 키셋 페이지', async () => {
     const projectId = await seedWorldbuildingInReview();
     expect(
       (await requestChanges(projectId, 'worldbuilding', { reason: '결핍을 더 구체적으로' })).status,

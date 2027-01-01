@@ -3,7 +3,8 @@ import 'server-only';
 // 문서 승인·수정 요청·승인 이력(03 FR-130~132·FR-140, 02 TD-11~13·6.4, 08 3.3 D-10~D-12).
 // 승인·수정 요청은 08 1.4 순서(프로젝트 FOR UPDATE → 404 → 문서 6행 FOR UPDATE → 409 보관 → 상태 머신 가드)로
 // 한 트랜잭션에서 Approval 기록·문서 갱신·stale 전파(TD-13)를 끝내고, 커밋 뒤 entity.updated를 발행한다.
-// 진행 중 회차 리셋(TE-18)은 T-409가, 설정 사전 갱신(FR-160)과 색인 작업(J10·J11) 등록은 T-208 B가 더한다(D-724).
+// ②③ 승인은 같은 트랜잭션에서 설정 사전을 교체하고(FR-160), 승인 내용이 바뀌면 J10·J11을 등록해 커밋 뒤 큐에 넣는다.
+// 진행 중 회차 리셋(TE-18)은 T-409가 더한다(D-724, D-725).
 import { and, eq, inArray } from 'drizzle-orm';
 
 import { type Db, type DbOrTx, getDb, type Tx } from '@/db/client';
@@ -25,11 +26,20 @@ import { findLatestReportForVersion } from '@/server/domain/copyright';
 import { lockProjectForChange, touchProject } from '@/server/domain/project';
 import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
 import { createProjectEventPublisher, type PublishProjectEvent } from '@/server/events/publisher';
+import {
+  createJobRow,
+  type DispatchRef,
+  dispatchJobs,
+  getQueuePort,
+  type QueuePort,
+} from '@/server/jobs/queue';
 import { type Logger, logger as defaultLogger } from '@/server/infra/logger';
 import { type Clock, systemClock } from '@/server/lib/clock';
 
 import { type ApprovalImpact, computeApprovalImpact } from './approval-impact';
 import { computeStaleTargets, shouldPropagateStale } from './dependencies';
+import { isDictionarySource } from './dictionary';
+import { replaceDictionaryEntries } from './dictionary-service';
 import type {
   ApproveDocumentBody,
   ListDocumentApprovalsQuery,
@@ -82,6 +92,7 @@ export interface DocumentApprovalList {
 
 export interface DocumentApprovalServiceDeps {
   db: Db;
+  queue: QueuePort;
   clock: Clock;
   logger: Logger;
   publish: PublishProjectEvent;
@@ -170,6 +181,7 @@ const approvalView = (row: {
 
 export function createDocumentApprovalService({
   db,
+  queue,
   clock,
   logger,
   publish,
@@ -308,9 +320,13 @@ export function createDocumentApprovalService({
 
       let approvalInput: Extract<DocumentEffect, { type: 'create_approval' }> | undefined;
       let propagate = false;
+      let replaceDictionary = false;
+      let indexVersionId: string | null = null;
       for (const effect of transition.value.effects) {
         if (effect.type === 'create_approval') approvalInput = effect;
         else if (effect.type === 'propagate_stale') propagate = true;
+        else if (effect.type === 'replace_dictionary') replaceDictionary = true;
+        else if (effect.type === 'enqueue_index_jobs') indexVersionId = effect.versionId;
         // reset_episodes(TE-18)는 T-409가 실행한다(D-724).
       }
       if (approvalInput === undefined)
@@ -341,6 +357,38 @@ export function createDocumentApprovalService({
       const propagation = propagate
         ? await propagateStale(tx, ownerId, rows, doc, current.contentHash, now)
         : { transitioned: [], updates: [] };
+      const dictionaryUpdated = replaceDictionary && isDictionarySource(docType);
+      if (dictionaryUpdated) {
+        await replaceDictionaryEntries(tx, {
+          ownerId,
+          projectId,
+          sourceType: docType,
+          sourceVersionId: current.id,
+          content: current.content,
+          now,
+        });
+      }
+      // J10·J11(09 1.11): 대상은 승인 버전. 취소 불가·활성 유일 제약 밖이라 같은 문서의 이전 작업과 겹쳐도 된다.
+      const indexRefs: DispatchRef[] = [];
+      if (indexVersionId !== null) {
+        for (const type of ['text_index', 'embedding_index'] as const) {
+          indexRefs.push(
+            await createJobRow(tx, {
+              ownerId,
+              projectId,
+              type,
+              target: { type: 'document_version', id: indexVersionId },
+              payload: {
+                type,
+                sourceType: 'document',
+                sourceId: doc.id,
+                versionId: indexVersionId,
+              },
+              now,
+            }),
+          );
+        }
+      }
       await touchProject(tx, ownerId, projectId, now);
 
       const after = await lockProjectDocuments(tx, ownerId, projectId);
@@ -352,6 +400,8 @@ export function createDocumentApprovalService({
         approvedVersionNo: current.versionNo,
         contentChanged: shouldPropagateStale(doc.approvedContentHash, current.contentHash),
         propagation,
+        dictionaryUpdated,
+        indexRefs,
         writingGate: evaluateWritingGate(
           after.map((row) => ({
             type: row.type,
@@ -362,6 +412,8 @@ export function createDocumentApprovalService({
       };
     });
 
+    // 커밋 후 큐 등록 → 발행(08 1.4 순서 6). 큐 실패는 reconciler가 재등록한다.
+    await dispatchJobs(result.indexRefs, { queue, logger });
     await publishUpdates(
       projectId,
       [
@@ -388,7 +440,7 @@ export function createDocumentApprovalService({
         contentChanged: result.contentChanged,
         staleDocuments: result.propagation.transitioned,
         resetEpisodes: [],
-        dictionaryUpdated: false,
+        dictionaryUpdated: result.dictionaryUpdated,
         writingGate: result.writingGate,
       },
     };
@@ -545,6 +597,7 @@ const globalForDocumentApprovals = globalThis as typeof globalThis & {
 export function getDocumentApprovalService(): DocumentApprovalService {
   globalForDocumentApprovals.__nowriteDocumentApprovalService ??= createDocumentApprovalService({
     db: getDb(),
+    queue: getQueuePort(),
     clock: systemClock,
     logger: defaultLogger,
     publish: createProjectEventPublisher(),

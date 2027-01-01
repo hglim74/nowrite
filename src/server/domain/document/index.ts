@@ -113,3 +113,22 @@ export {
   type DocumentChangesRequested,
 } from './approval-service';
 export { computeApprovalImpact, type ApprovalImpact } from './approval-impact';
+export {
+  DICTIONARY_SOURCE_TYPES,
+  extractDictionaryEntries,
+  isDictionarySource,
+  normalizeDictionaryKey,
+  type DictionarySourceType,
+  type ExtractedDictionaryEntry,
+} from './dictionary';
+export {
+  decodeDictionaryCursor,
+  dictionaryMatchRank,
+  encodeDictionaryCursor,
+  replaceDictionaryEntries,
+  searchDictionary,
+  searchProjectDictionary,
+  type DictionaryItem,
+  type DictionaryMatchRank,
+  type DictionarySearchResult,
+} from './dictionary-service';
