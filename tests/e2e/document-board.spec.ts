@@ -240,3 +240,57 @@ test('FR-106 FR-107: 설정 시트에서 ① 입력 설정을 바꾸면 리비�
     '프로젝트 설정이 바뀜',
   );
 });
+
+test('GWT-152-1 AC-152-1 COPYRIGHT_BLOCKED: blocked 문서 에디터 → 승인 버튼 비활성, 툴팁 "저작권 차단 — 수정 후 재검사가 필요합니다"', async ({
+  browser,
+}) => {
+  const page = await loggedInPage(browser);
+  const projectId = await createProject(page.request);
+  await saveContent(page.request, projectId, 'project_brief', '## 작품 개요\n복수극');
+  await withDb(async (client) => {
+    await client.query(
+      `update documents set status = 'blocked' where project_id = $1 and type = 'project_brief'`,
+      [projectId],
+    );
+  });
+
+  await page.goto(`/projects/${projectId}/documents/project_brief`);
+  const approve = page.getByRole('toolbar', { name: '문서 행위' }).getByRole('button', {
+    name: '승인',
+    exact: true,
+  });
+  await expect(approve).toBeDisabled();
+  await expect(approve).toHaveAccessibleDescription('저작권 차단 — 수정 후 재검사가 필요합니다');
+  await approve.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('저작권 차단 — 수정 후 재검사가 필요합니다');
+  // 비활성 버튼을 눌러도 승인 모달이 열리지 않는다(11 7.3-2).
+  await approve.click({ force: true });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('FR-126 TD-05: 버전 패널에서 v1로 되돌리면 새 버전 v3이 현재가 되고 본문이 v1 내용이다', async ({
+  browser,
+}) => {
+  const page = await loggedInPage(browser);
+  const projectId = await createProject(page.request);
+  await saveContent(page.request, projectId, 'worldbuilding', '## 세계관\n첫 판본');
+  await saveContent(page.request, projectId, 'worldbuilding', '## 세계관\n둘째 판본');
+
+  await page.goto(`/projects/${projectId}/documents/worldbuilding`);
+  const panel = page.getByRole('complementary', { name: '문서 패널' });
+  await panel.getByRole('tab', { name: '버전' }).click();
+  const rows = panel.getByTestId('version-row');
+  await expect(rows).toHaveCount(2);
+  // 현재 버전(v2) 행에는 되돌리기가 없다.
+  await expect(
+    panel.locator('[data-version-no="2"]').getByRole('button', { name: '이 버전으로 되돌리기' }),
+  ).toHaveCount(0);
+  await panel
+    .locator('[data-version-no="1"]')
+    .getByRole('button', { name: '이 버전으로 되돌리기' })
+    .click();
+
+  await expect(rows).toHaveCount(3);
+  await expect(panel.locator('[data-version-no="3"]')).toContainText('현재');
+  await expect(page.locator('.cm-content')).toContainText('첫 판본');
+});
