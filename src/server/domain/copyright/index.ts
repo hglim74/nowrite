@@ -93,3 +93,47 @@ export {
   type UpdatedCopyrightSettings,
 } from './settings';
 export { aggregateVerdict, itemVerdict, VERDICT_RANK, type ItemResult } from './verdict';
+export { createInputFilterItem } from './input-filter/item';
+export {
+  detectL1,
+  L1_MAX_FINDINGS,
+  L1_MAX_HINTS,
+  L1_TARGET_MAX_CHARS,
+  type L1Finding,
+  type L1PatternHint,
+  type L1PatternId,
+  type L1Result,
+} from './input-filter/l1';
+export {
+  buildLexiconIndex,
+  getLexiconIndex,
+  lexiconViolations,
+  normalizeLexiconText,
+  type LexiconIndex,
+  type LexiconTerm,
+} from './input-filter/lexicon';
+export { Lexicon, LEXICON_MIN_ENTRIES, LexiconEntry } from './input-filter/lexicon.schema';
+export { previewInputFilter } from './input-filter/preview';
+export { previewProjectInputFilter } from './input-filter/preview-service';
+export { buildProjectInputTarget, projectInputOutcomes } from './input-filter/project-input';
+export {
+  findProjectInputFindings,
+  loadProjectInputsByRev,
+  loadProjectInputSource,
+  type ProjectInputSource,
+} from './input-filter/repository';
+export {
+  buildInputFilterResult,
+  detectL1Inputs,
+  inputFilterSummary,
+  l2Findings,
+  mergeFindings,
+  nonEmptyInputs,
+  PROJECT_INPUT_FIELDS,
+  projectInputFields,
+  toInputFilterDraft,
+  type BuildInputFilterResultInput,
+  type FieldHint,
+  type InputFilterInput,
+  type L2FindingItem,
+} from './input-filter/result';

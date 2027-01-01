@@ -43,3 +43,41 @@ export interface CopyrightTextSettings {
   textWarnChars: number;
   textBlockChars: number;
 }
+
+// 입력 필터 미리보기(06 FR-411, 08 P-07·P-08). trim 후 0~4,000자(코드포인트), 넘으면 400 VALIDATION_ERROR(AC-411-4).
+export const INPUT_FILTER_PREVIEW_MAX_CHARS = 4000;
+
+export const INPUT_FILTER_PREVIEW_MESSAGES = {
+  text: '검사할 입력은 4,000자 이하로 입력하세요.',
+  unknownField: '정의되지 않은 필드입니다.',
+  body: '요청 본문 형식이 올바르지 않습니다.',
+} as const;
+
+export const inputFilterPreviewBodySchema = z.strictObject(
+  {
+    text: z
+      .string({ error: INPUT_FILTER_PREVIEW_MESSAGES.text })
+      .trim()
+      .refine((text) => Array.from(text).length <= INPUT_FILTER_PREVIEW_MAX_CHARS, {
+        error: INPUT_FILTER_PREVIEW_MESSAGES.text,
+      }),
+  },
+  {
+    error: (issue) =>
+      issue.code === 'unrecognized_keys'
+        ? INPUT_FILTER_PREVIEW_MESSAGES.unknownField
+        : INPUT_FILTER_PREVIEW_MESSAGES.body,
+  },
+);
+
+export type InputFilterPreviewBody = z.infer<typeof inputFilterPreviewBodySchema>;
+
+// P-07·P-08 응답 발견 사항(06 FR-411). kind는 06 FR-410 발견 종류다.
+export interface InputFilterPreviewFinding {
+  start: number;
+  end: number;
+  kind:
+    'real_author' | 'existing_work' | 'existing_character' | 'real_person' | 'imitation_request';
+  name: string;
+  patternId?: string;
+}

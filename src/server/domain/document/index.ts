@@ -115,6 +115,7 @@ export {
 export {
   buildDocumentCheckTarget,
   type CheckSearchSettings,
+  COPYRIGHT_SELF_SIMILARITY_MIN,
   COPYRIGHT_SPLIT_CHARS,
   createDocumentCheckService,
   getDocumentCheckService,

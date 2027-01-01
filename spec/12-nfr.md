@@ -400,6 +400,7 @@ pino JSON 한 줄(01 7.5). 공통 필수 필드와 이벤트별 필드는 다음
 | `web_search.call` | info | 검색 1회(`queryLength`, `hits`, `durationMs`, 질의 원문은 남기지 않음) |
 | `embedding.retry` | warn | 임베딩 배치 재시도(대기 ms, 원인, 입력 원문은 남기지 않음, D-730) |
 | `copyright.corpus_pending` | warn | J5 텍스트 유사도 색인 대기 120초 초과(09 3.4, `pendingSourceCount`, `waitedMs`, D-736) |
+| `input_filter.l2_finding` | info | 입력 필터 L2가 사전에 없는 `existing_work`·`existing_character`를 찾음(`kind`, `name`). 사전 수시 추가 후보 집계용(10 9.3-1, D-737) |
 | `gate.rejected` | warn | 도메인 가드 거절 |
 | `auth.login_failed` / `auth.login_locked` | warn | 5.1 |
 | `reconciler.redispatch` / `reconciler.timeout` | warn | 09 5.3 |

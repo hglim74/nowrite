@@ -1,0 +1,9 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20270102.1",
+  "model": "claude-haiku-5-5",
+  "stopReason": "end_turn",
+  "text": "{\"findings\":[],\"notes\":[]}",
+  "parsed": { "findings": [], "notes": [] },
+  "notes": "생성 작업 첫 단계 입력 필터 L2 기본 응답: 발견 0건. 생성 작업 테스트가 P-IF를 따로 스크립트하지 않을 때 쓴다"
+}

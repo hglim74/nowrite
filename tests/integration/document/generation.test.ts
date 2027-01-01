@@ -22,6 +22,7 @@ import {
   docRow,
   enqueueDocumentGeneration,
   forceApproved,
+  generationCalls,
   runDocumentGeneration,
 } from '../../helpers/documents';
 import type { TestAuth } from '../../helpers/auth';
@@ -193,7 +194,7 @@ describe('J1 document_generation 성공(FR-121, TD-02·TD-03)', () => {
     expect(queue.added.map((entry) => entry.jobId)).toContain(checks[0]!.id);
 
     // 블록 A만(①은 블록 B 없음), 작업 지시 → 프로젝트 설정(기획 메모 포함) 순서
-    const [call] = llm.calls;
+    const [call] = generationCalls(llm);
     expect(call!.system).toHaveLength(1);
     expect(call!.cacheBlocks).toEqual(['1h']);
     expect(call!.maxTokens).toBe(64_000);
@@ -260,7 +261,7 @@ describe('J1 document_generation 성공(FR-121, TD-02·TD-03)', () => {
     expect(events.find((e) => e.type === 'entity.updated')!.data.transition).toBe('TD-03');
 
     // 블록 B는 ①②③ 승인본 전문을 의존 순서로, 문서 머리표와 함께(09 7.2.1 항목 2, 10 3.1)
-    const [call] = llm.calls;
+    const [call] = generationCalls(llm);
     expect(call!.cacheBlocks).toEqual(['1h', '1h']);
     const blockB = call!.system[1]!.text;
     expect(blockB.indexOf('### [작품 기획서 · project_brief@v1]')).toBe(0);
@@ -303,7 +304,7 @@ describe('J1 document_generation 성공(FR-121, TD-02·TD-03)', () => {
     });
 
     // 현재 버전 전문 + 격리된 지시문(마커는 치환, 10 1.3-3·3.8.1)
-    const text = userText(llm.calls[0]!);
+    const text = userText(generationCalls(llm)[0]!);
     expect(text).toContain('### [현재 버전 · characters@v1]');
     expect(text).toContain(CHARACTERS);
     expect(text).toContain(
@@ -331,9 +332,9 @@ describe('J1 실패·취소(TD-04, 09 5.5·5.8)', () => {
     expect(after.status).toBe(before.status);
     expect(after.currentVersionId).toBe(before.currentVersionId);
     expect(await versionsOf(before.id)).toHaveLength(1);
-    expect(llm.calls).toHaveLength(3);
-    expect(userText(llm.calls[1]!)).toContain('직전 응답이 다음 규칙을 어겼습니다.');
-    expect(userText(llm.calls[1]!)).toContain('필수 섹션 "## 제목 후보"이 없습니다.');
+    expect(generationCalls(llm)).toHaveLength(3);
+    expect(userText(generationCalls(llm)[1]!)).toContain('직전 응답이 다음 규칙을 어겼습니다.');
+    expect(userText(generationCalls(llm)[1]!)).toContain('필수 섹션 "## 제목 후보"이 없습니다.');
     const failed = events.find((e) => e.type === 'job.failed');
     expect(failed!.data).toMatchObject({
       status: 'failed',
@@ -348,7 +349,7 @@ describe('J1 실패·취소(TD-04, 09 5.5·5.8)', () => {
     llm.script('document_generation', [{ delayMs: 600_000, text: PROJECT_BRIEF }]);
 
     const done = run(jobId, { cancelPollMs: 10 });
-    await expect.poll(() => llm.calls.length).toBe(1);
+    await expect.poll(() => generationCalls(llm).length).toBe(1);
     expect((await jobRow(jobId)).status).toBe('running');
     await db()
       .update(jobs)
@@ -382,7 +383,7 @@ describe('J1 실패·취소(TD-04, 09 5.5·5.8)', () => {
     expect(job.status).toBe('failed');
     expect(job.error!.code).toBe('CONTEXT_TOO_LARGE');
     expect(job.usage).toBeNull();
-    expect(llm.calls).toHaveLength(0);
+    expect(generationCalls(llm)).toHaveLength(0);
     expect((await docRow(projectId, 'project_brief')).status).toBe('draft');
   });
 
@@ -399,7 +400,7 @@ describe('J1 실패·취소(TD-04, 09 5.5·5.8)', () => {
     const job = await jobRow(jobId);
     expect(job.status).toBe('failed');
     expect(job.error!.code).toBe('LLM_REFUSED');
-    expect(llm.calls).toHaveLength(1);
+    expect(generationCalls(llm)).toHaveLength(1);
     expect((await docRow(projectId, 'project_brief')).currentVersionId).toBeNull();
   });
 
@@ -412,7 +413,7 @@ describe('J1 실패·취소(TD-04, 09 5.5·5.8)', () => {
 
     const job = await jobRow(jobId);
     expect(job.error!.code).toBe('LLM_UNAVAILABLE');
-    expect(llm.calls).toHaveLength(1);
+    expect(generationCalls(llm)).toHaveLength(1);
   });
 
   it('09 5.6 TARGET_STATE_CHANGED: 저장 시점에 프로젝트가 보관됐으면 결과를 버리고 canceled', async () => {
@@ -467,7 +468,9 @@ describe('D-03 POST …/generate(FR-121·FR-122, TD-01)', () => {
     llm.script('document_generation', [{ text: PROJECT_BRIEF }]);
     await run(body.jobId);
     expect((await jobRow(body.jobId)).status).toBe('succeeded');
-    expect(userText(llm.calls[0]!)).toContain('<user_instruction>\n[추가 지시]\n제목 후보를 짧게');
+    expect(userText(generationCalls(llm)[0]!)).toContain(
+      '<user_instruction>\n[추가 지시]\n제목 후보를 짧게',
+    );
   });
 
   it('AC-122-3 TD-01: approved ③ revise → payload에 현재 버전(baseVersionId)·지시문·직접 의존 승인본 근거 고정', async () => {
@@ -603,7 +606,7 @@ describe('J1 ⑤ 분할 생성(09 7.2.3, D-127·D-139)', () => {
 
     const job = await jobRow(jobId);
     expect(job.status).toBe('succeeded');
-    expect(llm.calls).toHaveLength(3);
+    expect(generationCalls(llm)).toHaveLength(3);
     const versions = await versionsOf(doc.id);
     expect(versions).toHaveLength(1);
     expect(versions[0]!.content).toBe(episodeOutline(numbers(1, 120)).replace(/\n+$/, ''));
@@ -611,11 +614,11 @@ describe('J1 ⑤ 분할 생성(09 7.2.3, D-127·D-139)', () => {
     expect(job.usage?.byModel['claude-opus-5-5']?.calls).toBe(3);
     expect((await docRow(projectId, 'episode_outline')).status).toBe('copyright_check');
 
-    const [first, second, third] = llm.calls.map((call) => userText(call));
-    expect(llm.calls.every((call) => call.maxTokens === 32_000)).toBe(true);
+    const [first, second, third] = generationCalls(llm).map((call) => userText(call));
+    expect(generationCalls(llm).every((call) => call.maxTokens === 32_000)).toBe(true);
     // 블록 A·B(④ 전문)는 모든 분할에서 같다(캐시 적중)
-    expect(llm.calls[1]!.system).toEqual(llm.calls[0]!.system);
-    expect(llm.calls[0]!.system[1]!.text).toContain(ARC_120);
+    expect(generationCalls(llm)[1]!.system).toEqual(generationCalls(llm)[0]!.system);
+    expect(generationCalls(llm)[0]!.system[1]!.text).toContain(ARC_120);
     expect(first).toContain('[작업] 1화부터 40화까지의 회차별 아웃라인 항목만 작성한다.');
     expect(first).toContain('| F-001 | 잉크 얼룩 | 1 | 6 |');
     expect(first).not.toContain('[바로 앞 회차 항목');
@@ -640,8 +643,8 @@ describe('J1 ⑤ 분할 생성(09 7.2.3, D-127·D-139)', () => {
     await run(jobId);
 
     expect((await jobRow(jobId)).status).toBe('succeeded');
-    expect(llm.calls).toHaveLength(4);
-    const retry = userText(llm.calls[2]!);
+    expect(generationCalls(llm)).toHaveLength(4);
+    const retry = userText(generationCalls(llm)[2]!);
     expect(retry).toContain('직전 응답이 다음 규칙을 어겼습니다.');
     expect(retry).toContain('80화 누락');
     expect(retry).toContain('[작업] 41화부터 80화까지');
@@ -664,7 +667,7 @@ describe('J1 ⑤ 분할 생성(09 7.2.3, D-127·D-139)', () => {
     const job = await jobRow(jobId);
     expect(job.status).toBe('failed');
     expect(job.error!.code).toBe('OUTPUT_SCHEMA_INVALID');
-    expect(llm.calls).toHaveLength(4);
+    expect(generationCalls(llm)).toHaveLength(4);
     expect(await versionsOf(doc.id)).toHaveLength(0);
     expect(await docRow(projectId, 'episode_outline')).toMatchObject({
       status: 'draft',
@@ -682,7 +685,7 @@ describe('J1 ⑤ 분할 생성(09 7.2.3, D-127·D-139)', () => {
     ]);
 
     const done = run(jobId, { cancelPollMs: 10 });
-    await expect.poll(() => llm.calls.length).toBe(2);
+    await expect.poll(() => generationCalls(llm).length).toBe(2);
     await db()
       .update(jobs)
       .set({ cancelRequestedAt: new Date(clock.now()) })
@@ -713,7 +716,7 @@ describe('J1 ⑤ 분할 생성(09 7.2.3, D-127·D-139)', () => {
     await run(jobId);
 
     expect((await jobRow(jobId)).status).toBe('succeeded');
-    const second = userText(llm.calls[1]!);
+    const second = userText(generationCalls(llm)[1]!);
     expect(second).toContain('### [현재 버전 · episode_outline@v1]');
     expect(second).toContain('### 41화: 41화 제목');
     expect(second).not.toContain('### 1화: 1화 제목\n');

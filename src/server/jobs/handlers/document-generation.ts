@@ -57,6 +57,7 @@ import { EPISODE_OUTLINE_MAX_TIMEOUT_SEC, JOB_TIMEOUT_SEC } from '../queue-confi
 import type { QueuePort } from '../queue-port';
 import type { JobHandler } from '../registry';
 import type { PublishJobEvent } from '../service';
+import { runInstructionFilter } from './input-filter-check';
 import { failureOf, type JobFailure, runJob } from './run-job';
 
 // 10 1.4.1 NOTES 합계 상한
@@ -222,9 +223,23 @@ export function createDocumentGenerationHandler(deps: DocumentGenerationHandlerD
           const expected = expectedDocumentChars(source);
           const generatingPercent = (outputChars: number) =>
             10 + Math.floor(75 * Math.min(1, outputChars / expected));
-          // 지시문 입력 필터(06 FR-411)는 T-301이 붙인다. 그 전까지 결과는 null이다(D-727).
-          const inputFilterStage = async () => {
+          // 지시문 입력 필터(06 FR-411, 09 1.2). L2 최종 실패면 생성은 계속하고 l2_failed로 남긴다.
+          let inputFilterResult: InputFilterResult | null = null;
+          const inputFilterStage = async (client: LlmClient) => {
             await reportProgress({ stage: 'input_filter', percent: 5 });
+            inputFilterResult = await runInstructionFilter(client, source, payload, {
+              db,
+              ownerId: row.ownerId,
+              projectId: row.projectId,
+              jobId: row.id,
+              signal,
+              now: () => new Date(clock.now()),
+              logger: ctx.logger,
+              onResult: (result) => {
+                llmCalls += 1;
+                usage.record('input_filter', result, { promptVersion: PROMPT_VERSION });
+              },
+            });
             await checkpoint();
             await reportProgress({ stage: 'generating', percent: 10, outputChars: 0 });
           };
@@ -258,7 +273,7 @@ export function createDocumentGenerationHandler(deps: DocumentGenerationHandlerD
             const parts = buildDocumentContext(source, payload, { cacheTtl: route.cacheTtl });
             await measureDocumentContext(client, parts, { maxInputTokens, signal });
             await checkpoint();
-            await inputFilterStage();
+            await inputFilterStage(client);
             const generated = await generateValidated(
               client,
               request(parts, DOCUMENT_MAX_OUTPUT_TOKENS, 0),
@@ -289,7 +304,7 @@ export function createDocumentGenerationHandler(deps: DocumentGenerationHandlerD
             const first = contextOf(firstRange, null);
             await measureDocumentContext(client, first, { maxInputTokens, signal });
             await checkpoint();
-            await inputFilterStage();
+            await inputFilterStage(client);
 
             const parts: string[] = [];
             const partNotes: string[] = [];
@@ -333,7 +348,7 @@ export function createDocumentGenerationHandler(deps: DocumentGenerationHandlerD
             notes: notes.slice(0, 5),
             model,
             genreTemplateVersion: getGenreTemplate(source.project.genreTemplate).version,
-            inputFilterResult: null,
+            inputFilterResult,
           };
         },
         save: async (tx, row, out, now) => {

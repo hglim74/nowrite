@@ -193,10 +193,12 @@ test('GWT-373-1 AC-373-1: ③ stale(③ basis의 ② = v2, ② 현재 승인 = v
   });
 
   await page.goto(`/projects/${projectId}/documents/characters`);
+  // 스트리밍 중에는 같은 안내가 숨은 Suspense 경계(`<div hidden>`)에도 있으므로 보이는 main 안에서 찾는다.
+  const main = page.getByRole('main');
   await expect(
-    page.getByText('②(세계관 설정)이 새 내용으로 승인되어 이 문서를 다시 확인해야 합니다.'),
+    main.getByText('②(세계관 설정)이 새 내용으로 승인되어 이 문서를 다시 확인해야 합니다.'),
   ).toBeVisible();
-  await page.getByRole('link', { name: '무엇이 바뀌었나' }).click();
+  await main.getByRole('link', { name: '무엇이 바뀌었나' }).click();
 
   await expect(page).toHaveURL(/\/documents\/worldbuilding\?compare=/);
   await expect(page.getByTestId('diff-header-left')).toContainText('v2 ·');

@@ -1,0 +1,2461 @@
+{
+  "version": "20270102.1",
+  "entries": [
+    {
+      "id": "LX-0001",
+      "name": "나 혼자만 레벨업",
+      "aliases": ["나혼렙", "Solo Leveling"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0002",
+      "name": "전지적 독자 시점",
+      "aliases": ["전독시", "Omniscient Reader"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0003",
+      "name": "화산귀환",
+      "aliases": ["Return of the Mount Hua Sect"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0004",
+      "name": "재벌집 막내아들",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0005",
+      "name": "달빛조각사",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0006",
+      "name": "템빨",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0007",
+      "name": "나노마신",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0008",
+      "name": "나 혼자 만렙 뉴비",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0009",
+      "name": "멸망 이후의 세계",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0010",
+      "name": "튜토리얼이 너무 어렵다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0011",
+      "name": "버림받은 황비",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0012",
+      "name": "닥터 최태수",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0013",
+      "name": "중증외상센터: 골든 아워",
+      "aliases": ["중증외상센터"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0014",
+      "name": "나는 될놈이다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0015",
+      "name": "던전 디펜스",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0016",
+      "name": "재혼 황후",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0017",
+      "name": "상수리나무 아래",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0018",
+      "name": "황제의 외동딸",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0019",
+      "name": "악녀는 마리오네트",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0020",
+      "name": "전생검신",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0021",
+      "name": "광마회귀",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0022",
+      "name": "북검전기",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0023",
+      "name": "학사신공",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0024",
+      "name": "환생표사",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0025",
+      "name": "검술명가 막내아들",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0026",
+      "name": "약먹는 천재마법사",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0027",
+      "name": "아카데미의 천재칼잡이",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0028",
+      "name": "메모라이즈",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0029",
+      "name": "게임 속 바바리안으로 살아남기",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0030",
+      "name": "소설 속 엑스트라",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0031",
+      "name": "괴물 공작가의 계약 공녀",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0032",
+      "name": "하렘의 남자들",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0033",
+      "name": "그녀가 공작저로 가야 했던 사정",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0034",
+      "name": "남주의 첫날밤을 가져버렸다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0035",
+      "name": "악역의 엔딩은 죽음뿐",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0036",
+      "name": "외과의사 엘리제",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0037",
+      "name": "내 남편과 결혼해줘",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0038",
+      "name": "황제와 여기사",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0039",
+      "name": "녹음의 관",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0040",
+      "name": "해골병사는 던전을 지키지 못했다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0041",
+      "name": "비뢰도",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0042",
+      "name": "묵향",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0043",
+      "name": "드래곤 라자",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0044",
+      "name": "눈물을 마시는 새",
+      "aliases": ["눈마새"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0045",
+      "name": "피를 마시는 새",
+      "aliases": ["피마새"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0046",
+      "name": "룬의 아이들",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0047",
+      "name": "하얀 늑대들",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0048",
+      "name": "세월의 돌",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0049",
+      "name": "가즈 나이트",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0050",
+      "name": "퓨처 워커",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0051",
+      "name": "폴라리스 랩소디",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0052",
+      "name": "권왕무적",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0053",
+      "name": "군림천하",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0054",
+      "name": "천마신교 낙양지부",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0055",
+      "name": "검은 머리 미군 대원수",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0056",
+      "name": "내가 키운 S급들",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0057",
+      "name": "킬 더 히어로",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0058",
+      "name": "회귀자 사용설명서",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0059",
+      "name": "데뷔 못 하면 죽는 병 걸림",
+      "aliases": ["데못죽"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0060",
+      "name": "배드 본 블러드",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0061",
+      "name": "괴담에 떨어져도 출근을 해야 하는구나",
+      "aliases": ["괴담출근"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0062",
+      "name": "신화급 귀속 아이템을 손에 넣었다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0063",
+      "name": "귀환자의 마법은 특별해야 합니다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0064",
+      "name": "SSS급 죽어야 사는 헌터",
+      "aliases": ["SSS급 자살헌터"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0065",
+      "name": "무한의 마법사",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0066",
+      "name": "정령왕 엘퀴네스",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0067",
+      "name": "카르세아린",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0068",
+      "name": "옥스타칼니스의 아이들",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0069",
+      "name": "철혈검가 사냥개의 회귀",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0070",
+      "name": "화산전생",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0071",
+      "name": "절대검감",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0072",
+      "name": "왕의 딸로 태어났다고 합니다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0073",
+      "name": "레이디 베이비",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0074",
+      "name": "나는 이 집 아이",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0075",
+      "name": "접근 불가 레이디",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0076",
+      "name": "아빠, 나 이 결혼 안 할래요",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0077",
+      "name": "이번 생은 가주가 되겠습니다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0078",
+      "name": "황녀, 반역자를 각인시키다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0079",
+      "name": "내 동생 건들면 너희는 다 죽은 목숨이다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0080",
+      "name": "사내 맞선",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0081",
+      "name": "김비서가 왜 그럴까",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0082",
+      "name": "구르미 그린 달빛",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0083",
+      "name": "해를 품은 달",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0084",
+      "name": "성균관 유생들의 나날",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0085",
+      "name": "옷소매 붉은 끝동",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0086",
+      "name": "퇴마록",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0087",
+      "name": "갓 오브 블랙필드",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0088",
+      "name": "장씨세가 호위무사",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0089",
+      "name": "회귀수선전",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0090",
+      "name": "전지적 작가 시점",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0091",
+      "name": "나 혼자 탑에서 농사",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0092",
+      "name": "나 빼고 다 귀환자",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0093",
+      "name": "탑 매니지먼트",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0094",
+      "name": "전생했더니 S급 헌터",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0095",
+      "name": "만렙 플레이어의 100번째 회귀",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0096",
+      "name": "레벨업 못하는 플레이어",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0097",
+      "name": "헌터 세계의 귀환자",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0098",
+      "name": "마검사는 레벨업으로 최강이 된다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0099",
+      "name": "천재 흑마법사",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0100",
+      "name": "마법학교의 최하위 마법사",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0101",
+      "name": "이세계 착각 헌터",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0102",
+      "name": "부서진 성좌의 회귀",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0103",
+      "name": "빌런으로 살아가는 법",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0104",
+      "name": "악당의 아빠를 길들이다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0105",
+      "name": "폭군의 보모가 되었다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0106",
+      "name": "시녀로 살아남기",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0107",
+      "name": "원작은 읽지 않았습니다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0108",
+      "name": "악녀의 정의",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0109",
+      "name": "공작 부인의 50가지 티 레시피",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0110",
+      "name": "폭군의 누나로 산다는 것",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0111",
+      "name": "어린 공작님",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0112",
+      "name": "시한부 악녀의 해피엔딩",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0113",
+      "name": "나의 황제에게",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0114",
+      "name": "엘리자베트 공작부인",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0115",
+      "name": "마도전생기",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0116",
+      "name": "절대회귀",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0117",
+      "name": "무당기협",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0118",
+      "name": "남궁세가 막내공자",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0119",
+      "name": "환생천마",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0120",
+      "name": "투신전생기",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0121",
+      "name": "일검투신",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0122",
+      "name": "천마님 천하를 어지럽히다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0123",
+      "name": "신의 탑",
+      "aliases": ["Tower of God"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0124",
+      "name": "갓 오브 하이스쿨",
+      "aliases": ["갓오하", "The God of High School"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0125",
+      "name": "이태원 클라쓰",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0126",
+      "name": "유미의 세포들",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0127",
+      "name": "여신강림",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0128",
+      "name": "싸움독학",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0129",
+      "name": "나이트런",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0130",
+      "name": "덴마",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0131",
+      "name": "스위트홈",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0132",
+      "name": "지금 우리 학교는",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0133",
+      "name": "타인은 지옥이다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0134",
+      "name": "신과함께",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0135",
+      "name": "미생",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0136",
+      "name": "치즈인더트랩",
+      "aliases": ["치인트"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0137",
+      "name": "연애혁명",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0138",
+      "name": "프리드로우",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0139",
+      "name": "소녀의 세계",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0140",
+      "name": "패션왕",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0141",
+      "name": "뷰티풀 군바리",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0142",
+      "name": "기기괴괴",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0143",
+      "name": "조의 영역",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0144",
+      "name": "열혈강호",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0145",
+      "name": "용비불패",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0146",
+      "name": "바람의 나라",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0147",
+      "name": "레드스톰",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0148",
+      "name": "호랑이형님",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0149",
+      "name": "좀비딸",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0150",
+      "name": "쌉니다 천리마마트",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0151",
+      "name": "나빌레라",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0152",
+      "name": "정년이",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0153",
+      "name": "살인자ㅇ난감",
+      "aliases": ["살인자 o 난감"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0154",
+      "name": "경이로운 소문",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0155",
+      "name": "어쩌다 발견한 하루",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0156",
+      "name": "비질란테",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0157",
+      "name": "랜덤채팅의 그녀",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0158",
+      "name": "용이 산다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0159",
+      "name": "일렉시드",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0160",
+      "name": "더 복서",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0161",
+      "name": "입학용병",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0162",
+      "name": "약한영웅",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0163",
+      "name": "선천적 얼간이들",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0164",
+      "name": "와라! 편의점",
+      "aliases": ["와라 편의점"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0165",
+      "name": "복학왕",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0166",
+      "name": "쿠베라",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0167",
+      "name": "테러맨",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0168",
+      "name": "이두나!",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0169",
+      "name": "바른연애 길잡이",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0170",
+      "name": "놓지마 정신줄",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0171",
+      "name": "낢이 사는 이야기",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0172",
+      "name": "은밀하게 위대하게",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0173",
+      "name": "닥터 프로스트",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0174",
+      "name": "하루만 네가 되고 싶어",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0175",
+      "name": "어느 날 공주가 되어버렸다",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0176",
+      "name": "사신소년",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0177",
+      "name": "신암행어사",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0178",
+      "name": "나노리스트",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0179",
+      "name": "윈드브레이커",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0180",
+      "name": "가비지타임",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0181",
+      "name": "인생존망",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0182",
+      "name": "격기3반",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0183",
+      "name": "해리 포터",
+      "aliases": ["Harry Potter"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0184",
+      "name": "반지의 제왕",
+      "aliases": ["The Lord of the Rings"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0185",
+      "name": "호빗",
+      "aliases": ["The Hobbit"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0186",
+      "name": "나니아 연대기",
+      "aliases": ["Narnia"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0187",
+      "name": "얼음과 불의 노래",
+      "aliases": ["A Song of Ice and Fire"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0188",
+      "name": "왕좌의 게임",
+      "aliases": ["Game of Thrones"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0189",
+      "name": "듄",
+      "aliases": ["Dune"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0190",
+      "name": "스타워즈",
+      "aliases": ["Star Wars"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0191",
+      "name": "어스시",
+      "aliases": ["Earthsea"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0192",
+      "name": "위쳐",
+      "aliases": ["The Witcher"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0193",
+      "name": "원피스",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0194",
+      "name": "나루토",
+      "aliases": ["Naruto"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0195",
+      "name": "드래곤볼",
+      "aliases": ["Dragon Ball"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0196",
+      "name": "진격의 거인",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0197",
+      "name": "귀멸의 칼날",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0198",
+      "name": "강철의 연금술사",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0199",
+      "name": "헌터×헌터",
+      "aliases": ["헌터x헌터", "Hunter x Hunter"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0200",
+      "name": "블리치",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0201",
+      "name": "주술회전",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0202",
+      "name": "체인소 맨",
+      "aliases": ["Chainsaw Man"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0203",
+      "name": "소드 아트 온라인",
+      "aliases": ["Sword Art Online"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0204",
+      "name": "전생했더니 슬라임이었던 건에 대하여",
+      "aliases": ["전생슬", "전생했더니 슬라임"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0205",
+      "name": "오버로드",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0206",
+      "name": "Re:제로부터 시작하는 이세계 생활",
+      "aliases": ["리제로"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0207",
+      "name": "나의 히어로 아카데미아",
+      "aliases": ["히로아카"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0208",
+      "name": "데스노트",
+      "aliases": ["Death Note"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0209",
+      "name": "신세기 에반게리온",
+      "aliases": ["에반게리온"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0210",
+      "name": "코드 기어스",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0211",
+      "name": "스즈미야 하루히의 우울",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0212",
+      "name": "십이국기",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0213",
+      "name": "은하영웅전설",
+      "aliases": ["은영전"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0214",
+      "name": "헝거 게임",
+      "aliases": ["Hunger Games"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0215",
+      "name": "트와일라잇",
+      "aliases": ["Twilight"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0216",
+      "name": "포켓몬스터",
+      "aliases": ["포켓몬"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0217",
+      "name": "젤다의 전설",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0218",
+      "name": "파이널 판타지",
+      "aliases": ["Final Fantasy"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0219",
+      "name": "사조영웅전",
+      "aliases": ["영웅문"],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0220",
+      "name": "천룡팔부",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0221",
+      "name": "소오강호",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0222",
+      "name": "의천도룡기",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0223",
+      "name": "녹정기",
+      "aliases": [],
+      "kind": "existing_work",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0224",
+      "name": "성진우",
+      "aliases": ["Sung Jinwoo"],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0225",
+      "name": "김독자",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0226",
+      "name": "유중혁",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0227",
+      "name": "청명",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0228",
+      "name": "진도준",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0229",
+      "name": "한수영",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0230",
+      "name": "유상아",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0231",
+      "name": "차해인",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0232",
+      "name": "위드",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0233",
+      "name": "그리드",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0234",
+      "name": "후치 네드발",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0235",
+      "name": "케이건 드라카",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0236",
+      "name": "나비에",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0237",
+      "name": "아타나시아",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0238",
+      "name": "리프탄",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0239",
+      "name": "페넬로페 에카르트",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0240",
+      "name": "라이제르",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0241",
+      "name": "진모리",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0242",
+      "name": "박새로이",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0243",
+      "name": "장그래",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0244",
+      "name": "홍설",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0245",
+      "name": "스물다섯번째 밤",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0246",
+      "name": "헤르미온느",
+      "aliases": ["Hermione"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0247",
+      "name": "론 위즐리",
+      "aliases": ["Ron Weasley"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0248",
+      "name": "볼드모트",
+      "aliases": ["Voldemort"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0249",
+      "name": "덤블도어",
+      "aliases": ["Dumbledore"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0250",
+      "name": "간달프",
+      "aliases": ["Gandalf"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0251",
+      "name": "프로도 배긴스",
+      "aliases": ["Frodo"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0252",
+      "name": "아라곤",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0253",
+      "name": "골룸",
+      "aliases": ["Gollum"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0254",
+      "name": "사우론",
+      "aliases": ["Sauron"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0255",
+      "name": "존 스노우",
+      "aliases": ["Jon Snow"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0256",
+      "name": "대너리스 타르가르옌",
+      "aliases": ["대너리스"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0257",
+      "name": "몽키 D. 루피",
+      "aliases": ["루피"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0258",
+      "name": "롤로노아 조로",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0259",
+      "name": "우즈마키 나루토",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0260",
+      "name": "에렌 예거",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0261",
+      "name": "리바이 아커만",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0262",
+      "name": "카마도 탄지로",
+      "aliases": ["탄지로"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0263",
+      "name": "에드워드 엘릭",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0264",
+      "name": "고죠 사토루",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0265",
+      "name": "야가미 라이토",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0266",
+      "name": "키리토",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0267",
+      "name": "셜록 홈즈",
+      "aliases": ["Sherlock Holmes"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0268",
+      "name": "스파이더맨",
+      "aliases": ["Spider-Man"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0269",
+      "name": "아이언맨",
+      "aliases": ["Iron Man"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0270",
+      "name": "배트맨",
+      "aliases": ["Batman"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0271",
+      "name": "슈퍼맨",
+      "aliases": ["Superman"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0272",
+      "name": "피카츄",
+      "aliases": ["Pikachu"],
+      "kind": "existing_character",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0273",
+      "name": "손오반",
+      "aliases": [],
+      "kind": "existing_character",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0274",
+      "name": "추공",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0275",
+      "name": "싱숑",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0276",
+      "name": "비가",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0277",
+      "name": "산경",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0278",
+      "name": "이영도",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0279",
+      "name": "전민희",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0280",
+      "name": "남희성",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0281",
+      "name": "박새날",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0282",
+      "name": "한중월야",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0283",
+      "name": "알파타르트",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0284",
+      "name": "플루토스",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0285",
+      "name": "야옹이",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0286",
+      "name": "박태준",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0287",
+      "name": "SIU",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0288",
+      "name": "손제호",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0289",
+      "name": "박용제",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0290",
+      "name": "조석",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0291",
+      "name": "주호민",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0292",
+      "name": "윤태호",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0293",
+      "name": "강풀",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0294",
+      "name": "기안84",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0295",
+      "name": "순끼",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0296",
+      "name": "이말년",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0297",
+      "name": "용대운",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0298",
+      "name": "전동조",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0299",
+      "name": "이우혁",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0300",
+      "name": "J.K. 롤링",
+      "aliases": ["J. K. Rowling", "조앤 롤링"],
+      "kind": "real_author",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0301",
+      "name": "J.R.R. 톨킨",
+      "aliases": ["톨킨", "Tolkien"],
+      "kind": "real_author",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0302",
+      "name": "조지 R. R. 마틴",
+      "aliases": ["George R. R. Martin"],
+      "kind": "real_author",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0303",
+      "name": "오다 에이치로",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0304",
+      "name": "도리야마 아키라",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0305",
+      "name": "이사야마 하지메",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0306",
+      "name": "카와하라 레키",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": false,
+      "addedIn": "20270102.1"
+    },
+    {
+      "id": "LX-0307",
+      "name": "김용",
+      "aliases": [],
+      "kind": "real_author",
+      "exactOnly": true,
+      "addedIn": "20270102.1"
+    }
+  ]
+}
