@@ -27,7 +27,7 @@ export const documentQuotedName = (docType: DocumentTypeCode): string => {
 };
 
 // 받침 있으면 "이", 없으면 "가"(한글 음절 밖은 "이")
-const subjectParticle = (word: string): string => {
+export const subjectParticle = (word: string): string => {
   const code = word.charCodeAt(word.length - 1) - 0xac00;
   if (code < 0 || code > 11_171) return '이';
   return code % 28 === 0 ? '가' : '이';

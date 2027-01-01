@@ -126,6 +126,7 @@ flowchart LR
 | 10 | 떡밥 지연 | `overdueForeshadowingCount ≥ 1` | "떡밥 지연 n건" 링크 → S6 떡밥 탭(04 FR-261) | — | — | ○ | — | — | — | — |
 | 11 | 월 예산 | `LLM_MONTHLY_BUDGET_USD > 0` ∧ 이번 달(KST 1일 00:00부터) 추정 비용 ≥ 예산의 80% | "이번 달 추정 비용이 예산의 80%($160.00)에 도달했습니다"(12-nfr 3.6). 100% 도달 후에는 같은 형식으로 비율·금액만 바꾼다. 작업 등록은 막지 않는다(D-168). 링크 → `/usage` | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 
+- 구현 순서: 8은 P-03에 회차 상태가 들어오는 T-410, 9는 T-302, 11은 T-604가 붙인다. 그 전까지 S2는 1~6만 표시하고, 6의 "일시 정지"는 `lockedCount ≥ 1`로만 가른다(D-732).
 - 배너 색: 1·3 회색, 4·5·6(닫힘·일시 정지)·7(진행)·8 파랑 계열 정보, 2·7(실패)·9·10·11 주황 경고, 6(열림) 초록. 각 배너는 아이콘 + 문구 + 버튼이며 `role="status"`(실패·경고는 `role="alert"`).
 - 입력 필터 배너 숨기기는 서버에 저장해야 하지만(06 FR-412) 08에 엔드포인트가 없다. 이 문서는 `PUT /api/projects/{projectId}/input-filter/dismissal { reportId }`(P-09, 200 `{ project }`)와 `Project.inputFilter.dismissed: boolean`(최신 보고서 ID = 숨긴 보고서 ID)을 전제로 하고 08·07 개정으로 인계한다(D-156). 개정 전에는 [이 결과 숨기기] 버튼을 숨기고 배너는 항상 표시한다.
 - 월 예산 배너(11)의 값은 `(app)/layout.tsx` 서버 컴포넌트가 이번 달 `jobs.usage` 합계(A-05와 같은 집계)와 `LLM_MONTHLY_BUDGET_USD`로 계산해 넘긴다(08에 별도 필드 없음, D-243). 이 배너는 프로젝트 밖 화면(S1·U)에도 같은 `BannerStack`으로 맨 위에 표시한다. 웹훅 알림(80%·100% 각 1회)은 reconciler 담당이다(12-nfr 8.3, 09 5장).
@@ -618,6 +619,8 @@ flowchart LR
 | `upstream_changed` | "{②(세계관 설정)}이 새 내용으로 승인됨" | 03 FR-141 문구 + [무엇이 바뀌었나](05 FR-373) |
 | `project_settings_changed` | "프로젝트 설정이 바뀜" | 03 FR-141 문구 + [설정 보기](`?panel=settings`) |
 | `plan_revision` | "총 회차 {100}화 → {120}화 조정" | 03 FR-141 문구 + [조정 내역](S8-D). "내용 유지하고 재확인" 버튼 없음(AC-141-2) |
+
+- `plan_revision` 카드 한 줄의 이전·이후 총 회차는 P-03(`Project.documents[].stale`)에 없다. 값이 들어올 때까지(T-506) 보드 카드는 "총 회차 조정"으로 숫자 없이 표시한다(D-732).
 
 ### 6.5 저작권 항목(`copyright_item_code`, 06 FR-470 순서 고정)
 `input_filter` 입력 필터 · `proper_noun` 고유명사 충돌 · `plot_similarity` 설정·플롯 유사도 · `text_similarity` 텍스트 유사도 · `quotation` 인용 · `trademark_person` 상표·실존 인물. 비적용 항목은 "해당 없음"(회색 `Minus`).

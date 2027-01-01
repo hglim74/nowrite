@@ -36,4 +36,4 @@ branch: feat/T-210-project-list-wizard-ui
 
 ## 작업 기록
 - 2027-01-01 시작. X-04 확인 결과와 구현 판단은 D-731. 로컬 CI 재현(format·lint·lint:deps·typecheck·prompt-version·unit 95파일 2,221건·integration 35파일 542건·db:generate 변경 없음·build·e2e 32건) 통과. 단위 커버리지 하락(66.63% → 64.11%)은 14 9.4 제외 범위(`src/components/**`·`page.tsx`)의 화면 코드 때문이다.
-- PR #번호 / 머지 커밋 해시
+- PR #39 / 머지 커밋 011ded7

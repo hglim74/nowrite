@@ -24,9 +24,9 @@ branch: feat/T-211-document-board-ui
   - 사용량 보드 머리글 요약은 T-604
 
 ## 완료 조건
-- [ ] `document-board.spec.ts` 통과(GWT-150-1·141-1)
-- [ ] SSE `entity.updated` 수신 후 2초 이내 카드 갱신(AC-150-2)
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] `document-board.spec.ts` 통과(GWT-150-1·141-1)
+- [x] SSE `entity.updated` 수신 후 2초 이내 카드 갱신(AC-150-2)
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.2 T-211
@@ -36,4 +36,4 @@ branch: feat/T-211-document-board-ui
 - spec/14-test-plan.md 7.3
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작. 결정 D-732. 로컬 CI(format·lint·lint:deps·typecheck·prompt-version·unit 2240·integration 542·db:generate 변경 없음·build·e2e 38) 통과. 배너 8·일시 정지 보강은 T-410, `plan_revision` 숫자는 T-506으로 넘김.
