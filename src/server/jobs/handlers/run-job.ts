@@ -23,6 +23,7 @@ import {
   markJobRunning,
 } from '../job-rows';
 import { jobPayloadSchema, type JobPayloadOf } from '../payloads';
+import { ATTEMPTS_OF } from '../queue-config';
 import { dispatchJobs } from '../queue';
 import type { QueuePort } from '../queue-port';
 import type { JobHandlerContext } from '../registry';
@@ -308,6 +309,22 @@ export async function runJob<T extends JobType, Out>(
     });
   } catch (error) {
     const failure = classify(error, controller.signal, spec.classifyError);
+    // 09 5.2·14장: 결정적 작업(J9~J11)은 마지막 시도 전까지 예외를 다시 던져 BullMQ 재시도(백오프 10·20초)를 받는다.
+    // 취소·마감은 다시 해도 같은 결과라 바로 끝낸다. 재시도 중에는 상태를 바꾸지 않는다(02 8장).
+    if (failure.error.code === 'INTERNAL' && row.attemptsMade < ATTEMPTS_OF[spec.type]) {
+      logger.warn(
+        {
+          event: 'job.failed',
+          ...fields,
+          code: 'INTERNAL',
+          attempt: row.attemptsMade,
+          willRetry: true,
+          err: error,
+        },
+        'job attempt failed, retry scheduled',
+      );
+      throw error;
+    }
     if (failure.error.code === 'INTERNAL') {
       logger.error({ event: 'job.failed', ...fields, err: error }, 'job handler threw');
     }

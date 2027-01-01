@@ -88,46 +88,65 @@ const ZERO_USAGE: LlmUsage = {
   webSearchRequests: 0,
 };
 
-class RetryRunner {
-  private readonly random: () => number;
-  private readonly maxRetries: number;
+export interface RetryTransientOptions {
+  clock: Clock;
+  logger: RetryLogger;
+  signal?: AbortSignal;
+  random?: () => number;
+  deadlineAt?: number;
+  maxRetries?: number;
+  // 재시도 대기 로그의 event 값과 추가 필드(예: llm.retry, embedding.retry)
+  event: string;
+  logContext?: Record<string, unknown>;
+}
 
-  constructor(private readonly deps: RetryDeps) {
-    this.random = deps.random ?? Math.random;
-    this.maxRetries = deps.maxRetries ?? DEFAULT_MAX_RETRIES;
+// op을 09 5.1 정책대로 반복한다. 일시 오류만 재시도하고, 횟수·마감을 다 쓰면 마지막 오류를 던진다.
+// LLM(withRetry)과 임베딩 배치가 함께 쓴다(D-119 재시도 한곳 관리).
+export async function retryTransient<R>(
+  op: (retryIndex: number) => Promise<R>,
+  options: RetryTransientOptions,
+): Promise<R> {
+  const { clock, logger, signal, deadlineAt, event, logContext = {} } = options;
+  const random = options.random ?? Math.random;
+  const maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
+  for (let retryIndex = 0; ; retryIndex++) {
+    try {
+      return await op(retryIndex);
+    } catch (e) {
+      // 취소·타임아웃·마감 신호로 끝난 호출은 재시도하지 않는다(09 5.3·5.5)
+      if (signal?.aborted) throw e;
+      if (classifyError(e) !== 'transient' || retryIndex >= maxRetries) throw e;
+      const delayMs = retryDelayMs(retryIndex, random, retryAfterOf(e));
+      if (deadlineAt !== undefined && clock.now() + delayMs > deadlineAt) throw e;
+      logger.warn(
+        { event, ...logContext, attempt: retryIndex + 1, delayMs, reason: errorReason(e) },
+        `${event} scheduled`,
+      );
+      await clock.sleep(delayMs, signal);
+    }
   }
+}
 
-  // op을 정책대로 반복한다. 재시도할 수 없거나 횟수·마감을 다 쓰면 마지막 오류를 던진다.
-  async run<R>(
+class RetryRunner {
+  constructor(private readonly deps: RetryDeps) {}
+
+  run<R>(
     task: LlmTask,
     signal: AbortSignal,
     op: (retryIndex: number) => Promise<R>,
     logContext: Record<string, unknown> = {},
   ): Promise<R> {
-    for (let retryIndex = 0; ; retryIndex++) {
-      try {
-        return await op(retryIndex);
-      } catch (e) {
-        // 취소·타임아웃·마감 신호로 끝난 호출은 재시도하지 않는다(09 5.3·5.5)
-        if (signal.aborted) throw e;
-        if (classifyError(e) !== 'transient' || retryIndex >= this.maxRetries) throw e;
-        const delayMs = retryDelayMs(retryIndex, this.random, retryAfterOf(e));
-        const { deadlineAt } = this.deps;
-        if (deadlineAt !== undefined && this.deps.clock.now() + delayMs > deadlineAt) throw e;
-        this.deps.logger.warn(
-          {
-            event: 'llm.retry',
-            ...logContext,
-            task,
-            attempt: retryIndex + 1,
-            delayMs,
-            reason: errorReason(e),
-          },
-          'llm call retry scheduled',
-        );
-        await this.deps.clock.sleep(delayMs, signal);
-      }
-    }
+    const { clock, logger, random, deadlineAt, maxRetries } = this.deps;
+    return retryTransient(op, {
+      clock,
+      logger,
+      signal,
+      event: 'llm.retry',
+      logContext: { ...logContext, task },
+      ...(random === undefined ? {} : { random }),
+      ...(deadlineAt === undefined ? {} : { deadlineAt }),
+      ...(maxRetries === undefined ? {} : { maxRetries }),
+    });
   }
 }
 

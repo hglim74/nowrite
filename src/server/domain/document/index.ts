@@ -165,3 +165,12 @@ export {
   type DictionaryMatchRank,
   type DictionarySearchResult,
 } from './dictionary-service';
+export {
+  loadDocumentIndexSource,
+  lockIndexSource,
+  replaceDocumentChunks,
+  type DocumentIndexRef,
+  type DocumentIndexSource,
+  type EmbeddedChunk,
+  type ReplaceDocumentChunksResult,
+} from './embedding-index';

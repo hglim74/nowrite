@@ -30,6 +30,7 @@ export const LOG_EVENTS = [
   'llm.output_invalid',
   'llm.routing_table',
   'web_search.call',
+  'embedding.retry',
   'gate.rejected',
   'auth.login_failed',
   'auth.login_locked',

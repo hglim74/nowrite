@@ -575,6 +575,10 @@ export interface JobResult {
   warning?: JobResultWarning;
   genreTemplateVersion?: string;
   promptVersion?: string;
+  /** J10·J11 대체된 버전은 저장 없이 성공(09 1.11). */
+  skipped?: 'superseded';
+  /** J10·J11 저장한 색인 행 수(청크 수). */
+  indexedRows?: number;
   /** LLM 출력 AI 메모(최대 5개, 호출 순 병합, 없으면 `[]`, 10 1.4.3, D-137). */
   notes: string[];
 }
