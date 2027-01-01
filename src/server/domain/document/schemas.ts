@@ -47,3 +47,26 @@ export const listDocumentVersionsQuerySchema = z.strictObject({
   cursor: z.string().min(1).optional(),
 });
 export type ListDocumentVersionsQuery = z.output<typeof listDocumentVersionsQuerySchema>;
+
+// 승인·수정 요청 사유 상한(02 6.4, approval 모듈 MAX_APPROVAL_REASON_CHARS와 같은 값).
+export const APPROVAL_REASON_MAX = 2_000;
+const approvalReason = z.string().max(APPROVAL_REASON_MAX, {
+  error: `사유는 ${APPROVAL_REASON_MAX.toLocaleString('en-US')}자 이하여야 합니다`,
+});
+
+// D-10. reportId는 클라이언트가 본 최신 보고서(D-109).
+export const approveDocumentBodySchema = z.strictObject({
+  reason: approvalReason.optional(),
+  reportId: z.uuid().optional(),
+});
+export type ApproveDocumentBody = z.output<typeof approveDocumentBodySchema>;
+
+// D-11
+export const requestDocumentChangesBodySchema = z.strictObject({
+  reason: approvalReason.optional(),
+});
+export type RequestDocumentChangesBody = z.output<typeof requestDocumentChangesBodySchema>;
+
+// D-12. 커서는 서버가 만든 불투명 문자열(created_at·id 키셋)이라 형식 검사는 서비스가 한다.
+export const listDocumentApprovalsQuerySchema = listDocumentVersionsQuerySchema;
+export type ListDocumentApprovalsQuery = z.output<typeof listDocumentApprovalsQuerySchema>;

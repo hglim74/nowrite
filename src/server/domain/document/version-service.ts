@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 
-import { type Db, type DbOrTx, getDb, type Tx } from '@/db/client';
+import { type Db, getDb, type Tx } from '@/db/client';
 import { ownedBy, scoped } from '@/db/owner-scope';
 import { documents, documentVersions } from '@/db/schema';
 import type {
@@ -36,6 +36,7 @@ import { transitionDocument } from './state-machine';
 import { parseDocument, validateDocumentStructure } from './structure';
 import {
   type DocumentRow,
+  findDocumentRow,
   guardError,
   hasActiveDocumentJob,
   lockProjectDocuments,
@@ -182,20 +183,6 @@ const toView = (row: DocumentVersionRow): DocumentVersionView => ({
   jobId: row.jobId,
   createdAt: row.createdAt.toISOString(),
 });
-
-// 문서 행(프로젝트당 type별 1행, 03 FR-103). 행이 없으면 프로젝트가 없거나 다른 소유자의 것이다.
-async function findDocumentRow(
-  db: DbOrTx,
-  ownerId: string,
-  projectId: string,
-  docType: DocumentType,
-): Promise<DocumentRow | null> {
-  const [row] = await scoped(db, ownerId)
-    .select()
-    .from(documents, eq(documents.projectId, projectId), eq(documents.type, docType))
-    .limit(1);
-  return row ?? null;
-}
 
 // FR-110 구조 검사 입력. ⑤ 떡밥 ID 검사는 ④ 승인본의 떡밥 ID를 쓰고, 승인본이 없으면 건너뛴다(D-715).
 async function structureProjectOf(

@@ -44,4 +44,4 @@ branch: feat/T-208-approval-domain
 - decisions.md D-52
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작. A(승인 게이트·D-10~D-12·TD-11→TD-13 전파, D-724) 로컬 커밋. B(설정 사전·D-13·J10/J11·`seedApprovedDocs`) 남음 / PR #번호 / 머지 커밋 해시

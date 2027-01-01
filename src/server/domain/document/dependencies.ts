@@ -142,6 +142,37 @@ export const isBasisCurrent = (
   });
 };
 
+// G-BASIS 실패 details.outdated(08 3.3 D-10). ②~⑥은 basis 값이 현재 승인 버전과 다른 직접 의존마다
+// `{ type, basisVersionId, currentApprovedVersionId }`, ①은 설정 리비전 한 행 `{ type, basisSettingsRev,
+// currentSettingsRev }`(D-724).
+export type OutdatedBasisEntry =
+  | { type: DocumentType; basisVersionId: string | null; currentApprovedVersionId: string | null }
+  | { type: 'project_brief'; basisSettingsRev: number | null; currentSettingsRev: number };
+
+export const outdatedBasis = (
+  type: DocumentType,
+  basis: DocumentBasis | null,
+  documents: DocumentStatusMap,
+  projectSettingsRev: number,
+): OutdatedBasisEntry[] => {
+  const deps = DIRECT_DEPENDENCIES[type];
+  if (deps.length === 0) {
+    const basisSettingsRev =
+      basis !== null && isSettingsBasis(basis) ? basis.project_settings_rev : null;
+    return basisSettingsRev === projectSettingsRev
+      ? []
+      : [{ type: 'project_brief', basisSettingsRev, currentSettingsRev: projectSettingsRev }];
+  }
+  const recorded = basis === null || isSettingsBasis(basis) ? {} : basis;
+  return deps.flatMap((dep) => {
+    const currentApprovedVersionId = documents[dep].approvedVersionId;
+    const basisVersionId = recorded[dep] ?? null;
+    return currentApprovedVersionId !== null && basisVersionId === currentApprovedVersionId
+      ? []
+      : [{ type: dep, basisVersionId, currentApprovedVersionId }];
+  });
+};
+
 // TD-01 payload·TD-06/07 basis 갱신 값(02 2.4). 승인 버전이 없는 의존은 넣지 않는다(G-DEPS가 먼저 막는다).
 export const currentBasis = (
   type: DocumentType,

@@ -425,7 +425,7 @@ export const GenerateDocumentBody = z.discriminatedUnion('mode', [
               "dictionaryUpdated": true,
               "writingGate": { "open": false, "blockingDocuments": [{ "type": "characters", "status": "stale", "staleReason": "upstream_changed" }, …] } } }
 ```
-- 가드: 404 → 409 `PROJECT_ARCHIVED` → `G-NOJOB` 409 `JOB_ALREADY_RUNNING` → `G-NO-EPISODE-JOB` 409 `EPISODE_JOB_RUNNING` → 상태(`blocked` 422 `COPYRIGHT_BLOCKED`, 그 외 ≠ `in_review` 409 `DOCUMENT_INVALID_TRANSITION`) → 409 `VERSION_CONFLICT`(`reportId` 불일치) → `G-REPORT` 422 `COPYRIGHT_REPORT_MISSING`/`COPYRIGHT_BLOCKED` → `G-REASON` 422 `WARN_REASON_REQUIRED`(`details = { minLength: 10, actualLength }`) → `G-DEPS` 422 `DOCUMENT_DEPENDENCY_NOT_APPROVED` → `G-BASIS` 422 `DOCUMENT_BASIS_OUTDATED`(`details.outdated = [{ type, basisVersionId, currentApprovedVersionId }]`)
+- 가드: 404 → 409 `PROJECT_ARCHIVED` → `G-NOJOB` 409 `JOB_ALREADY_RUNNING` → `G-NO-EPISODE-JOB` 409 `EPISODE_JOB_RUNNING` → 상태(`blocked` 422 `COPYRIGHT_BLOCKED`, 그 외 ≠ `in_review` 409 `DOCUMENT_INVALID_TRANSITION`) → 409 `VERSION_CONFLICT`(`reportId` 불일치) → `G-REPORT` 422 `COPYRIGHT_REPORT_MISSING`/`COPYRIGHT_BLOCKED` → `G-REASON` 422 `WARN_REASON_REQUIRED`(`details = { minLength: 10, actualLength }`) → `G-DEPS` 422 `DOCUMENT_DEPENDENCY_NOT_APPROVED` → `G-BASIS` 422 `DOCUMENT_BASIS_OUTDATED`(`details.outdated = [{ type, basisVersionId, currentApprovedVersionId }]`, ①은 `[{ type: "project_brief", basisSettingsRev, currentSettingsRev }]`, D-724)
 
 **D-11 `POST …/request-changes`** (TD-12)
 - 요청: `z.strictObject({ reason: z.string().max(2000).optional() })`

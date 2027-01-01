@@ -987,8 +987,32 @@ describe('TD-11 approve(02 2.3·3.2, D-37, D-40)', () => {
       { latestReport: warnReport },
     );
     const missing = approveWith({ type: 'approve' }, { latestReport: warnReport });
-    expect(errorOf(padded)).toEqual({ code: 'WARN_REASON_REQUIRED' });
-    expect(errorOf(missing)).toEqual({ code: 'WARN_REASON_REQUIRED' });
+    expect(errorOf(padded)).toEqual({
+      code: 'WARN_REASON_REQUIRED',
+      details: { minLength: 10, actualLength: 9 },
+    });
+    expect(errorOf(missing)).toEqual({
+      code: 'WARN_REASON_REQUIRED',
+      details: { minLength: 10, actualLength: 0 },
+    });
+  });
+
+  it('TD-11 D-109 VERSION_CONFLICT reportId가 현재 버전 최신 보고서와 다르면 G-REPORT보다 먼저 거절한다', () => {
+    const stale = approveWith(
+      { type: 'approve', reportId: 'cr_old' },
+      { latestReport: { id: 'cr_2', verdict: 'block' } },
+    );
+    const same = approveWith({ type: 'approve', reportId: 'cr_1' }, { latestReport: passReport });
+    const missing = approveWith({ type: 'approve', reportId: 'cr_1' }, { latestReport: null });
+    expect(errorOf(stale)).toEqual({
+      code: 'VERSION_CONFLICT',
+      details: { field: 'reportId', current: 'cr_2' },
+    });
+    expect(same.ok).toBe(true);
+    expect(errorOf(missing)).toEqual({
+      code: 'VERSION_CONFLICT',
+      details: { field: 'reportId', current: null },
+    });
   });
 
   it.each([
@@ -1034,7 +1058,18 @@ describe('TD-11 approve(02 2.3·3.2, D-37, D-40)', () => {
         basis: { project_brief: 'v_project_brief', worldbuilding: 'v_worldbuilding_old' },
       }),
     );
-    expect(errorOf(result)).toEqual({ code: 'DOCUMENT_BASIS_OUTDATED' });
+    expect(errorOf(result)).toEqual({
+      code: 'DOCUMENT_BASIS_OUTDATED',
+      details: {
+        outdated: [
+          {
+            type: 'worldbuilding',
+            basisVersionId: 'v_worldbuilding_old',
+            currentApprovedVersionId: 'v_worldbuilding',
+          },
+        ],
+      },
+    });
   });
 
   it('TD-11 DOCUMENT_BASIS_OUTDATED ①은 설정 리비전이 basis와 다르면 거절한다', () => {
@@ -1043,7 +1078,12 @@ describe('TD-11 approve(02 2.3·3.2, D-37, D-40)', () => {
       { projectSettingsRev: 4 },
       reviewing({ type: 'project_brief', basis: { project_settings_rev: 3 } }),
     );
-    expect(errorOf(result)).toEqual({ code: 'DOCUMENT_BASIS_OUTDATED' });
+    expect(errorOf(result)).toEqual({
+      code: 'DOCUMENT_BASIS_OUTDATED',
+      details: {
+        outdated: [{ type: 'project_brief', basisSettingsRev: 3, currentSettingsRev: 4 }],
+      },
+    });
   });
 
   it('TD-11 가드가 여러 개 실패하면 표 순서(G-NO-EPISODE-JOB → G-REPORT → G-REASON → G-DEPS → G-BASIS)의 첫 코드를 낸다', () => {

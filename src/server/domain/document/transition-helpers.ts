@@ -3,9 +3,10 @@ import 'server-only';
 // 문서 전이 서비스 공용 헬퍼(08 1.4). 상태 머신 가드 실패 변환, 행 → 스냅샷, G-NOJOB·G-DEPS 입력 조회.
 import { and, eq, inArray } from 'drizzle-orm';
 
-import type { Tx } from '@/db/client';
+import type { DbOrTx, Tx } from '@/db/client';
 import { scoped } from '@/db/owner-scope';
 import { documents, jobs } from '@/db/schema';
+import type { DocumentType } from '@/db/schema/enums';
 import {
   ConflictError,
   type DomainError,
@@ -71,4 +72,18 @@ export async function hasActiveDocumentJob(tx: Tx, ownerId: string, documentId: 
     ),
   );
   return count > 0;
+}
+
+// 문서 행(프로젝트당 type별 1행, 03 FR-103, 잠그지 않음). 행이 없으면 프로젝트가 없거나 다른 소유자의 것이다.
+export async function findDocumentRow(
+  db: DbOrTx,
+  ownerId: string,
+  projectId: string,
+  docType: DocumentType,
+): Promise<DocumentRow | null> {
+  const [row] = await scoped(db, ownerId)
+    .select()
+    .from(documents, eq(documents.projectId, projectId), eq(documents.type, docType))
+    .limit(1);
+  return row ?? null;
 }

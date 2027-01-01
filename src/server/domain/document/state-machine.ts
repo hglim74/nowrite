@@ -12,6 +12,12 @@ import {
 } from '@/db/schema/enums';
 import type { DocumentBasis } from '@/db/schema/json-types';
 import { err, ok, type Result } from '@/lib/result';
+import {
+  evaluateApprovalGate,
+  MAX_APPROVAL_REASON_CHARS,
+  MIN_WARN_REASON_CHARS,
+  reasonTooLong,
+} from '@/server/domain/approval';
 import type { ErrorCode } from '@/server/errors';
 
 import {
@@ -20,6 +26,7 @@ import {
   DOCUMENT_TOPOLOGICAL_ORDER,
   type DocumentStatusMap,
   isBasisCurrent,
+  outdatedBasis,
   shouldPropagateStale,
   transitiveDependents,
   unapprovedDependencies,
@@ -67,7 +74,8 @@ export type DocumentEvent =
   | { type: 'reconfirm' }
   | { type: 'check_completed'; verdict: CopyrightVerdict; reportVersionId: string }
   | { type: 'check_failed'; canceled: boolean }
-  | { type: 'approve'; reason?: string }
+  // reportId: 클라이언트가 본 최신 보고서(D-109). 보내면 서버 최신 보고서와 같아야 한다.
+  | { type: 'approve'; reason?: string; reportId?: string }
   | { type: 'request_changes'; reason?: string }
   | { type: 'upstream_approved_changed'; source: DocumentType }
   | { type: 'project_settings_changed' }
@@ -168,11 +176,10 @@ export const USER_EVENT_TYPES: ReadonlySet<DocumentEventType> = new Set<Document
 export const isEventAllowed = (status: DocumentStatus, eventType: DocumentEventType): boolean =>
   ALLOWED_STATUSES[eventType].includes(status);
 
-// 본문 최대 길이(01 7.4, TD-05)와 승인·수정 요청 사유 최대 길이(TD-12, G-REASON).
+// 본문 최대 길이(01 7.4, TD-05). 승인·수정 요청 사유 길이(TD-11·12, G-REASON)는 approval 모듈이 정한다.
 export const MAX_DOCUMENT_CHARS = 200_000;
-export const MAX_REASON_CHARS = 2_000;
-// G-REASON(D-37): warn 판정 승인 사유의 trim 후 최소 길이.
-export const MIN_WARN_REASON_CHARS = 10;
+export const MAX_REASON_CHARS = MAX_APPROVAL_REASON_CHARS;
+export { MIN_WARN_REASON_CHARS };
 
 const fail = (code: ErrorCode, details?: Record<string, unknown>): DocumentTransitionResult =>
   err(details === undefined ? { code } : { code, details });
@@ -271,9 +278,7 @@ const onRequestChanges = (
   event: Extract<DocumentEvent, { type: 'request_changes' }>,
 ): DocumentTransitionResult => {
   const reason = event.reason ?? null;
-  if (reason !== null && reason.length > MAX_REASON_CHARS) {
-    return tooLong('reason', MAX_REASON_CHARS);
-  }
+  if (reason !== null && Array.from(reason).length > MAX_REASON_CHARS) return err(reasonTooLong());
   return move('draft', [{ type: 'create_approval', decision: 'request_changes', reason }]);
 };
 
@@ -339,29 +344,30 @@ const onCheckFailed = (
   return move(doc.checkEntry, [markFailed(event.canceled)]);
 };
 
-// TD-11: (G-NO-EPISODE-JOB은 1.3-2에서 이미 봄) G-REPORT → G-REASON → G-DEPS → G-BASIS. 승인 내용 해시가 직전 승인 해시와
-// 다르고 직전 값이 있으면 stale 전파와 진행 중 회차 리셋(TE-18)을 같은 트랜잭션에서 실행한다(02 3.2).
+// TD-11: (G-NO-EPISODE-JOB은 1.3-2에서 이미 봄) VERSION_CONFLICT(reportId, D-109) → G-REPORT → G-REASON(approval
+// 게이트, D-37) → G-DEPS → G-BASIS. 승인 내용 해시가 직전 승인 해시와 다르고 직전 값이 있으면 stale 전파와 진행 중
+// 회차 리셋(TE-18)을 같은 트랜잭션에서 실행한다(02 3.2).
 const onApprove = (
   doc: DocumentStateSnapshot,
   event: Extract<DocumentEvent, { type: 'approve' }>,
   ctx: DocumentGuardContext,
 ): DocumentTransitionResult => {
-  const report = ctx.latestReport;
-  const version = ctx.currentVersion;
   // 현재 버전이 없으면 그 버전을 대상으로 한 보고서도 있을 수 없다.
+  const version = ctx.currentVersion;
+  const report = version === null ? null : ctx.latestReport;
+  if (event.reportId !== undefined && event.reportId !== report?.id) {
+    return fail('VERSION_CONFLICT', { field: 'reportId', current: report?.id ?? null });
+  }
+  const gateFailure = evaluateApprovalGate(report, event.reason);
+  if (gateFailure !== null) return err(gateFailure);
   if (report === null || version === null) return fail('COPYRIGHT_REPORT_MISSING');
-  if (report.verdict === 'block') return fail('COPYRIGHT_BLOCKED');
   const reason = event.reason ?? null;
-  if (report.verdict === 'warn' && (reason?.trim().length ?? 0) < MIN_WARN_REASON_CHARS) {
-    return fail('WARN_REASON_REQUIRED');
-  }
-  if (reason !== null && reason.length > MAX_REASON_CHARS) {
-    return tooLong('reason', MAX_REASON_CHARS);
-  }
   const depsFailure = checkDeps(doc, ctx);
   if (depsFailure) return err(depsFailure);
   if (!isBasisCurrent(doc.type, doc.basis, ctx.documents, ctx.projectSettingsRev)) {
-    return fail('DOCUMENT_BASIS_OUTDATED');
+    return fail('DOCUMENT_BASIS_OUTDATED', {
+      outdated: outdatedBasis(doc.type, doc.basis, ctx.documents, ctx.projectSettingsRev),
+    });
   }
   const effects: DocumentEffect[] = [
     { type: 'create_approval', decision: 'approve', reason, copyrightReportId: report.id },

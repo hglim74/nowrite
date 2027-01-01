@@ -107,3 +107,22 @@ export async function findBlockedContentHashes(
     .from(copyrightReports, and(targetCondition, eq(copyrightReports.verdict, 'block')));
   return rows.map((row) => row.contentHash);
 }
+
+// G-REPORT(02 1.4): 대상 버전을 검사한 최신 보고서(created_at DESC, id DESC 첫 행, 07 9.4 승인 게이트와 같은 순서).
+// 없으면 null. 승인·수정 요청(TD-11·TD-12, TE-17)의 `copyright_report_id`가 된다.
+export async function findLatestReportForVersion(
+  db: DbOrTx,
+  ownerId: string,
+  target: { documentVersionId: string } | { episodeVersionId: string },
+): Promise<Pick<CopyrightReportRow, 'id' | 'verdict'> | null> {
+  const targetCondition =
+    'documentVersionId' in target
+      ? eq(copyrightReports.documentVersionId, target.documentVersionId)
+      : eq(copyrightReports.episodeVersionId, target.episodeVersionId);
+  const [row] = await scoped(db, ownerId)
+    .select({ id: copyrightReports.id, verdict: copyrightReports.verdict })
+    .from(copyrightReports, targetCondition)
+    .orderBy(desc(copyrightReports.createdAt), desc(copyrightReports.id))
+    .limit(1);
+  return row ?? null;
+}
