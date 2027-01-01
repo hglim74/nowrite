@@ -1,0 +1,10 @@
+[작업] 후보 이름마다 기존 작품·상표에서 같은 이름이 쓰였는지 검색 결과로 판단해 JSON으로 출력한다. 모든 후보(N01…)에 결과를 하나씩 낸다.
+[필드]
+- matchType: exact(공백·대소문자를 무시하면 완전히 같음) | partial(기존 이름을 포함하거나 기존 이름에 포함됨, 또는 한 글자만 다르고 길이 4자 이상) | none
+- sourceKind: 기존 쓰임의 종류 work_title | character | place | ability | organization | brand | other. matchType = none이면 other
+- distinctiveness: high(특정 작품을 위해 만든 조어나 고유한 조합) | medium(조어이나 여러 작품에 드물게 쓰임) | low(일반 명사, 장르 관용어(예: 천마, 마탑), 흔한 한국 인명(예: 김민준), 실재 지명)
+- sources: 판단 근거로 쓴 검색 결과. url은 아래 검색 결과에 있는 URL을 글자 그대로 복사한다. 근거가 없으면 빈 배열
+### [후보 N01 · ability] 은빛 바람 검법
+R1. 은빛 바람 검법 - 무공 설정 모음 | https://example.com/wiki/silver-wind | 어느 웹소설에 나오는 검법 이름이다.
+### [후보 N02 · place] 잿빛 항구
+검색 결과 없음

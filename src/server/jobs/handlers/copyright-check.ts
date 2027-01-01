@@ -9,6 +9,8 @@ import { type Db, getDb } from '@/db/client';
 import type { CopyrightEngine, CorpusSnapshot } from '@/db/schema/json-types';
 import { DISCLAIMER_VERSION } from '@/lib/copyright/disclaimer';
 import { charCount } from '@/lib/text';
+import type { CopyrightItemCode } from '@/db/schema/enums';
+import { createWebSearchProvider, WEB_SEARCH_TOOL_VERSION } from '@/server/adapters/web-search';
 import { env } from '@/server/config/env';
 import {
   buildReport,
@@ -34,10 +36,13 @@ import { createProjectEventPublisher } from '@/server/events/publisher';
 import { logger } from '@/server/infra/logger';
 import { APP_VERSION } from '@/server/infra/version';
 import { type Clock, systemClock } from '@/server/lib/clock';
+import { createLlmClient, PROMPT_VERSION, UsageAccumulator } from '@/server/llm';
+import type { LlmClient, LlmResult } from '@/server/llm/client';
 
 import { DOCUMENT_COPYRIGHT_MAX_TIMEOUT_SEC } from '../queue-config';
 import type { JobHandler } from '../registry';
 import type { PublishJobEvent, RecoveredRef } from '../service';
+import { createProperNounItem } from './proper-noun-check';
 import { runJob } from './run-job';
 
 // 09 5.3 문서 J5 마감. 분할 수는 글자 수 / 분할 단위로 어림한다(H2 경계 분할은 T-304 이후, D-722): min(1,800, 600 + 120 × (분할 묶음 수 − 1))초
@@ -86,6 +91,7 @@ const engineOf = (
   base: EngineBase,
   genreTemplateVersion: string,
   outcomes: readonly ItemOutcome[],
+  llmCalls: ReadonlyMap<CopyrightItemCode, number>,
 ): CopyrightEngine => ({
   ...base,
   models: outcomes.flatMap((outcome) =>
@@ -94,14 +100,17 @@ const engineOf = (
           {
             itemCode: outcome.itemCode,
             model: outcome.output.model,
-            calls: 1,
+            calls: llmCalls.get(outcome.itemCode) ?? 1,
             inputTokens: 0,
             outputTokens: 0,
           },
         ]
       : [],
   ),
-  promptVersions: { genreTemplate: genreTemplateVersion },
+  promptVersions: {
+    genreTemplate: genreTemplateVersion,
+    ...Object.fromEntries([...llmCalls.keys()].map((code) => [code, PROMPT_VERSION])),
+  },
 });
 
 interface CheckOutput {
@@ -113,8 +122,16 @@ interface CheckOutput {
 
 export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): JobHandler {
   const { db, clock, publish, registry, engineBase, cancelPollMs } = deps;
-  return (ctx) =>
-    runJob<'copyright_check', CheckOutput>(
+  return (ctx) => {
+    // 항목의 LLM·웹 검색 호출 사용량(09 11.2, 09 12.2)과 항목별 호출 수(06 FR-470 engine.models)
+    const usage = new UsageAccumulator({ logger: ctx.logger });
+    const llmCalls = new Map<CopyrightItemCode, number>();
+    const onLlmResult = (itemCode: CopyrightItemCode, result: unknown) => {
+      const r = result as LlmResult;
+      usage.record('copyright_review', r, { promptVersion: PROMPT_VERSION });
+      llmCalls.set(itemCode, (llmCalls.get(itemCode) ?? 0) + 1);
+    };
+    return runJob<'copyright_check', CheckOutput>(
       ctx,
       {
         type: 'copyright_check',
@@ -137,6 +154,8 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
             registry,
             signal,
             now,
+            jobId: row.id,
+            onLlmResult,
             onItemStart: ({ item, done, total }) =>
               reportProgress({
                 stage: 'checking',
@@ -157,7 +176,7 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
             newFindingId: uuidv7,
             checkStartedAt,
             checkCompletedAt: now(),
-            engine: engineOf(engineBase, target.genreTemplateVersion, outcomes),
+            engine: engineOf(engineBase, target.genreTemplateVersion, outcomes, llmCalls),
             corpusSnapshot: corpus,
             jobId: row.id,
             disclaimerVersion: DISCLAIMER_VERSION,
@@ -186,6 +205,7 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
               reportId,
               verdict: saved.verdict,
               notes: [],
+              promptVersion: PROMPT_VERSION,
               ...(out.corpusPendingSourceIds.length > 0
                 ? { corpusPendingSourceIds: out.corpusPendingSourceIds }
                 : {}),
@@ -203,25 +223,40 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
             now,
           });
         },
+        usage: () => (llmCalls.size === 0 ? null : usage.toJobUsage()),
       },
       { db, clock, publish, cancelPollMs },
     );
+  };
 }
 
-// 운영 기본값. 구현된 항목(input_filter T-301, text_similarity T-305)만 운영 구현이고 나머지는 임시 항목(FakeCopyrightItem)이다(D-187, T-307이 교체).
+// 운영 기본값. 구현된 항목(input_filter T-301, proper_noun T-303, text_similarity T-305)만 운영 구현이고 나머지는 임시 항목(FakeCopyrightItem)이다(D-187, T-307이 교체).
 export const defaultEngineBase = (): EngineBase => ({
   appVersion: APP_VERSION,
-  webSearch: { provider: env.WEB_SEARCH_PROVIDER, toolVersion: 'web_search_20260209' },
+  webSearch: { provider: env.WEB_SEARCH_PROVIDER, toolVersion: WEB_SEARCH_TOOL_VERSION },
   embedding: { provider: env.EMBEDDING_PROVIDER, model: env.EMBEDDING_MODEL },
   lexiconVersion: getLexiconIndex().version,
   normalizerVersion: NORMALIZER_VERSION,
 });
 
-export const createDefaultCopyrightItems = (db: Db, clock: Clock) => [
-  ...createFakeCopyrightItems().filter(
-    (item) => item.itemCode !== 'input_filter' && item.itemCode !== 'text_similarity',
-  ),
+const OPERATIONAL_ITEMS: ReadonlySet<CopyrightItemCode> = new Set([
+  'input_filter',
+  'proper_noun',
+  'text_similarity',
+]);
+
+export const createDefaultCopyrightItems = (db: Db, clock: Clock, llm: LlmClient) => [
+  ...createFakeCopyrightItems().filter((item) => !OPERATIONAL_ITEMS.has(item.itemCode)),
   createInputFilterItem(),
+  createProperNounItem({
+    db,
+    clock,
+    logger,
+    llm,
+    routingEnv: env,
+    maxResults: env.WEB_SEARCH_MAX_RESULTS,
+    webSearch: (searchLlm) => createWebSearchProvider({ env, llm: searchLlm, clock }),
+  }),
   createTextSimilarityItem({ db, clock, logger }),
 ];
 
@@ -230,6 +265,8 @@ export const createDefaultCopyrightCheckHandler = (): JobHandler =>
     db: getDb(),
     clock: systemClock,
     publish: createProjectEventPublisher(),
-    registry: createCopyrightItemRegistry(createDefaultCopyrightItems(getDb(), systemClock)),
+    registry: createCopyrightItemRegistry(
+      createDefaultCopyrightItems(getDb(), systemClock, createLlmClient({ env })),
+    ),
     engineBase: defaultEngineBase(),
   });

@@ -9,7 +9,7 @@ import { ExternalError } from '@/server/errors';
 
 import { CheckIncompleteError } from './errors';
 import { isItemApplicable, type CopyrightItemRegistry } from './registry';
-import type { CopyrightTarget, ItemOutcome } from './types';
+import type { CopyrightTarget, ItemOutcome, ItemRunContext } from './types';
 
 // 06 FR-402 진행 이벤트 stage. 08 5.4 `checking` 단계의 하위 구분이다.
 export type CheckStage =
@@ -46,6 +46,8 @@ export interface RunCopyrightItemsOptions {
   now: () => Date;
   // 항목이 시작될 때 부른다. 진행 보고 실패로 검사를 멈추지 않도록 호출자가 오류를 삼킨다.
   onItemStart?: (progress: CheckStageProgress) => Promise<void>;
+  jobId?: string;
+  onLlmResult?: ItemRunContext['onLlmResult'];
 }
 
 const CAUSES: ReadonlySet<string> = new Set<JobErrorCause>([
@@ -68,7 +70,7 @@ export function failureCauseOf(error: unknown): JobErrorCause | null {
 // 적용 항목 6종을 실행해 보고서 조립 입력(ItemOutcome)을 돌려준다. 비적용 항목은 실행하지 않는다(FR-401).
 export async function runCopyrightItems(
   target: CopyrightTarget,
-  { registry, signal, now, onItemStart }: RunCopyrightItemsOptions,
+  { registry, signal, now, onItemStart, jobId, onLlmResult }: RunCopyrightItemsOptions,
 ): Promise<ItemOutcome[]> {
   const outcomes = new Map<CopyrightItemCode, ItemOutcome>();
   const applicable = (group: StageGroup) =>
@@ -91,7 +93,12 @@ export async function runCopyrightItems(
     await onItemStart?.({ stage, item: code, done, total });
     const startedAt = now();
     try {
-      const output = await registry.get(code).run(target, { signal: itemSignal, now });
+      const output = await registry.get(code).run(target, {
+        signal: itemSignal,
+        now,
+        ...(jobId === undefined ? {} : { jobId }),
+        ...(onLlmResult === undefined ? {} : { onLlmResult }),
+      });
       outcomes.set(code, {
         itemCode: code,
         applicable: true,

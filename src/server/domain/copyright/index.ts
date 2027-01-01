@@ -46,8 +46,49 @@ export type {
   ItemRunOutput,
   ProjectInputField,
   ProperNounCandidate,
+  ProperNounDictionaryEntry,
+  ProperNounKind,
   SubjectKind,
 } from './types';
+export {
+  extractedCandidates,
+  firstSpanOf,
+  normalizeProperNoun,
+  planProperNounSearch,
+  PROPER_NOUN_EXTRACT_MAX,
+  PROPER_NOUN_KIND_PRIORITY,
+  properNounQuery,
+  sortCandidates,
+  toCandidates,
+  type RawProperNoun,
+  type SearchPlan,
+} from './proper-noun/candidates';
+export {
+  buildProperNounOutcome,
+  judgeCandidate,
+  SNIPPET_MAX,
+  verifySources,
+  type CandidateJudgement,
+  type CheckedName,
+  type ClassifiedSource,
+  type Distinctiveness,
+  type JudgedProperNoun,
+  type MatchType,
+  type NotSearchedName,
+  type ProperNounClassification,
+  type ProperNounOutcome,
+  type ProperNounRule,
+  type SourceKind,
+  type VerifiedSource,
+} from './proper-noun/judge';
+export {
+  findCachedSearches,
+  saveSearchCache,
+  searchCacheKeyOf,
+  type SaveSearchCacheInput,
+  type SearchCacheKey,
+} from './proper-noun/cache-repository';
+export { splitForLlm } from './chunk';
 export { NORMALIZER_VERSION, normalizeForSimilarity, type NormalizedText } from './normalize';
 export {
   buildTextShingles,
