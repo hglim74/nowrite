@@ -3,4 +3,6 @@ export const queryKeys = {
   projects: (params: { archived: boolean }) => ['projects', params] as const,
   projectsAll: () => ['projects'] as const,
   project: (projectId: string) => ['project', projectId] as const,
+  jobs: (projectId: string) => ['jobs', projectId] as const,
+  health: () => ['health'] as const,
 };

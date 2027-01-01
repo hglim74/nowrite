@@ -21,7 +21,8 @@ export function ArchiveProjectButton({
   projectId,
   title,
   archived,
-}: Readonly<{ projectId: string; title: string; archived: boolean }>) {
+  disabledReason,
+}: Readonly<{ projectId: string; title: string; archived: boolean; disabledReason?: string }>) {
   const [open, setOpen] = useState(false);
   const mutation = useArchiveProject();
   const action = archived ? '보관 해제' : '보관';
@@ -42,6 +43,18 @@ export function ArchiveProjectButton({
       },
     );
   };
+
+  // 활성 작업이 있으면 보관 버튼을 비활성으로 두고 이유를 옆에 보인다(11 2.3 "⋯" 메뉴).
+  if (disabledReason !== undefined) {
+    return (
+      <span className="flex items-center gap-2">
+        <Button variant="ghost" size="xs" disabled aria-label={`${title} ${action}`}>
+          {action}
+        </Button>
+        <span className="text-xs text-muted-foreground">{disabledReason}</span>
+      </span>
+    );
+  }
 
   return (
     <AlertDialog.Root open={open} onOpenChange={handleOpenChange}>
