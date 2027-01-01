@@ -1,12 +1,18 @@
-// J1 문서 생성 작업(03 FR-121~123, 02 TD-02~04, 09 1.2·5.5~5.8·6장·7.2, T-206 A).
+// J1 문서 생성 작업과 D-03 생성 API(03 FR-121~123, 02 TD-01~04, 08 3.3, 09 1.2·5.5~5.8·6장·7.2·7.2.3, T-206).
 // LLM은 script()만 쓰는 FakeLlmClient, 시각은 FakeClock, 큐는 메모리 QueuePort다(14 1.1-1·3.1).
-// 생성 API(D-03)는 T-206 B라 J1 행은 TD-01 payload 규칙대로 직접 만들고 핸들러를 바로 실행한다.
+// 핸들러 중심 테스트는 J1 행을 TD-01 payload 규칙대로 직접 만들고(enqueueDocumentGeneration) 핸들러를 바로 실행한다.
 import { and, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { POST as generatePost } from '@/app/api/projects/[projectId]/documents/[docType]/generate/route';
 import { getDb } from '@/db/client';
 import { documents, documentVersions, jobs, projects } from '@/db/schema';
 import type { DocumentType } from '@/db/schema/enums';
+import {
+  createDocumentGenerationService,
+  type DocumentGenerationService,
+} from '@/server/domain/document';
+import type { ProjectService } from '@/server/domain/project';
 import { getGenreTemplate, PROMPT_VERSION } from '@/server/llm';
 import type { FakeLlmClient } from '@/server/llm/fake-client';
 
@@ -26,16 +32,28 @@ import {
   seedProject,
 } from '../../helpers/factories';
 import { FakeClock } from '../../helpers/fake-clock';
+import { createMemoryLogger } from '../../helpers/memory-logger';
 import {
   ARC_STRUCTURE,
   CHARACTERS,
+  episodeOutline,
   PROJECT_BRIEF,
   WORLDBUILDING,
 } from '../../unit/document/structure/fixtures';
 
+vi.mock('next/server', () => ({ connection: vi.fn(() => Promise.resolve()) }));
+
+const ORIGIN = 'http://localhost:3000';
+
+const globals = globalThis as typeof globalThis & {
+  __nowriteProjectService?: ProjectService;
+  __nowriteDocumentGenerationService?: DocumentGenerationService;
+};
+
 const db = () => getDb();
 
 let auth: TestAuth;
+let cookie: string;
 let clock: FakeClock;
 let ownerId: string;
 let queue: ReturnType<typeof createMemoryQueue>;
@@ -87,6 +105,7 @@ beforeAll(async () => {
   clock = new FakeClock(Date.UTC(2027, 0, 1, 3, 0));
   const owner = await seedOwner({ loginId: 'gen-owner' });
   auth = owner.auth;
+  cookie = owner.cookie;
   ownerId = owner.user.id;
 });
 
@@ -98,7 +117,32 @@ beforeEach(() => {
   queue = createMemoryQueue();
   llm = createDocumentLlm(clock);
   events = [];
+  globals.__nowriteProjectService = createTestProjectService(clock, queue);
+  globals.__nowriteDocumentGenerationService = createDocumentGenerationService({
+    db: db(),
+    queue,
+    clock,
+    logger: createMemoryLogger().logger,
+  });
 });
+
+afterEach(() => {
+  delete globals.__nowriteProjectService;
+  delete globals.__nowriteDocumentGenerationService;
+});
+
+const generate = (projectId: string, docType: DocumentType, body: unknown) =>
+  generatePost(
+    new Request(`${ORIGIN}/api/projects/${projectId}/documents/${docType}/generate`, {
+      method: 'POST',
+      headers: new Headers({ origin: ORIGIN, cookie, 'content-type': 'application/json' }),
+      body: JSON.stringify(body),
+    }),
+    { params: Promise.resolve({ projectId, docType }) },
+  );
+
+const errorOf = async (res: Response) =>
+  ((await res.json()) as { error: { code: string; details?: unknown } }).error;
 
 describe('J1 document_generation 성공(FR-121, TD-02·TD-03)', () => {
   it('GWT-121-1 AC-121-1 TD-02: ① draft(버전 없음) 생성 → copyright_check, v1(ai·ai_generate), J5 1건 등록·dispatch', async () => {
@@ -387,5 +431,299 @@ describe('J1 실패·취소(TD-04, 09 5.5·5.8)', () => {
     expect(job.error!.code).toBe('TARGET_STATE_CHANGED');
     const doc = await db().select().from(documents).where(eq(documents.projectId, projectId));
     expect(doc.every((row) => row.currentVersionId === null)).toBe(true);
+  });
+});
+
+describe('D-03 POST …/generate(FR-121·FR-122, TD-01)', () => {
+  it('GWT-121-1 AC-121-1 TD-01: ① draft generate → 202 { jobId, documentId }, queued J1(근거 settings_rev 고정)·dispatch, 문서 상태 불변', async () => {
+    const projectId = await seed();
+    const doc = await docRow(projectId, 'project_brief');
+
+    const res = await generate(projectId, 'project_brief', {
+      mode: 'generate',
+      instruction: '  제목 후보를 짧게  ',
+    });
+
+    expect(res.status).toBe(202);
+    const body = (await res.json()) as { jobId: string; documentId: string };
+    expect(body.documentId).toBe(doc.id);
+    const job = await jobRow(body.jobId);
+    expect(job).toMatchObject({ type: 'document_generation', status: 'queued', targetId: doc.id });
+    expect(job.payload).toEqual({
+      type: 'document_generation',
+      documentId: doc.id,
+      docType: 'project_brief',
+      mode: 'generate',
+      instruction: '제목 후보를 짧게',
+      basis: { project_settings_rev: 1 },
+      baseVersionId: null,
+      avoidReportId: null,
+      planRevision: null,
+    });
+    expect(queue.added.map((entry) => entry.jobId)).toContain(body.jobId);
+    expect((await docRow(projectId, 'project_brief')).status).toBe('draft');
+
+    // 등록한 작업이 그대로 핸들러에서 돈다
+    llm.script('document_generation', [{ text: PROJECT_BRIEF }]);
+    await run(body.jobId);
+    expect((await jobRow(body.jobId)).status).toBe('succeeded');
+    expect(userText(llm.calls[0]!)).toContain('<user_instruction>\n[추가 지시]\n제목 후보를 짧게');
+  });
+
+  it('AC-122-3 TD-01: approved ③ revise → payload에 현재 버전(baseVersionId)·지시문·직접 의존 승인본 근거 고정', async () => {
+    const projectId = await seed();
+    await approveUpTo(projectId, {
+      project_brief: PROJECT_BRIEF,
+      worldbuilding: WORLDBUILDING,
+      characters: CHARACTERS,
+    });
+    const doc = await docRow(projectId, 'characters');
+    const brief = await docRow(projectId, 'project_brief');
+    const world = await docRow(projectId, 'worldbuilding');
+
+    const res = await generate(projectId, 'characters', {
+      mode: 'revise',
+      instruction: '조연 말투를 거칠게',
+    });
+
+    expect(res.status).toBe(202);
+    const { jobId } = (await res.json()) as { jobId: string };
+    expect((await jobRow(jobId)).payload).toMatchObject({
+      mode: 'revise',
+      instruction: '조연 말투를 거칠게',
+      baseVersionId: doc.currentVersionId,
+      basis: {
+        project_brief: brief.approvedVersionId,
+        worldbuilding: world.approvedVersionId,
+      },
+    });
+    expect((await docRow(projectId, 'characters')).status).toBe('approved');
+  });
+
+  it('AC-121-4 JOB_ALREADY_RUNNING: 같은 문서에 queued 작업이 있으면 409, 작업 추가 없음', async () => {
+    const projectId = await seed();
+    const first = await generate(projectId, 'project_brief', { mode: 'generate' });
+    expect(first.status).toBe(202);
+
+    const res = await generate(projectId, 'project_brief', { mode: 'generate' });
+
+    expect(res.status).toBe(409);
+    expect((await errorOf(res)).code).toBe('JOB_ALREADY_RUNNING');
+    const rows = await db()
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.projectId, projectId), eq(jobs.type, 'document_generation')));
+    expect(rows).toHaveLength(1);
+  });
+
+  it('AC-120-1 DOCUMENT_DEPENDENCY_NOT_APPROVED: ① approved·② 미승인 → ③ 생성 422, details.documents', async () => {
+    const projectId = await seed();
+    await approveUpTo(projectId, { project_brief: PROJECT_BRIEF });
+
+    const res = await generate(projectId, 'characters', { mode: 'generate' });
+
+    expect(res.status).toBe(422);
+    expect(await errorOf(res)).toMatchObject({
+      code: 'DOCUMENT_DEPENDENCY_NOT_APPROVED',
+      details: { documents: ['worldbuilding'] },
+    });
+  });
+
+  it('GWT-122-1 AC-122-1 CONTENT_EMPTY: 버전 없는 ② revise → 422', async () => {
+    const projectId = await seed();
+    await approveUpTo(projectId, { project_brief: PROJECT_BRIEF });
+
+    const res = await generate(projectId, 'worldbuilding', { mode: 'revise', instruction: '고쳐' });
+
+    expect(res.status).toBe(422);
+    expect((await errorOf(res)).code).toBe('CONTENT_EMPTY');
+  });
+
+  it('AC-122-2 AC-121-5 VALIDATION_ERROR: 공백 지시문 revise·4,001자 지시문 → 400', async () => {
+    const projectId = await seed();
+
+    const blank = await generate(projectId, 'project_brief', {
+      mode: 'revise',
+      instruction: '   ',
+    });
+    const long = await generate(projectId, 'project_brief', {
+      mode: 'generate',
+      instruction: '가'.repeat(4_001),
+    });
+
+    expect(blank.status).toBe(400);
+    expect((await errorOf(blank)).code).toBe('VALIDATION_ERROR');
+    expect(long.status).toBe(400);
+    expect((await errorOf(long)).code).toBe('VALIDATION_ERROR');
+  });
+
+  it('PROJECT_ARCHIVED: 보관된 프로젝트 → 409', async () => {
+    const projectId = await seed();
+    await db()
+      .update(projects)
+      .set({ archivedAt: new Date(clock.now()) })
+      .where(eq(projects.id, projectId));
+
+    const res = await generate(projectId, 'project_brief', { mode: 'generate' });
+
+    expect(res.status).toBe(409);
+    expect((await errorOf(res)).code).toBe('PROJECT_ARCHIVED');
+  });
+});
+
+// ④ 승인본: 아크 1~40, 41~120 → 분할 1~40, 41~80, 81~120(41~120 아크는 40화씩 다시 나눈다)
+const ARC_120 = ARC_STRUCTURE.replace('| 1 | 금서 | 1-5 |', '| 1 | 금서 | 1-40 |').replace(
+  '| 2 | 백야 | 6-10 |',
+  '| 2 | 백야 | 41-120 |',
+);
+const numbers = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i);
+// 분할 응답: H2 없이 `### n화:` 항목만(D-139)
+const outlineItems = (from: number, to: number) =>
+  episodeOutline(numbers(from, to)).replace('## 회차별 아웃라인\n\n', '');
+
+const seedOutline = async () => {
+  const projectId = await seed(120);
+  await approveUpTo(projectId, { arc_structure: ARC_120 });
+  return projectId;
+};
+
+describe('J1 ⑤ 분할 생성(09 7.2.3, D-127·D-139)', () => {
+  it('GWT-121-1 FR-115 09 7.2.3 TD-02: ⑤ 120화 → 분할 3회 순차 호출, 버전 1개로 병합, 연결용 앞 항목·범위 떡밥 행', async () => {
+    const projectId = await seedOutline();
+    const doc = await docRow(projectId, 'episode_outline');
+    const jobId = await enqueueDocumentGeneration(ownerId, projectId, 'episode_outline');
+    llm.script('document_generation', [
+      { text: `${outlineItems(1, 40)}\n<<<NOTES>>>\n- 1부 메모` },
+      { text: outlineItems(41, 80) },
+      { text: outlineItems(81, 120) },
+    ]);
+
+    await run(jobId);
+
+    const job = await jobRow(jobId);
+    expect(job.status).toBe('succeeded');
+    expect(llm.calls).toHaveLength(3);
+    const versions = await versionsOf(doc.id);
+    expect(versions).toHaveLength(1);
+    expect(versions[0]!.content).toBe(episodeOutline(numbers(1, 120)).replace(/\n+$/, ''));
+    expect(job.result).toMatchObject({ versionId: versions[0]!.id, notes: ['1부 메모'] });
+    expect(job.usage?.byModel['claude-opus-5-5']?.calls).toBe(3);
+    expect((await docRow(projectId, 'episode_outline')).status).toBe('copyright_check');
+
+    const [first, second, third] = llm.calls.map((call) => userText(call));
+    expect(llm.calls.every((call) => call.maxTokens === 32_000)).toBe(true);
+    // 블록 A·B(④ 전문)는 모든 분할에서 같다(캐시 적중)
+    expect(llm.calls[1]!.system).toEqual(llm.calls[0]!.system);
+    expect(llm.calls[0]!.system[1]!.text).toContain(ARC_120);
+    expect(first).toContain('[작업] 1화부터 40화까지의 회차별 아웃라인 항목만 작성한다.');
+    expect(first).toContain('| F-001 | 잉크 얼룩 | 1 | 6 |');
+    expect(first).not.toContain('[바로 앞 회차 항목');
+    expect(second).toContain('[작업] 41화부터 80화까지');
+    expect(second).toContain('[바로 앞 회차 항목');
+    expect(second).toContain('### 40화: 40화 제목');
+    expect(second).not.toContain('### 37화: 37화 제목');
+    expect(third).toContain('[작업] 81화부터 120화까지');
+    expect(third).toContain('### 80화: 80화 제목');
+  });
+
+  it('FR-115 09 7.2.3-4 OUTPUT_SCHEMA_INVALID: 범위 밖·누락 번호면 그 분할만 재요청하고 앞 분할은 다시 부르지 않는다', async () => {
+    const projectId = await seedOutline();
+    const jobId = await enqueueDocumentGeneration(ownerId, projectId, 'episode_outline');
+    llm.script('document_generation', [
+      { text: outlineItems(1, 40) },
+      { text: outlineItems(41, 79) },
+      { text: outlineItems(41, 80) },
+      { text: outlineItems(81, 120) },
+    ]);
+
+    await run(jobId);
+
+    expect((await jobRow(jobId)).status).toBe('succeeded');
+    expect(llm.calls).toHaveLength(4);
+    const retry = userText(llm.calls[2]!);
+    expect(retry).toContain('직전 응답이 다음 규칙을 어겼습니다.');
+    expect(retry).toContain('80화 누락');
+    expect(retry).toContain('[작업] 41화부터 80화까지');
+  });
+
+  it('FR-115 09 7.2.3-5 TD-04 OUTPUT_SCHEMA_INVALID: 분할 하나가 최종 실패하면 작업 전체 실패, 부분 결과 폐기', async () => {
+    const projectId = await seedOutline();
+    const doc = await docRow(projectId, 'episode_outline');
+    const jobId = await enqueueDocumentGeneration(ownerId, projectId, 'episode_outline');
+    const broken = `## 회차별 아웃라인\n\n${outlineItems(41, 80)}`;
+    llm.script('document_generation', [
+      { text: outlineItems(1, 40) },
+      { text: broken },
+      { text: broken },
+      { text: broken },
+    ]);
+
+    await run(jobId);
+
+    const job = await jobRow(jobId);
+    expect(job.status).toBe('failed');
+    expect(job.error!.code).toBe('OUTPUT_SCHEMA_INVALID');
+    expect(llm.calls).toHaveLength(4);
+    expect(await versionsOf(doc.id)).toHaveLength(0);
+    expect(await docRow(projectId, 'episode_outline')).toMatchObject({
+      status: 'draft',
+      currentVersionId: null,
+    });
+  });
+
+  it('GWT-123-1 AC-123-1 JOB_CANCELED: ⑤ 두 번째 분할 중 취소 → canceled, 첫 분할 결과 폐기, 문서 불변', async () => {
+    const projectId = await seedOutline();
+    const doc = await docRow(projectId, 'episode_outline');
+    const jobId = await enqueueDocumentGeneration(ownerId, projectId, 'episode_outline');
+    llm.script('document_generation', [
+      { text: outlineItems(1, 40) },
+      { delayMs: 600_000, text: outlineItems(41, 80) },
+    ]);
+
+    const done = run(jobId, { cancelPollMs: 10 });
+    await expect.poll(() => llm.calls.length).toBe(2);
+    await db()
+      .update(jobs)
+      .set({ cancelRequestedAt: new Date(clock.now()) })
+      .where(eq(jobs.id, jobId));
+    await done;
+
+    expect((await jobRow(jobId)).status).toBe('canceled');
+    expect(await versionsOf(doc.id)).toHaveLength(0);
+    expect((await docRow(projectId, 'episode_outline')).status).toBe('draft');
+  });
+
+  it('AC-122-3 D-728 TD-02: ⑤ revise는 분할마다 현재 버전 중 그 범위 항목만 싣고 ai_revise 버전 1개로 저장', async () => {
+    const projectId = await seedOutline();
+    const doc = await docRow(projectId, 'episode_outline');
+    await addVersion(ownerId, projectId, 'episode_outline', episodeOutline(numbers(1, 120)), {
+      now: new Date(clock.now()),
+    });
+    const jobId = await enqueueDocumentGeneration(ownerId, projectId, 'episode_outline', {
+      mode: 'revise',
+      instruction: '절단 신공을 더 세게',
+    });
+    llm.script('document_generation', [
+      { text: outlineItems(1, 40) },
+      { text: outlineItems(41, 80) },
+      { text: outlineItems(81, 120) },
+    ]);
+
+    await run(jobId);
+
+    expect((await jobRow(jobId)).status).toBe('succeeded');
+    const second = userText(llm.calls[1]!);
+    expect(second).toContain('### [현재 버전 · episode_outline@v1]');
+    expect(second).toContain('### 41화: 41화 제목');
+    expect(second).not.toContain('### 1화: 1화 제목\n');
+    expect(second).toContain('<user_instruction>\n절단 신공을 더 세게');
+    const versions = (await versionsOf(doc.id)).sort((a, b) => b.versionNo - a.versionNo);
+    expect(versions).toHaveLength(2);
+    expect(versions[0]).toMatchObject({
+      versionNo: 2,
+      source: 'ai_revise',
+      instruction: '절단 신공을 더 세게',
+    });
   });
 });

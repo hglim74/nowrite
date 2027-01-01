@@ -1,17 +1,27 @@
 import 'server-only';
 
-// 문서 생성 맥락(J1, 09 7.2, 10 3.1·3.8.1, D-55·D-128). 도메인이 읽어 준 원천(DocumentGenerationSource)으로
+// 문서 생성 맥락(J1, 09 7.2, 10 3.1·3.6·3.8.1, D-55·D-128). 도메인이 읽어 준 원천(DocumentGenerationSource)으로
 // system[블록 A, 블록 B?]와 messages[0](작업 지시 → 프로젝트 설정 → 추가 지시 또는 현재 버전 + 수정 지시)를 만든다.
+// ⑤는 분할 범위마다 따로 만든다(09 7.2.3, buildOutlineSplitContext). 블록 A·B는 모든 분할에서 같다.
 // 의존 문서는 승인본 전문을 넣고 축소하지 않는다. 입력이 상한을 넘으면 CONTEXT_TOO_LARGE로 끝낸다.
 import type { DocumentType } from '@/db/schema/enums';
 import { allowedCharRange } from '@/server/domain/project/schemas';
-import type { DocumentGenerationPayload, DocumentGenerationSource } from '@/server/domain/document';
+import {
+  type DocumentGenerationPayload,
+  type DocumentGenerationSource,
+  type EpisodeRange,
+  foreshadowingRowsFor,
+  type OutlineArcPlan,
+  outlineItemsInRange,
+} from '@/server/domain/document';
 import {
   buildDocBundle,
   buildSystemA,
   getGenreTemplate,
   renderAdditionalInstruction,
   renderDocumentInstruction,
+  renderOutlineInstruction,
+  renderOutlineReviseBlock,
   renderProjectSettings,
   renderReviseBlock,
   type SingleCallDocumentType,
@@ -24,8 +34,9 @@ import type {
   LlmMessage,
 } from '@/server/llm/client';
 
-// 09 7.2.1 출력 max_tokens(⑤ 분할 호출은 32,000, T-206 B)
+// 09 7.2.1 출력 max_tokens. ⑤ 분할 호출은 32,000이다.
 export const DOCUMENT_MAX_OUTPUT_TOKENS = 64_000;
+export const OUTLINE_MAX_OUTPUT_TOKENS = 32_000;
 
 // 09 6.2 예상 글자 수 기본값(승인본이 없을 때). ⑤는 350 × 총 회차.
 const DEFAULT_EXPECTED_CHARS: Readonly<Record<Exclude<DocumentType, 'episode_outline'>, number>> = {
@@ -62,28 +73,16 @@ export interface BuildDocumentContextOptions {
 export const isSingleCallDocument = (type: DocumentType): type is SingleCallDocumentType =>
   type !== 'episode_outline';
 
-// 09 7.2.1 항목 1~6. ⑤(분할)와 재구성·차단 회피(항목 7·8)는 T-206 B·T-504·FR-462 담당이 더한다.
-export function buildDocumentContext(
-  source: DocumentGenerationSource,
-  payload: DocumentGenerationPayload,
-  options: BuildDocumentContextOptions = {},
-): DocumentPromptParts {
-  const { docType, project } = source;
-  if (!isSingleCallDocument(docType)) {
-    throw new Error('[context] ⑤ 회차별 아웃라인은 분할 생성 경로가 맡는다(T-206 B)');
-  }
-  const genre = getGenreTemplate(project.genreTemplate);
-  const cacheTtl = options.cacheTtl ?? '1h';
-
+// 09 7.2.1 항목 1·2: 블록 A + 블록 B(직접 의존 승인본 전문)
+function systemBlocks(source: DocumentGenerationSource, cacheTtl: CacheTtl, manifest: string[]) {
   const system: LlmContentBlock[] = [
     buildSystemA('generation', undefined, { generationCacheTtl: cacheTtl }),
   ];
-  const manifest: string[] = [];
   if (source.dependencies.length > 0) {
     system.push(
       buildDocBundle(
-        source.dependencies.map(({ docType: type, versionNo, content }) => ({
-          docType: type,
+        source.dependencies.map(({ docType, versionNo, content }) => ({
+          docType,
           versionNo,
           content,
         })),
@@ -93,12 +92,66 @@ export function buildDocumentContext(
     for (const dep of source.dependencies)
       manifest.push(`${dep.docType}@v${String(dep.versionNo)}`);
   }
+  return system;
+}
 
+// 09 7.2.1 항목 4
+function projectSettingsBlock(
+  source: DocumentGenerationSource,
+  manifest: string[],
+): LlmContentBlock {
+  const { docType, project } = source;
   const allowed = allowedCharRange(
     project.charsPerEpisodeMin,
     project.charsPerEpisodeMax,
     project.lengthTolerance,
   );
+  manifest.push(`project@rev${String(project.settingsRev)}`);
+  return {
+    text: renderProjectSettings(
+      {
+        settingsRev: project.settingsRev,
+        genreLabel: getGenreTemplate(project.genreTemplate).label,
+        keywords: project.keywords,
+        forbiddenElements: project.forbiddenElements,
+        totalEpisodes: project.totalEpisodes,
+        charsPerEpisodeMin: project.charsPerEpisodeMin,
+        charsPerEpisodeMax: project.charsPerEpisodeMax,
+        allowedMin: allowed.min,
+        allowedMax: allowed.max,
+        ideaMemo: project.ideaMemo,
+        beatTargets: null,
+      },
+      docType === 'project_brief' ? 'document_brief' : 'document',
+    ),
+  };
+}
+
+const requireRevise = (source: DocumentGenerationSource, payload: DocumentGenerationPayload) => {
+  if (source.current === null || payload.instruction === null) {
+    throw new Error('[context] revise에 현재 버전 또는 지시문이 없음');
+  }
+  return { current: source.current, instruction: payload.instruction };
+};
+
+// 09 7.2.1 항목 6
+const additionalInstruction = (payload: DocumentGenerationPayload): LlmContentBlock[] =>
+  payload.instruction !== null && payload.instruction.trim() !== ''
+    ? [{ text: renderAdditionalInstruction(payload.instruction) }]
+    : [];
+
+// 09 7.2.1 항목 1~6(⑤ 제외). 재구성·차단 회피(항목 7·8)는 T-504·FR-462 담당이 더한다.
+export function buildDocumentContext(
+  source: DocumentGenerationSource,
+  payload: DocumentGenerationPayload,
+  options: BuildDocumentContextOptions = {},
+): DocumentPromptParts {
+  const { docType, project } = source;
+  if (!isSingleCallDocument(docType)) {
+    throw new Error('[context] ⑤ 회차별 아웃라인은 buildOutlineSplitContext가 맡는다');
+  }
+  const manifest: string[] = [];
+  const system = systemBlocks(source, options.cacheTtl ?? '1h', manifest);
   const blocks: LlmContentBlock[] = [
     {
       text: renderDocumentInstruction(docType, {
@@ -107,42 +160,74 @@ export function buildDocumentContext(
         fixedTitle: project.fixedTitle,
       }),
     },
-    {
-      text: renderProjectSettings(
-        {
-          settingsRev: project.settingsRev,
-          genreLabel: genre.label,
-          keywords: project.keywords,
-          forbiddenElements: project.forbiddenElements,
-          totalEpisodes: project.totalEpisodes,
-          charsPerEpisodeMin: project.charsPerEpisodeMin,
-          charsPerEpisodeMax: project.charsPerEpisodeMax,
-          allowedMin: allowed.min,
-          allowedMax: allowed.max,
-          ideaMemo: project.ideaMemo,
-          beatTargets: null,
-        },
-        docType === 'project_brief' ? 'document_brief' : 'document',
-      ),
-    },
+    projectSettingsBlock(source, manifest),
   ];
-  manifest.push(`project@rev${String(project.settingsRev)}`);
 
   if (payload.mode === 'revise') {
-    if (source.current === null || payload.instruction === null) {
-      throw new Error('[context] revise에 현재 버전 또는 지시문이 없음');
-    }
+    const { current, instruction } = requireRevise(source, payload);
     blocks.push({
       text: renderReviseBlock({
         docType,
-        currentVersionNo: source.current.versionNo,
-        currentContent: source.current.content,
-        instruction: payload.instruction,
+        currentVersionNo: current.versionNo,
+        currentContent: current.content,
+        instruction,
       }),
     });
-    manifest.push(`${docType}@v${String(source.current.versionNo)}`);
-  } else if (payload.instruction !== null && payload.instruction.trim() !== '') {
-    blocks.push({ text: renderAdditionalInstruction(payload.instruction) });
+    manifest.push(`${docType}@v${String(current.versionNo)}`);
+  } else {
+    blocks.push(...additionalInstruction(payload));
+  }
+
+  return { system, messages: [{ role: 'user', content: blocks }], manifest };
+}
+
+export interface OutlineSplitInput {
+  range: EpisodeRange;
+  // 직전 분할의 마지막 항목(첫 분할이면 null, 09 7.2.3-3)
+  prevItems: string | null;
+  // 블록 B ④ 파싱 결과(범위 떡밥 행)
+  plan: OutlineArcPlan;
+}
+
+// 09 7.2.3·10 3.6 ⑤ 분할 호출 1회의 맥락. 블록 A·B·프로젝트 설정은 모든 분할에서 같다.
+// revise는 현재 버전 중 이 범위 항목만 싣는다(D-728).
+export function buildOutlineSplitContext(
+  source: DocumentGenerationSource,
+  payload: DocumentGenerationPayload,
+  { range, prevItems, plan }: OutlineSplitInput,
+  options: BuildDocumentContextOptions = {},
+): DocumentPromptParts {
+  if (source.docType !== 'episode_outline') {
+    throw new Error('[context] 분할 맥락은 ⑤ 회차별 아웃라인 전용');
+  }
+  const manifest: string[] = [];
+  const system = systemBlocks(source, options.cacheTtl ?? '1h', manifest);
+  const blocks: LlmContentBlock[] = [
+    {
+      text: renderOutlineInstruction({
+        genre: source.project.genreTemplate,
+        range,
+        foreshadowingRows: foreshadowingRowsFor(plan.foreshadowing, range),
+        prevItems,
+      }),
+    },
+    projectSettingsBlock(source, manifest),
+  ];
+  manifest.push(`range@${String(range.from)}-${String(range.to)}`);
+
+  if (payload.mode === 'revise') {
+    const { current, instruction } = requireRevise(source, payload);
+    blocks.push({
+      text: renderOutlineReviseBlock({
+        currentVersionNo: current.versionNo,
+        currentContent: outlineItemsInRange(current.content, range),
+        range,
+        instruction,
+      }),
+    });
+    manifest.push(`episode_outline@v${String(current.versionNo)}`);
+  } else {
+    blocks.push(...additionalInstruction(payload));
   }
 
   return { system, messages: [{ role: 'user', content: blocks }], manifest };

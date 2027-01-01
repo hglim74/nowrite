@@ -22,7 +22,7 @@ export const DOCUMENT_LABELS: Readonly<Record<DocumentType, string>> = {
   style_guide: '문체 가이드',
 };
 
-// 10 3.1.1 maxChars. ⑤는 회차 수 × 350 + 500(분할 생성, T-206 B)
+// 10 3.1.1 maxChars. ⑤는 분할 범위 회차 수 × 350 + 500(OUTLINE_ITEM_MAX_CHARS)
 export const DOCUMENT_MAX_CHARS: Readonly<
   Record<Exclude<DocumentType, 'episode_outline'>, number>
 > = {
@@ -98,6 +98,32 @@ const REVISE_TPL = `{{currentHeader}}
 [수정 작업] 위 현재 버전을 아래 요청대로 고친 문서 전체를 출력한다. 요청과 관계없는 섹션·문장은 글자 그대로 유지한다. 필수 섹션 형식 규칙은 그대로 지킨다.
 {{instruction}}`;
 
+// 10 3.6 P-DOC-05. 분할 여부와 무관하게 H2 없이 `### n화:` 항목만 쓴다(D-139).
+const OUTLINE_TPL = `[작업] {{from}}화부터 {{to}}화까지의 회차별 아웃라인 항목만 작성한다. "## " 제목은 쓰지 않는다.
+[항목 형식] 회차마다 아래 5줄을 쓴다. 항목 하나는 350자 이하.
+### n화: 회차 제목
+- **핵심 사건**: 1~2문장
+- **등장인물**: 이름, 이름(③ 인물 설정·② 사전의 표기)
+- **절단 신공**: 회차 마지막 장면의 긴장 요소 1문장
+- **회수할 떡밥**: 떡밥 ID를 쉼표로, 없으면 "없음"
+- **심을 떡밥**: 떡밥 ID를 쉼표로, 없으면 "없음"
+[규칙]
+1. {{from}}~{{to}}화의 모든 번호를 빠짐없이 정확히 한 번씩, 번호 오름차순으로 쓴다.
+2. 블록 B ④의 아크 범위와 주요 사건 위치 "(n화)"를 지킨다. 사건이 표기된 회차에는 그 사건을 핵심 사건으로 둔다.
+3. 떡밥 ID는 ④ 떡밥 목록에 있는 ID만 쓰고, 심는 회차·회수 회차가 n화인 떡밥은 그 회차의 "심을 떡밥"·"회수할 떡밥"에 반드시 넣는다.
+[이 범위의 떡밥]
+{{foreshadowingRows}}`;
+
+const OUTLINE_PREV_TPL = `[바로 앞 회차 항목 — 이어지게 쓴다. 다시 출력하지 않는다]
+{{prevItems}}`;
+
+// ⑤ 수정 요청(P-DOC-RV × 분할, D-728). 현재 버전 중 이 범위 항목만 싣고 범위 항목만 다시 받는다.
+const OUTLINE_REVISE_TPL = `{{currentHeader}}
+{{currentContent}}
+
+[수정 작업] 위 현재 버전 항목을 아래 요청대로 고쳐 {{from}}~{{to}}화 항목 전체를 출력한다. 요청과 관계없는 항목·문장은 글자 그대로 유지한다. 항목 형식 규칙은 그대로 지킨다.
+{{instruction}}`;
+
 const ADDITIONAL_INSTRUCTION_TPL = '[추가 지시]\n{{instruction}}';
 
 // 문서 작업 지시 입력. ①만 fixedTitle을 쓰고(기본 제목이면 null), ④만 totalEpisodes로 아크 기본값을 계산한다.
@@ -109,6 +135,23 @@ export const DocumentInstructionVars = z.strictObject({
 export type DocumentInstructionVars = z.infer<typeof DocumentInstructionVars>;
 
 export type SingleCallDocumentType = keyof typeof DOCUMENT_MAX_CHARS;
+
+// 03 FR-115 항목당 상한, 10 3.1.1 ⑤ maxChars = 회차 수 × 350 + 500
+export const OUTLINE_ITEM_MAX_CHARS = 350;
+// 09 7.2.3-3 연결용 앞 항목(최대 3개, 1,050자)
+export const OUTLINE_PREV_ITEMS = 3;
+export const OUTLINE_PREV_MAX_CHARS = 1_050;
+
+// P-DOC-05 입력(10 3.6). foreshadowingRows는 호출부가 ④ 떡밥 표 행을 GFM 표로 만든 문자열(없으면 "없음")이다.
+export const OutlineInstructionVars = z
+  .strictObject({
+    genre: z.enum(GENRE_TEMPLATES),
+    range: z.strictObject({ from: z.int().min(1), to: z.int().min(1).max(500) }),
+    foreshadowingRows: z.string().min(1),
+    prevItems: z.string().min(1).max(OUTLINE_PREV_MAX_CHARS).nullable(),
+  })
+  .refine((vars) => vars.range.from <= vars.range.to, { path: ['range'] });
+export type OutlineInstructionVars = z.infer<typeof OutlineInstructionVars>;
 
 // 천 단위 쉼표(10 2.4와 같은 방식). 런타임 로캘에 기대지 않는다.
 const formatCount = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -176,6 +219,25 @@ export function renderDocumentInstruction(
   ].join('\n\n');
 }
 
+// P-DOC-05 작업 지시 = 공통 문서 지시(maxChars는 범위 기준) + ⑤ 지시 + 장르 문서 지침 + (있으면) 연결용 앞 항목.
+export function renderOutlineInstruction(vars: OutlineInstructionVars): string {
+  const { from, to } = vars.range;
+  const common = renderTemplate(COMMON_TPL, {
+    docLabel: DOCUMENT_LABELS.episode_outline,
+    docType: 'episode_outline',
+    maxChars: formatCount((to - from + 1) * OUTLINE_ITEM_MAX_CHARS + 500),
+  });
+  const blocks = [
+    common,
+    renderTemplate(OUTLINE_TPL, { from, to, foreshadowingRows: vars.foreshadowingRows }),
+    renderGenreDocumentGuidance(getGenreTemplate(vars.genre), 'episode_outline'),
+  ];
+  if (vars.prevItems !== null) {
+    blocks.push(renderTemplate(OUTLINE_PREV_TPL, { prevItems: vars.prevItems }));
+  }
+  return blocks.join('\n\n');
+}
+
 // 10 3.1 블록 3(generate): 추가 지시가 있을 때만
 export const renderAdditionalInstruction = (instruction: string): string =>
   wrapUserInstruction(renderTemplate(ADDITIONAL_INSTRUCTION_TPL, { instruction }));
@@ -193,6 +255,21 @@ export const renderReviseBlock = (input: {
     instruction: wrapUserInstruction(input.instruction),
   });
 
+// ⑤ revise 블록 3. currentContent는 현재 버전 중 이 범위 항목(D-728)
+export const renderOutlineReviseBlock = (input: {
+  currentVersionNo: number;
+  currentContent: string;
+  range: { from: number; to: number };
+  instruction: string;
+}): string =>
+  renderTemplate(OUTLINE_REVISE_TPL, {
+    currentHeader: header('현재 버전', `episode_outline@v${String(input.currentVersionNo)}`),
+    currentContent: input.currentContent,
+    from: input.range.from,
+    to: input.range.to,
+    instruction: wrapUserInstruction(input.instruction),
+  });
+
 const documentTemplate = (
   docType: SingleCallDocumentType,
   id: string,
@@ -206,7 +283,18 @@ const documentTemplate = (
   render: (vars) => renderDocumentInstruction(docType, vars),
 });
 
-// P-DOC-01~04·06. ⑤(P-DOC-05)는 분할 생성과 함께 T-206 B가 등록한다.
+// P-DOC-05. 분할 범위·연결 항목을 받아 입력 모양이 달라 따로 둔다.
+export const OUTLINE_PROMPT: PromptTemplate<OutlineInstructionVars, DocumentTextOutput> = {
+  id: 'P-DOC-05',
+  code: 'document.episode_outline',
+  task: 'document_generation',
+  outputKind: 'text',
+  schema: DocumentTextOutput,
+  varsSchema: OutlineInstructionVars,
+  render: renderOutlineInstruction,
+};
+
+// P-DOC-01~04·06
 export const DOCUMENT_PROMPTS: readonly PromptTemplate<
   DocumentInstructionVars,
   DocumentTextOutput

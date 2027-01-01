@@ -79,7 +79,28 @@ export {
   type LoadDocumentSummary,
   type SavedDocumentVersion,
 } from './version-service';
+export {
+  createDocumentGenerationService,
+  getDocumentGenerationService,
+  requestDocumentGeneration,
+  type DocumentGenerationService,
+  type DocumentGenerationServiceDeps,
+  type RequestedDocumentGeneration,
+} from './generation-service';
 export { getDocumentDiffContext, type DocumentDiffContext } from './diff-context';
+export {
+  checkOutlinePart,
+  foreshadowingRowsFor,
+  lastOutlineItems,
+  mergeOutlineParts,
+  OUTLINE_SECTION_TITLE,
+  OUTLINE_SPLIT_MAX_EPISODES,
+  outlineArcPlanOf,
+  outlineItemsInRange,
+  planOutlineSplits,
+  type EpisodeRange,
+  type OutlineArcPlan,
+} from './outline-split';
 export {
   loadDocumentGenerationSource,
   onDocumentGenerationFailed,

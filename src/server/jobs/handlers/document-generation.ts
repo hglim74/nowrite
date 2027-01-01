@@ -1,18 +1,24 @@
 import 'server-only';
 
 // J1 `document_generation` 핸들러(09 1.2, 03 FR-121~123). preparing(맥락 조립·토큰 측정, 09 7.2) → input_filter
-// → generating(LLM 1회 + 출력 검증 재요청 2회) → validating → saving(새 AI 버전 + TD-02/TD-03, J5 등록).
-// 실패·취소는 TD-04(문서 상태·현재 버전 불변). ⑤ 분할 생성은 T-206 B가 붙인다.
+// → generating(LLM 1회 + 출력 검증 재요청 2회, ⑤는 분할 범위마다 순차 호출 09 7.2.3) → validating
+// → saving(새 AI 버전 1개 + TD-02/TD-03, J5 등록). 실패·취소는 TD-04(문서 상태·현재 버전 불변, 부분 결과 폐기).
 import { type Db, getDb } from '@/db/client';
 import type { InputFilterResult } from '@/db/schema/json-types';
 import { err, ok } from '@/lib/result';
 import { env } from '@/server/config/env';
 import {
   type CheckSearchSettings,
+  checkOutlinePart,
   type DocumentGenerationPayload,
   type DocumentGenerationSource,
+  type EpisodeRange,
+  lastOutlineItems,
   loadDocumentGenerationSource,
+  mergeOutlineParts,
   onDocumentGenerationFailed,
+  outlineArcPlanOf,
+  planOutlineSplits,
   saveDocumentGenerationResult,
   validateDocumentStructure,
 } from '@/server/domain/document';
@@ -24,6 +30,8 @@ import {
   generateValidated,
   getGenreTemplate,
   type OutputParser,
+  OUTLINE_PREV_ITEMS,
+  OUTLINE_PREV_MAX_CHARS,
   type OutputViolation,
   PROMPT_VERSION,
   resolveRoute,
@@ -36,13 +44,16 @@ import type { RoutingEnv } from '@/server/llm/models';
 
 import {
   buildDocumentContext,
+  buildOutlineSplitContext,
   ContextTooLargeError,
   DOCUMENT_MAX_OUTPUT_TOKENS,
+  type DocumentPromptParts,
   expectedDocumentChars,
   isSingleCallDocument,
   measureDocumentContext,
+  OUTLINE_MAX_OUTPUT_TOKENS,
 } from '../context/document-context';
-import { JOB_TIMEOUT_SEC } from '../queue-config';
+import { EPISODE_OUTLINE_MAX_TIMEOUT_SEC, JOB_TIMEOUT_SEC } from '../queue-config';
 import type { QueuePort } from '../queue-port';
 import type { JobHandler } from '../registry';
 import type { PublishJobEvent } from '../service';
@@ -50,6 +61,10 @@ import { failureOf, type JobFailure, runJob } from './run-job';
 
 // 10 1.4.1 NOTES 합계 상한
 export const NOTES_MAX_TOTAL_CHARS = 300;
+
+// 09 5.3 ⑤ 생성 작업 마감 = min(3,600, 300 × 분할 호출 수 + 300)초
+export const episodeOutlineTimeoutSec = (splitCalls: number): number =>
+  Math.min(EPISODE_OUTLINE_MAX_TIMEOUT_SEC, 300 * splitCalls + 300);
 
 export interface DocumentGenerationHandlerDeps {
   db: Db;
@@ -75,45 +90,79 @@ interface GenerationOutput {
   inputFilterResult: InputFilterResult | null;
 }
 
+// 10 1.4.1 텍스트 스키마 → NOTES 300자. 통과하면 본문·메모, 아니면 위반 목록.
+function parseTextOutput(
+  text: string,
+): { ok: true; markdown: string; notes: string[] } | { ok: false; violations: OutputViolation[] } {
+  const parsed = toDocumentTextOutput(text).result;
+  if (!parsed.success) {
+    return {
+      ok: false,
+      violations: parsed.error.issues.map((issue): OutputViolation => ({
+        code: 'schema',
+        path: issue.path.join('.'),
+        message:
+          issue.path[0] === 'markdown'
+            ? '문서 본문이 비어 있거나 200,000자를 넘습니다.'
+            : '<<<NOTES>>> 메모는 5줄 이하로 쓰세요.',
+      })),
+    };
+  }
+  const { markdown, notes } = parsed.data;
+  const violations: OutputViolation[] = [];
+  if (markdown.trim() === '') {
+    violations.push({ code: 'domain', message: '문서 본문이 비어 있습니다.' });
+  }
+  const noteChars = notes.reduce((sum, note) => sum + Array.from(note).length, 0);
+  if (noteChars > NOTES_MAX_TOTAL_CHARS) {
+    violations.push({
+      code: 'domain',
+      path: 'notes',
+      message: `<<<NOTES>>> 메모가 ${String(noteChars)}자입니다. 합계 300자 이하로 쓰세요.`,
+    });
+  }
+  return violations.length > 0 ? { ok: false, violations } : { ok: true, markdown, notes };
+}
+
+const toViolations = (warnings: { section?: string; message: string }[]): OutputViolation[] =>
+  warnings.map((w) => ({
+    code: 'domain',
+    ...(w.section === undefined ? {} : { path: w.section }),
+    message: w.message,
+  }));
+
 // 09 1.2 출력 검증: 텍스트 스키마 → NOTES 300자 → 구조 검사 section_missing·format_invalid(03 FR-110-5).
 export const documentOutputParser =
   (source: DocumentGenerationSource): OutputParser<{ markdown: string; notes: string[] }> =>
   (result) => {
-    const parsed = toDocumentTextOutput(result.text).result;
-    if (!parsed.success) {
-      return err(
-        parsed.error.issues.map((issue): OutputViolation => ({
-          code: 'schema',
-          path: issue.path.join('.'),
-          message:
-            issue.path[0] === 'markdown'
-              ? '문서 본문이 비어 있거나 200,000자를 넘습니다.'
-              : '<<<NOTES>>> 메모는 5줄 이하로 쓰세요.',
-        })),
-      );
-    }
-    const { markdown, notes } = parsed.data;
-    const violations: OutputViolation[] = [];
-    if (markdown.trim() === '') {
-      violations.push({ code: 'domain', message: '문서 본문이 비어 있습니다.' });
-    }
-    const noteChars = notes.reduce((sum, note) => sum + Array.from(note).length, 0);
-    if (noteChars > NOTES_MAX_TOTAL_CHARS) {
-      violations.push({
-        code: 'domain',
-        path: 'notes',
-        message: `<<<NOTES>>> 메모가 ${String(noteChars)}자입니다. 합계 300자 이하로 쓰세요.`,
-      });
-    }
+    const parsed = parseTextOutput(result.text);
+    if (!parsed.ok) return err(parsed.violations);
+    const { markdown, notes } = parsed;
     const structural = validateDocumentStructure(source.docType, markdown, {
       totalEpisodes: source.project.totalEpisodes,
       forbiddenElements: source.project.forbiddenElements,
       approvedForeshadowingIds: null,
     }).filter((w) => w.code === 'section_missing' || w.code === 'format_invalid');
-    for (const warning of structural) {
-      violations.push({ code: 'domain', path: warning.section, message: warning.message });
-    }
-    return violations.length > 0 ? err(violations) : ok({ markdown, notes });
+    return structural.length > 0 ? err(toViolations(structural)) : ok({ markdown, notes });
+  };
+
+// 09 7.2.3-4 ⑤ 분할 출력 검증: 텍스트 스키마 → NOTES → H2 금지·범위 번호·항목 형식·④ 떡밥 ID. 위반이면 그 분할만 재요청.
+export const outlinePartParser =
+  (
+    source: DocumentGenerationSource,
+    range: EpisodeRange,
+    approvedForeshadowingIds: readonly string[] | null,
+  ): OutputParser<{ markdown: string; notes: string[] }> =>
+  (result) => {
+    const parsed = parseTextOutput(result.text);
+    if (!parsed.ok) return err(parsed.violations);
+    const warnings = checkOutlinePart(parsed.markdown, range, {
+      forbiddenElements: source.project.forbiddenElements,
+      approvedForeshadowingIds,
+    });
+    return warnings.length > 0
+      ? err(toViolations(warnings))
+      : ok({ markdown: parsed.markdown, notes: parsed.notes });
   };
 
 // 09 5.8 J1 최종 실패 코드
@@ -145,7 +194,7 @@ export function createDocumentGenerationHandler(deps: DocumentGenerationHandlerD
       {
         type: 'document_generation',
         timeoutSec: () => JOB_TIMEOUT_SEC.document_generation,
-        execute: async ({ row, payload, signal, checkpoint, reportProgress }) => {
+        execute: async ({ row, payload, signal, checkpoint, reportProgress, setDeadline }) => {
           await reportProgress({ stage: 'preparing', percent: 0 });
           const source = await loadDocumentGenerationSource(
             db,
@@ -154,59 +203,125 @@ export function createDocumentGenerationHandler(deps: DocumentGenerationHandlerD
             payload,
           );
           if (source === null) throw new Error(`[J1] 생성 원천 없음: ${row.id}`);
-          if (!isSingleCallDocument(source.docType) || payload.planRevision !== null) {
-            throw new Error('[J1] ⑤ 분할 생성·재구성은 아직 지원하지 않음(T-206 B·T-504)');
+          if (payload.planRevision !== null) {
+            throw new Error('[J1] ④⑤ 남은 구간 재구성은 아직 지원하지 않음(T-504)');
           }
-          const client = withRetry(llm, {
-            clock,
-            logger: ctx.logger,
-            env: routingEnv,
-            deadlineAt:
-              (row.startedAt?.getTime() ?? clock.now()) +
-              JOB_TIMEOUT_SEC.document_generation * 1000,
-            ...(deps.random === undefined ? {} : { random: deps.random }),
-          });
-          const parts = buildDocumentContext(source, payload, { cacheTtl: route.cacheTtl });
-          await measureDocumentContext(client, parts, { maxInputTokens, signal });
-          await checkpoint();
-
-          // 지시문 입력 필터(06 FR-411)는 T-301이 붙인다. 그 전까지 결과는 null이다(D-727).
-          await reportProgress({ stage: 'input_filter', percent: 5 });
-          await checkpoint();
-
-          await reportProgress({ stage: 'generating', percent: 10, outputChars: 0 });
-          const expected = expectedDocumentChars(source);
-          const generated = await generateValidated(
-            client,
-            {
-              task: 'document_generation',
-              system: parts.system,
-              messages: parts.messages,
-              maxTokens: DOCUMENT_MAX_OUTPUT_TOKENS,
-              signal,
-              onProgress: ({ outputChars }) => {
-                void reportProgress({
-                  stage: 'generating',
-                  percent: 10 + Math.floor(75 * Math.min(1, outputChars / expected)),
-                  outputChars,
-                });
-              },
-              meta: {
-                jobId: row.id,
-                attempt: 1,
-                purpose: 'initial',
-                promptVersion: PROMPT_VERSION,
-              },
-            },
-            documentOutputParser(source),
-            {
+          const startedAt = row.startedAt?.getTime() ?? clock.now();
+          const clientFor = (timeoutSec: number) =>
+            withRetry(llm, {
+              clock,
               logger: ctx.logger,
-              onResult: (result) => {
-                llmCalls += 1;
-                usage.record('document_generation', result, { promptVersion: PROMPT_VERSION });
-              },
+              env: routingEnv,
+              deadlineAt: startedAt + timeoutSec * 1000,
+              ...(deps.random === undefined ? {} : { random: deps.random }),
+            });
+          const onResult = (result: Parameters<UsageAccumulator['record']>[1]) => {
+            llmCalls += 1;
+            usage.record('document_generation', result, { promptVersion: PROMPT_VERSION });
+          };
+          const expected = expectedDocumentChars(source);
+          const generatingPercent = (outputChars: number) =>
+            10 + Math.floor(75 * Math.min(1, outputChars / expected));
+          // 지시문 입력 필터(06 FR-411)는 T-301이 붙인다. 그 전까지 결과는 null이다(D-727).
+          const inputFilterStage = async () => {
+            await reportProgress({ stage: 'input_filter', percent: 5 });
+            await checkpoint();
+            await reportProgress({ stage: 'generating', percent: 10, outputChars: 0 });
+          };
+          const request = (parts: DocumentPromptParts, maxTokens: number, doneChars: number) => ({
+            task: 'document_generation' as const,
+            system: parts.system,
+            messages: parts.messages,
+            maxTokens,
+            signal,
+            onProgress: ({ outputChars }: { outputChars: number }) => {
+              const total = doneChars + outputChars;
+              void reportProgress({
+                stage: 'generating',
+                percent: generatingPercent(total),
+                outputChars: total,
+              });
             },
-          );
+            meta: {
+              jobId: row.id,
+              attempt: 1,
+              purpose: 'initial' as const,
+              promptVersion: PROMPT_VERSION,
+            },
+          });
+
+          let markdown: string;
+          let notes: string[];
+          let model: string;
+          if (isSingleCallDocument(source.docType)) {
+            const client = clientFor(JOB_TIMEOUT_SEC.document_generation);
+            const parts = buildDocumentContext(source, payload, { cacheTtl: route.cacheTtl });
+            await measureDocumentContext(client, parts, { maxInputTokens, signal });
+            await checkpoint();
+            await inputFilterStage();
+            const generated = await generateValidated(
+              client,
+              request(parts, DOCUMENT_MAX_OUTPUT_TOKENS, 0),
+              documentOutputParser(source),
+              { logger: ctx.logger, onResult },
+            );
+            ({ markdown, notes } = generated.value);
+            model = generated.result.model;
+          } else {
+            // 09 7.2.3 ⑤ 분할 생성: 범위 계산 → 가변 마감 → 범위마다 순차 호출(연결용 앞 항목) → 병합.
+            const arc = source.dependencies.find((dep) => dep.docType === 'arc_structure');
+            const plan = outlineArcPlanOf(arc?.content ?? '');
+            const ranges = planOutlineSplits(plan.arcs, source.project.totalEpisodes);
+            const timeoutSec = episodeOutlineTimeoutSec(ranges.length);
+            setDeadline(timeoutSec);
+            const client = clientFor(timeoutSec);
+            const approvedIds = plan.foreshadowing?.map((f) => f.id) ?? null;
+            const contextOf = (range: EpisodeRange, prevItems: string | null) =>
+              buildOutlineSplitContext(
+                source,
+                payload,
+                { range, prevItems, plan },
+                { cacheTtl: route.cacheTtl },
+              );
+            // 입력 상한은 첫 분할로 준비 단계에서 먼저 재고, 이후 분할은 호출 직전에 잰다(09 7.1-7).
+            const [firstRange] = ranges;
+            if (firstRange === undefined) throw new Error('[J1] ⑤ 분할 범위가 비어 있음');
+            const first = contextOf(firstRange, null);
+            await measureDocumentContext(client, first, { maxInputTokens, signal });
+            await checkpoint();
+            await inputFilterStage();
+
+            const parts: string[] = [];
+            const partNotes: string[] = [];
+            let prevItems: string | null = null;
+            let doneChars = 0;
+            model = '';
+            for (const [index, range] of ranges.entries()) {
+              const context = index === 0 ? first : contextOf(range, prevItems);
+              if (index > 0) {
+                await measureDocumentContext(client, context, { maxInputTokens, signal });
+              }
+              const generated = await generateValidated(
+                client,
+                request(context, OUTLINE_MAX_OUTPUT_TOKENS, doneChars),
+                outlinePartParser(source, range, approvedIds),
+                { logger: ctx.logger, onResult },
+              );
+              await checkpoint();
+              parts.push(generated.value.markdown);
+              partNotes.push(...generated.value.notes);
+              doneChars += Array.from(generated.value.markdown).length;
+              prevItems = lastOutlineItems(
+                generated.value.markdown,
+                OUTLINE_PREV_ITEMS,
+                OUTLINE_PREV_MAX_CHARS,
+              );
+              // 분할마다 응답 모델이 다르면(대체 모델) 마지막 분할 값을 버전 model로 쓴다(D-728).
+              model = generated.result.model;
+            }
+            markdown = mergeOutlineParts(parts);
+            notes = partNotes;
+          }
           await checkpoint();
 
           await reportProgress({ stage: 'validating', percent: 90 });
@@ -214,9 +329,9 @@ export function createDocumentGenerationHandler(deps: DocumentGenerationHandlerD
           await reportProgress({ stage: 'saving', percent: 95 });
           return {
             payload,
-            markdown: generated.value.markdown,
-            notes: generated.value.notes.slice(0, 5),
-            model: generated.result.model,
+            markdown,
+            notes: notes.slice(0, 5),
+            model,
             genreTemplateVersion: getGenreTemplate(source.project.genreTemplate).version,
             inputFilterResult: null,
           };

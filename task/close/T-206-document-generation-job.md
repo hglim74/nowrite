@@ -23,10 +23,10 @@ branch: feat/T-206-document-generation-job
   - AI 수정 요청 패널 화면은 T-212
 
 ## 완료 조건
-- [ ] FR-121~123 AC 통과
-- [ ] ⑤ 120화 fake 생성이 분할 3회 호출 후 버전 1개로 병합
-- [ ] 취소 시 `jobs.status = canceled`·문서 상태 불변
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] FR-121~123 AC 통과
+- [x] ⑤ 120화 fake 생성이 분할 3회 호출 후 버전 1개로 병합
+- [x] 취소 시 `jobs.status = canceled`·문서 상태 불변
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.2 T-206
@@ -39,4 +39,5 @@ branch: feat/T-206-document-generation-job
 - decisions.md D-55, D-127, D-128, D-139
 
 ## 작업 기록
-- 2027-01-01 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작. A(J1 단일 생성 경로, D-727) 로컬 커밋.
+- 2027-01-01 B(⑤ 분할 생성·⑤ revise·D-03 생성 API, D-728·D-729) 완료. T-212는 선행 T-211이 `backlog/`라 그대로 둔다. / PR #번호 / 머지 커밋 해시
