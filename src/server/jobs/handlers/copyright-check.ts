@@ -10,6 +10,7 @@ import type { CopyrightEngine, CorpusSnapshot } from '@/db/schema/json-types';
 import { DISCLAIMER_VERSION } from '@/lib/copyright/disclaimer';
 import { charCount } from '@/lib/text';
 import type { CopyrightItemCode } from '@/db/schema/enums';
+import type { EmbeddingProvider } from '@/server/adapters/embedding';
 import { createWebSearchProvider, WEB_SEARCH_TOOL_VERSION } from '@/server/adapters/web-search';
 import { env } from '@/server/config/env';
 import {
@@ -42,10 +43,11 @@ import type { LlmClient, LlmResult } from '@/server/llm/client';
 import { DOCUMENT_COPYRIGHT_MAX_TIMEOUT_SEC } from '../queue-config';
 import type { JobHandler } from '../registry';
 import type { PublishJobEvent, RecoveredRef } from '../service';
+import { createPlotSimilarityItem } from './plot-similarity-check';
 import { createProperNounItem } from './proper-noun-check';
 import { runJob } from './run-job';
 
-// 09 5.3 문서 J5 마감. 분할 수는 글자 수 / 분할 단위로 어림한다(H2 경계 분할은 T-304 이후, D-722): min(1,800, 600 + 120 × (분할 묶음 수 − 1))초
+// 09 5.3 문서 J5 마감. 분할 수는 글자 수 / 분할 단위로 어림한다(H2 경계 분할 묶음 수와 다를 수 있다, D-722·D-741): min(1,800, 600 + 120 × (분할 묶음 수 − 1))초
 export const documentCheckTimeoutSec = (chars: number, splitChars = COPYRIGHT_SPLIT_CHARS) =>
   Math.min(
     DOCUMENT_COPYRIGHT_MAX_TIMEOUT_SEC,
@@ -230,7 +232,7 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
   };
 }
 
-// 운영 기본값. 구현된 항목(input_filter T-301, proper_noun T-303, text_similarity T-305)만 운영 구현이고 나머지는 임시 항목(FakeCopyrightItem)이다(D-187, T-307이 교체).
+// 운영 기본값. 구현된 항목(input_filter T-301, proper_noun T-303, plot_similarity T-304, text_similarity T-305)만 운영 구현이고 나머지는 임시 항목(FakeCopyrightItem)이다(D-187, T-307이 교체).
 export const defaultEngineBase = (): EngineBase => ({
   appVersion: APP_VERSION,
   webSearch: { provider: env.WEB_SEARCH_PROVIDER, toolVersion: WEB_SEARCH_TOOL_VERSION },
@@ -242,10 +244,16 @@ export const defaultEngineBase = (): EngineBase => ({
 const OPERATIONAL_ITEMS: ReadonlySet<CopyrightItemCode> = new Set([
   'input_filter',
   'proper_noun',
+  'plot_similarity',
   'text_similarity',
 ]);
 
-export const createDefaultCopyrightItems = (db: Db, clock: Clock, llm: LlmClient) => [
+export const createDefaultCopyrightItems = (
+  db: Db,
+  clock: Clock,
+  llm: LlmClient,
+  embedding: EmbeddingProvider,
+) => [
   ...createFakeCopyrightItems().filter((item) => !OPERATIONAL_ITEMS.has(item.itemCode)),
   createInputFilterItem(),
   createProperNounItem({
@@ -257,16 +265,17 @@ export const createDefaultCopyrightItems = (db: Db, clock: Clock, llm: LlmClient
     maxResults: env.WEB_SEARCH_MAX_RESULTS,
     webSearch: (searchLlm) => createWebSearchProvider({ env, llm: searchLlm, clock }),
   }),
+  createPlotSimilarityItem({ db, clock, logger, llm, embedding, routingEnv: env }),
   createTextSimilarityItem({ db, clock, logger }),
 ];
 
-export const createDefaultCopyrightCheckHandler = (): JobHandler =>
+export const createDefaultCopyrightCheckHandler = (embedding: EmbeddingProvider): JobHandler =>
   createCopyrightCheckHandler({
     db: getDb(),
     clock: systemClock,
     publish: createProjectEventPublisher(),
     registry: createCopyrightItemRegistry(
-      createDefaultCopyrightItems(getDb(), systemClock, createLlmClient({ env })),
+      createDefaultCopyrightItems(getDb(), systemClock, createLlmClient({ env }), embedding),
     ),
     engineBase: defaultEngineBase(),
   });

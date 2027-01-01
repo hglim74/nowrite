@@ -89,6 +89,31 @@ export {
   type SearchCacheKey,
 } from './proper-noun/cache-repository';
 export { splitForLlm } from './chunk';
+export {
+  buildPlotSimilarityOutcome,
+  judgeWork,
+  mergePlotMatches,
+  PLOT_CATEGORIES,
+  PLOT_CATEGORY_LABELS,
+  plotSimilaritySummary,
+  workKeyOf,
+  type BuildPlotOutcomeOptions,
+  type PlotCategory,
+  type PlotMatch,
+  type PlotRule,
+  type PlotSimilarityOutcome,
+  type PlotSourceWork,
+  type PlotWork,
+  type SelfCorpusRef,
+  type WorkJudgement,
+} from './plot-similarity/judge';
+export {
+  findSelfCorpusCandidates,
+  SELF_CORPUS_MAX_CANDIDATES,
+  selfCorpusLabel,
+  type FindSelfCorpusInput,
+  type SelfCorpusCandidate,
+} from './plot-similarity/self-corpus-repository';
 export { NORMALIZER_VERSION, normalizeForSimilarity, type NormalizedText } from './normalize';
 export {
   buildTextShingles,

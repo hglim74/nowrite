@@ -102,6 +102,17 @@ const PROMPT_VARS: Readonly<Record<string, (genre: GenreTemplate) => unknown>> =
       { id: 'N02', name: '잿빛 항구', kind: 'place', hits: [] },
     ],
   }),
+  'copyright.plot_similarity': () => ({
+    subjectKind: 'arc_structure',
+    versionNo: 3,
+    chunkIndex: 1,
+    chunkCount: 2,
+    text: '## 줄거리\n처형대에 선 윤서하는 7년 전으로 돌아가 약혼을 깨고 북부 대공과 계약을 맺는다.',
+    selfCandidates: [
+      { content: '몰락한 가문의 장녀가 회귀해 북부로 향한다.' },
+      { content: '회색 탑의 시험관은 층마다 이름을 하나씩 준다.' },
+    ],
+  }),
 };
 
 export function promptVarsFor(code: string, genre: GenreTemplate): unknown {
