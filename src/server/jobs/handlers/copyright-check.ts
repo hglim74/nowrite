@@ -15,9 +15,12 @@ import {
   type CopyrightItemRegistry,
   createCopyrightItemRegistry,
   createFakeCopyrightItems,
+  createTextSimilarityItem,
   type ItemOutcome,
+  NORMALIZER_VERSION,
   type ReportDraft,
   runCopyrightItems,
+  type TextSimilarityExtra,
 } from '@/server/domain/copyright';
 import {
   buildDocumentCheckTarget,
@@ -26,6 +29,7 @@ import {
   saveDocumentCheckResult,
 } from '@/server/domain/document';
 import { createProjectEventPublisher } from '@/server/events/publisher';
+import { logger } from '@/server/infra/logger';
 import { APP_VERSION } from '@/server/infra/version';
 import { type Clock, systemClock } from '@/server/lib/clock';
 
@@ -53,13 +57,28 @@ export interface CopyrightCheckHandlerDeps {
   cancelPollMs?: number;
 }
 
-// 텍스트 유사도 코퍼스 규모는 텍스트 유사도 항목(T-305)이 채운다. 그 전까지는 빈 코퍼스다(D-722).
+// 텍스트 유사도 항목이 비적용·임시 항목이면 빈 코퍼스다(D-722).
 const EMPTY_CORPUS: CorpusSnapshot = {
   documents: 0,
   episodes: 0,
   shingleRows: 0,
   indexedUntil: null,
 };
+
+// 텍스트 유사도 항목 extra(06 FR-441 corpus, 09 1.6 corpusPendingSourceIds). 없으면 빈 값이다.
+function textSimilarityExtraOf(
+  outcomes: readonly ItemOutcome[],
+): Pick<TextSimilarityExtra, 'corpus' | 'corpusPendingSourceIds'> {
+  const outcome = outcomes.find((o) => o.itemCode === 'text_similarity');
+  const extra =
+    outcome?.applicable === true && outcome.status === 'completed'
+      ? (outcome.output.extra as Partial<TextSimilarityExtra> | undefined)
+      : undefined;
+  return {
+    corpus: extra?.corpus ?? EMPTY_CORPUS,
+    corpusPendingSourceIds: extra?.corpusPendingSourceIds ?? [],
+  };
+}
 
 const engineOf = (
   base: EngineBase,
@@ -87,6 +106,7 @@ interface CheckOutput {
   documentId: string;
   versionId: string;
   draft: ReportDraft;
+  corpusPendingSourceIds: string[];
 }
 
 export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): JobHandler {
@@ -127,6 +147,7 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
           await checkpoint();
 
           await reportProgress({ stage: 'aggregating', percent: null });
+          const { corpus, corpusPendingSourceIds } = textSimilarityExtraOf(outcomes);
           const draft = buildReport({
             id: uuidv7(),
             target,
@@ -135,12 +156,17 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
             checkStartedAt,
             checkCompletedAt: now(),
             engine: engineOf(engineBase, target.genreTemplateVersion, outcomes),
-            corpusSnapshot: EMPTY_CORPUS,
+            corpusSnapshot: corpus,
             jobId: row.id,
             disclaimerVersion: DISCLAIMER_VERSION,
           });
           await reportProgress({ stage: 'saving', percent: null });
-          return { documentId: target.targetId, versionId: target.versionId, draft };
+          return {
+            documentId: target.targetId,
+            versionId: target.versionId,
+            draft,
+            corpusPendingSourceIds,
+          };
         },
         save: async (tx, row, out, now) => {
           const saved = await saveDocumentCheckResult(tx, {
@@ -154,7 +180,14 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
           const reportId = saved.stored.report.id;
           return {
             kind: 'saved',
-            result: { reportId, verdict: saved.verdict, notes: [] },
+            result: {
+              reportId,
+              verdict: saved.verdict,
+              notes: [],
+              ...(out.corpusPendingSourceIds.length > 0
+                ? { corpusPendingSourceIds: out.corpusPendingSourceIds }
+                : {}),
+            },
             published: { reportId, verdict: saved.verdict },
             entity: saved.entity,
           };
@@ -173,20 +206,25 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
     );
 }
 
-// 운영 기본값. 검사 항목 6종이 들어오기 전까지 레지스트리는 임시 항목(FakeCopyrightItem)이다(D-187, T-307이 교체).
+// 운영 기본값. 구현된 항목(text_similarity, T-305)만 운영 구현이고 나머지는 임시 항목(FakeCopyrightItem)이다(D-187, T-307이 교체).
 export const defaultEngineBase = (): EngineBase => ({
   appVersion: APP_VERSION,
   webSearch: { provider: env.WEB_SEARCH_PROVIDER, toolVersion: 'web_search_20260209' },
   embedding: { provider: env.EMBEDDING_PROVIDER, model: env.EMBEDDING_MODEL },
   lexiconVersion: 'none',
-  normalizerVersion: 'none',
+  normalizerVersion: NORMALIZER_VERSION,
 });
+
+export const createDefaultCopyrightItems = (db: Db, clock: Clock) => [
+  ...createFakeCopyrightItems().filter((item) => item.itemCode !== 'text_similarity'),
+  createTextSimilarityItem({ db, clock, logger }),
+];
 
 export const createDefaultCopyrightCheckHandler = (): JobHandler =>
   createCopyrightCheckHandler({
     db: getDb(),
     clock: systemClock,
     publish: createProjectEventPublisher(),
-    registry: createCopyrightItemRegistry(createFakeCopyrightItems()),
+    registry: createCopyrightItemRegistry(createDefaultCopyrightItems(getDb(), systemClock)),
     engineBase: defaultEngineBase(),
   });

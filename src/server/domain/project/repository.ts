@@ -367,6 +367,8 @@ export type ProjectPatch = Partial<
     | 'lengthTolerance'
     | 'settingsRev'
     | 'archivedAt'
+    | 'copyrightTextWarnChars'
+    | 'copyrightTextBlockChars'
   >
 > & { updatedAt: Date };
 

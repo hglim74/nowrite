@@ -399,6 +399,7 @@ pino JSON 한 줄(01 7.5). 공통 필수 필드와 이벤트별 필드는 다음
 | `llm.routing_table` | info | LLM 클라이언트 생성 시 1회 `task → model, effort` 표(09 8.2, `provider`, `routes`) |
 | `web_search.call` | info | 검색 1회(`queryLength`, `hits`, `durationMs`, 질의 원문은 남기지 않음) |
 | `embedding.retry` | warn | 임베딩 배치 재시도(대기 ms, 원인, 입력 원문은 남기지 않음, D-730) |
+| `copyright.corpus_pending` | warn | J5 텍스트 유사도 색인 대기 120초 초과(09 3.4, `pendingSourceCount`, `waitedMs`, D-736) |
 | `gate.rejected` | warn | 도메인 가드 거절 |
 | `auth.login_failed` / `auth.login_locked` | warn | 5.1 |
 | `reconciler.redispatch` / `reconciler.timeout` | warn | 09 5.3 |

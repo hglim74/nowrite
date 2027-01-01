@@ -3,7 +3,7 @@ import 'server-only';
 // 텍스트 유사도 계산(06 FR-440·FR-441, D-29·D-84). LLM 없이 결정적으로 계산한다.
 // shingle 생성은 색인(J10)과 검사가 함께 쓰고, 일치 계산은 코퍼스 포트(TextCorpus)만 보므로
 // 운영은 SQL 색인, 단위 테스트는 메모리 색인을 넣는다(14 8.1).
-import type { CopyrightTargetType, TextSourceType } from '@/db/schema/enums';
+import type { CopyrightTargetType, DocumentType, TextSourceType } from '@/db/schema/enums';
 import { xxh64Signed } from '@/lib/xxhash64';
 
 import { type NormalizedText, normalizeForSimilarity, toOriginalSpan } from './normalize';
@@ -59,6 +59,13 @@ export interface CorpusSourceText {
   sourceType: TextSourceType;
   // 출처 원문(버전 테이블). 문자 비교와 원문 span 계산에 쓴다(FR-441 4단계).
   text: string;
+  // finding details.source 표시용(FR-441 출력 형식)
+  projectTitle: string;
+  versionNo: number;
+  // 문서만
+  docType: DocumentType | null;
+  // 회차만
+  episodeNumber: number | null;
 }
 
 // 코퍼스 포트. 운영 구현은 text_shingles·버전 테이블을 읽는다.
@@ -246,8 +253,14 @@ export interface JudgedTextMatch {
     sourceVersionId: string;
     projectId: string;
     sourceType: TextSourceType;
+    projectTitle: string;
+    versionNo: number;
+    docType: DocumentType | null;
+    episodeNumber: number | null;
     // 출처 원문 코드포인트 구간
     span: { start: number; end: number };
+    // 출처 원문의 일치 구간
+    text: string;
   };
 }
 
@@ -313,6 +326,7 @@ export async function computeTextSimilarity(
     const sameProject = source.meta.projectId === input.projectId;
     const judged = judgeTextMatch(match.length, sameProject, input.thresholds);
     if (judged === null) continue;
+    const sourceSpan = toOriginalSpan(source.normalized, match.sourceStart, match.sourceEnd);
     matches.push({
       ...judged,
       matchLength: match.length,
@@ -324,7 +338,12 @@ export async function computeTextSimilarity(
         sourceVersionId: match.sourceVersionId,
         projectId: source.meta.projectId,
         sourceType: source.meta.sourceType,
-        span: toOriginalSpan(source.normalized, match.sourceStart, match.sourceEnd),
+        projectTitle: source.meta.projectTitle,
+        versionNo: source.meta.versionNo,
+        docType: source.meta.docType,
+        episodeNumber: source.meta.episodeNumber,
+        span: sourceSpan,
+        text: Array.from(source.meta.text).slice(sourceSpan.start, sourceSpan.end).join(''),
       },
     });
   }

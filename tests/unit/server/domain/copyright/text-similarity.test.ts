@@ -234,7 +234,16 @@ describe('CF-TX 경계(W=20, B=50)', () => {
         ),
       loadSources: () =>
         Promise.resolve([
-          { sourceVersionId: 'collide', projectId: OTHER, sourceType: 'episode', text: other },
+          {
+            sourceVersionId: 'collide',
+            projectId: OTHER,
+            sourceType: 'episode',
+            text: other,
+            projectTitle: '다른 작품',
+            versionNo: 1,
+            docType: null,
+            episodeNumber: 1,
+          },
         ]),
     };
     const result = await check(colliding, target);

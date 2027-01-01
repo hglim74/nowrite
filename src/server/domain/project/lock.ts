@@ -28,3 +28,18 @@ export async function touchProject(
 ): Promise<void> {
   await updateProjectRow(tx, ownerId, projectId, { updatedAt: now });
 }
+
+// 06 FR-442 텍스트 유사도 기준값 변경(08 C-05). settings_rev는 올리지 않는다(① stale 없음, D-85).
+export async function setProjectCopyrightChars(
+  tx: Tx,
+  ownerId: string,
+  projectId: string,
+  values: { textWarnChars: number; textBlockChars: number },
+  now: Date,
+): Promise<ProjectRow> {
+  return updateProjectRow(tx, ownerId, projectId, {
+    copyrightTextWarnChars: values.textWarnChars,
+    copyrightTextBlockChars: values.textBlockChars,
+    updatedAt: now,
+  });
+}

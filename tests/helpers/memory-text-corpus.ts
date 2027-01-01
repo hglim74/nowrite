@@ -13,6 +13,10 @@ export interface MemoryCorpusSource {
   projectId: string;
   sourceType: TextSourceType;
   text: string;
+  // 표시용 메타(FR-441 details.source). 생략하면 아래 기본값
+  projectTitle?: string;
+  versionNo?: number;
+  episodeNumber?: number | null;
 }
 
 export interface MemoryTextCorpus extends TextCorpus {
@@ -51,7 +55,16 @@ export function createMemoryTextCorpus(
       return Promise.resolve(
         sources
           .filter((source) => wanted.has(source.sourceVersionId))
-          .map((source): CorpusSourceText => ({ ...source })),
+          .map((source): CorpusSourceText => ({
+            sourceVersionId: source.sourceVersionId,
+            projectId: source.projectId,
+            sourceType: source.sourceType,
+            text: source.text,
+            projectTitle: source.projectTitle ?? `작품 ${source.projectId.slice(0, 8)}`,
+            versionNo: source.versionNo ?? 1,
+            docType: source.sourceType === 'document' ? 'worldbuilding' : null,
+            episodeNumber: source.sourceType === 'episode' ? (source.episodeNumber ?? 1) : null,
+          })),
       );
     },
   };

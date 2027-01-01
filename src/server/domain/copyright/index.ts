@@ -69,4 +69,27 @@ export {
   type TextSimilarityResult,
   type TextThresholds,
 } from './text-similarity';
+export {
+  createSqlTextCorpus,
+  findPendingTextIndexSourceIds,
+  loadCorpusSnapshot,
+} from './text-corpus-repository';
+export {
+  createTextSimilarityItem,
+  h2SectionAt,
+  TEXT_INDEX_POLL_MS,
+  TEXT_INDEX_WAIT_MS,
+  toTextFinding,
+  type TextSimilarityExtra,
+  type TextSimilarityItemDeps,
+} from './text-similarity-item';
+export {
+  createCopyrightSettingsService,
+  getCopyrightSettingsService,
+  type CopyrightSettingsHistoryEntry,
+  type CopyrightSettingsService,
+  type CopyrightSettingsServiceDeps,
+  type CopyrightSettingsView,
+  type UpdatedCopyrightSettings,
+} from './settings';
 export { aggregateVerdict, itemVerdict, VERDICT_RANK, type ItemResult } from './verdict';
