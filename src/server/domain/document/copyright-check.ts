@@ -34,6 +34,7 @@ import { type Clock, systemClock } from '@/server/lib/clock';
 
 import type { DocumentSummary } from './board';
 import type { DocumentStatusMap } from './dependencies';
+import { loadProperNounDictionary, properNounSeedsOf } from './proper-noun-seeds';
 import { type DocumentGuardContext, transitionDocument } from './state-machine';
 import {
   type DocumentRow,
@@ -273,6 +274,7 @@ export async function buildDocumentCheckTarget(
   const resolved = await resolveOriginalVersion(db, ownerId, doc.id, target.versionId);
   if (resolved === null) return null;
   const { version, original } = resolved;
+  const seeds = properNounSeedsOf(doc.type, version.content, project.title);
   const reportSettings: CopyrightSettingsSnapshot = {
     textWarnChars: settingsSnapshot.textWarnChars,
     textBlockChars: settingsSnapshot.textBlockChars,
@@ -299,8 +301,10 @@ export async function buildDocumentCheckTarget(
     },
     versionSource: original.source,
     inputFilterResult: original.inputFilterResult,
-    // ①②③ 결정적 파싱 시드는 고유명사 항목(T-303)이 채운다. 그 전까지는 null(LLM 추출 경로)이다(D-722).
-    properNounSeeds: null,
+    // 06 FR-420: ①②③은 결정적 파싱 시드, ④⑤⑥은 null(P-CR-PN-X 추출)과 설정 사전
+    properNounSeeds: seeds,
+    properNounDictionary:
+      seeds === null ? await loadProperNounDictionary(db, ownerId, projectId) : [],
     genreTemplate: project.genreTemplate,
     genreTemplateVersion: genreTemplateVersionOf(project.genreTemplate),
     excludeSourceVersionIds: [version.id],

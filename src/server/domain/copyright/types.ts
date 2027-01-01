@@ -33,6 +33,12 @@ export interface ProperNounCandidate {
   source: 'parsed' | 'llm_extracted';
 }
 
+// 설정 사전 항목 1개의 이름·별칭(10 5.2.1 `- 이서준 (별칭: 서준)`)
+export interface ProperNounDictionaryEntry {
+  name: string;
+  aliases: string[];
+}
+
 // 09 12.4. versionNo·episodeNumber·authorship은 보고서 컬럼(07 5.18)을 채우려고 더했다(D-720).
 export interface CopyrightTarget {
   ownerId: string;
@@ -60,6 +66,8 @@ export interface CopyrightTarget {
   inputFilterResult: InputFilterResult | null;
   // ①②③ 결정적 파싱 결과, 그 밖은 null → LLM 추출
   properNounSeeds: ProperNounCandidate[] | null;
+  // ④⑤⑥·회차 P-CR-PN-X 입력: 프로젝트의 현재 설정 사전 이름·별칭(03 FR-160). 없으면 빈 사전(D-740)
+  properNounDictionary?: ProperNounDictionaryEntry[];
   genreTemplate: GenreTemplate;
   genreTemplateVersion: string;
   // 텍스트·임베딩 코퍼스에서 뺄 자기 자신 버전(06 FR-440)
@@ -99,6 +107,10 @@ export interface ItemRunOutput {
 export interface ItemRunContext {
   signal?: AbortSignal;
   now(): Date;
+  // 작업 ID(LLM 호출 meta·로그). 작업 밖 실행(단위 테스트)은 생략한다
+  jobId?: string;
+  // 응답을 받은 LLM 호출 1회(웹 검색 호출 포함). 작업 핸들러가 jobs.usage·engine.models에 합산한다
+  onLlmResult?: (itemCode: CopyrightItemCode, result: unknown) => void;
 }
 
 // 검사 항목 6종의 공통 인터페이스(D-187). 운영 구현은 T-301~T-306, 테스트는 FakeCopyrightItem.

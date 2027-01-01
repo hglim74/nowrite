@@ -33,13 +33,11 @@ import {
   statusMapOf,
   toSnapshot,
 } from './transition-helpers';
+import { DEFAULT_TITLE } from './default-title';
 import { findDocumentVersion, insertDocumentVersion, nextVersionNo } from './version-repository';
 import { documentContentHash, structureProjectOf } from './version-service';
 
 export type DocumentGenerationPayload = JobPayloadOf<'document_generation'>;
-
-// 프로젝트 기본 제목(AC-102-5). 이 형식이면 ① 생성에 fixedTitle을 넘기지 않는다(10 3.2).
-const DEFAULT_TITLE = /^제목 미정 \d{4}-\d{2}-\d{2}$/;
 
 export interface GenerationSourceVersion {
   docType: DocumentType;

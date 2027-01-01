@@ -131,6 +131,11 @@ export {
   type SubmittedDocumentCheck,
 } from './copyright-check';
 export {
+  loadProperNounDictionary,
+  PROPER_NOUN_DICTIONARY_MAX_CHARS,
+  properNounSeedsOf,
+} from './proper-noun-seeds';
+export {
   approveDocument,
   createDocumentApprovalService,
   decodeApprovalsCursor,

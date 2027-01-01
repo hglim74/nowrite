@@ -71,6 +71,37 @@ const PROMPT_VARS: Readonly<Record<string, (genre: GenreTemplate) => unknown>> =
       },
     ],
   }),
+  'copyright.proper_noun_extract': () => ({
+    subjectKind: 'episode',
+    versionNo: 2,
+    chunkIndex: 1,
+    chunkCount: 1,
+    text: '윤서하는 회색 탑의 문을 밀었다. 은빛 바람 검법을 익힌 지 사흘째였다.',
+    dictionary: [
+      { name: '윤서하', aliases: ['서하'] },
+      { name: '회색 탑', aliases: [] },
+    ],
+  }),
+  'copyright.web_search': () => ({
+    query: '"은빛 바람 검법" 웹소설 OR 웹툰 OR 등장인물 OR 세계관',
+  }),
+  'copyright.proper_noun_classify': () => ({
+    candidates: [
+      {
+        id: 'N01',
+        name: '은빛 바람 검법',
+        kind: 'ability',
+        hits: [
+          {
+            title: '은빛 바람 검법 - 무공 설정 모음',
+            url: 'https://example.com/wiki/silver-wind',
+            snippet: '어느 웹소설에 나오는 검법 이름이다.',
+          },
+        ],
+      },
+      { id: 'N02', name: '잿빛 항구', kind: 'place', hits: [] },
+    ],
+  }),
 };
 
 export function promptVarsFor(code: string, genre: GenreTemplate): unknown {

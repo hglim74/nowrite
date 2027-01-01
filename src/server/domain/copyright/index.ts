@@ -46,6 +46,7 @@ export type {
   ItemRunOutput,
   ProjectInputField,
   ProperNounCandidate,
+  ProperNounDictionaryEntry,
   ProperNounKind,
   SubjectKind,
 } from './types';
@@ -80,6 +81,14 @@ export {
   type SourceKind,
   type VerifiedSource,
 } from './proper-noun/judge';
+export {
+  findCachedSearches,
+  saveSearchCache,
+  searchCacheKeyOf,
+  type SaveSearchCacheInput,
+  type SearchCacheKey,
+} from './proper-noun/cache-repository';
+export { splitForLlm } from './chunk';
 export { NORMALIZER_VERSION, normalizeForSimilarity, type NormalizedText } from './normalize';
 export {
   buildTextShingles,

@@ -398,6 +398,7 @@ pino JSON 한 줄(01 7.5). 공통 필수 필드와 이벤트별 필드는 다음
 | `llm.output_invalid` | debug | 출력 검증 3회 실패(09 10.3, `task`, 위반 최대 20건, 응답 앞 2,000자 `responseHead`). 원문이 들어가므로 debug 수준에서만 남긴다 |
 | `llm.routing_table` | info | LLM 클라이언트 생성 시 1회 `task → model, effort` 표(09 8.2, `provider`, `routes`) |
 | `web_search.call` | info | 검색 1회(`queryLength`, `hits`, `durationMs`, 질의 원문은 남기지 않음) |
+| `web_search.retry` | warn | 웹 검색 일시 오류·타임아웃 재시도(대기 ms, 원인, 질의 원문은 남기지 않음, D-740) |
 | `embedding.retry` | warn | 임베딩 배치 재시도(대기 ms, 원인, 입력 원문은 남기지 않음, D-730) |
 | `copyright.corpus_pending` | warn | J5 텍스트 유사도 색인 대기 120초 초과(09 3.4, `pendingSourceCount`, `waitedMs`, D-736) |
 | `input_filter.l2_finding` | info | 입력 필터 L2가 사전에 없는 `existing_work`·`existing_character`를 찾음(`kind`, `name`). 사전 수시 추가 후보 집계용(10 9.3-1, D-737) |
