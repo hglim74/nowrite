@@ -7,6 +7,7 @@ import type { JobHandler, JobHandlers } from '../registry';
 import { createDefaultCopyrightCheckHandler } from './copyright-check';
 import { createDefaultDocumentGenerationHandler } from './document-generation';
 import { createDefaultEmbeddingIndexHandler } from './embedding-index';
+import { createDefaultTextIndexHandler } from './text-index';
 
 export { JOB_RECOVERIES } from './recoveries';
 
@@ -26,5 +27,6 @@ export interface JobHandlerResources {
 export const createJobHandlers = ({ embedding }: JobHandlerResources): JobHandlers => ({
   document_generation: lazy(createDefaultDocumentGenerationHandler),
   copyright_check: lazy(createDefaultCopyrightCheckHandler),
+  text_index: lazy(createDefaultTextIndexHandler),
   embedding_index: lazy(() => createDefaultEmbeddingIndexHandler(embedding)),
 });

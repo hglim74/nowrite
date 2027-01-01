@@ -579,6 +579,8 @@ export interface JobResult {
   skipped?: 'superseded';
   /** J10·J11 저장한 색인 행 수(청크 수). */
   indexedRows?: number;
+  /** J5 텍스트 유사도 색인 대기(120초) 뒤에도 활성이던 J10 소스 버전 ID(09 3.4, D-129). */
+  corpusPendingSourceIds?: string[];
   /** LLM 출력 AI 메모(최대 5개, 호출 순 병합, 없으면 `[]`, 10 1.4.3, D-137). */
   notes: string[];
 }

@@ -27,3 +27,4 @@ export {
   type BeatRequiredField,
   type BeatViolation,
 } from './beats-guard';
+export { loadEpisodeTextSource, type EpisodeTextSource } from './text-source';

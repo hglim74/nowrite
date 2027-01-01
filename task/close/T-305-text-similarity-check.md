@@ -25,9 +25,9 @@ branch: feat/T-305-text-similarity-check
   - NFR-112 기준 호스트 실측은 T-609
 
 ## 완료 조건
-- [ ] CF-TX-01~18 전부 통과(19·20·21·49·50·51자 경계)
-- [ ] 경고 ≥ 차단 저장 시 400
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] CF-TX-01~18 전부 통과(19·20·21·49·50·51자 경계)
+- [x] 경고 ≥ 차단 저장 시 400
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.3 T-305, 4.4 P-5, 7.1 L-1
@@ -40,4 +40,6 @@ branch: feat/T-305-text-similarity-check
 - decisions.md D-84, D-85, D-99, D-129
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 A 단계: 정규화(D-84)·xxHash64·J10 `text_index` 핸들러·최대 연속 일치 계산·코퍼스 규칙, CF-TX-01~17 단위(메모리 색인)·J10 통합 테스트 통과(D-735). 남은 것: 검사 항목 등록·SQL 코퍼스·색인 대기 120초·C-04·C-05(B 단계)
+- 2027-01-01 B 단계: `text_similarity` 운영 항목 등록·SQL 코퍼스·색인 대기 120초(`corpusPendingSourceIds`, `copyright.corpus_pending`)·보고서 `corpus_snapshot`·C-04·C-05와 `copyright_settings_history`(D-736). CF-TX-01~21 통과(SQL 경로 통합 포함). 로컬 CI(format·lint·lint:deps·typecheck·unit 2,360·integration 573·build) 통과. 기준값 설정 탭 화면은 T-601, NFR-112 실측은 T-609로 넘김.
