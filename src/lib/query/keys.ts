@@ -4,6 +4,12 @@ export const queryKeys = {
   projectsAll: () => ['projects'] as const,
   project: (projectId: string) => ['project', projectId] as const,
   document: (projectId: string, docType: string) => ['document', projectId, docType] as const,
+  // SSE `entity.updated(document|document_version)`가 무효화하는 키(08 5.6)
+  documentVersions: (projectId: string, docType: string) =>
+    ['document-versions', projectId, docType] as const,
+  // 문서 키 접두라 문서 무효화 때 함께 다시 읽는다.
+  documentApprovals: (projectId: string, docType: string) =>
+    ['document', projectId, docType, 'approvals'] as const,
   jobs: (projectId: string) => ['jobs', projectId] as const,
   health: () => ['health'] as const,
 };

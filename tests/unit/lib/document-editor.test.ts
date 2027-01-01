@@ -17,6 +17,7 @@ import {
   outlineSections,
   parseDraft,
   restorableDraft,
+  revertButtonState,
   toolbarButtonState,
   unplacedWarnings,
   visibleToolbarButtons,
@@ -316,5 +317,33 @@ describe('FR-124 임시 저장(11 9.6)', () => {
     ).toBe(
       '저장하지 않은 편집 내용이 있습니다(14:05 임시 저장). 복원할까요? v3 기준 임시본입니다(현재 v5)',
     );
+  });
+});
+
+describe('FR-126 버전 패널 되돌리기 버튼(TD-05, D-734)', () => {
+  it('PROJECT_ARCHIVED 보관 프로젝트는 되돌리기를 숨긴다', () => {
+    expect(revertButtonState(server(), client(), true)).toBeNull();
+  });
+
+  it('D-161 FR-126 저장 안 한 변경이 있으면 되돌리기 비활성, 요청 중이 먼저다', () => {
+    expect(revertButtonState(server(), client({ dirty: true }), false)).toEqual({
+      enabled: false,
+      reason: CLIENT_DISABLED_MESSAGES.DIRTY,
+    });
+    expect(revertButtonState(server(), client({ dirty: true, pending: true }), false)).toEqual({
+      enabled: false,
+      reason: CLIENT_DISABLED_MESSAGES.PENDING,
+    });
+  });
+
+  it('FR-126 서버가 revert를 막으면 disabledReasons 문구, 허용하면 활성', () => {
+    expect(
+      revertButtonState(
+        server(['edit'], { revert: { code: 'JOB_ALREADY_RUNNING', message: '검사 중입니다' } }),
+        client(),
+        false,
+      ),
+    ).toEqual({ enabled: false, reason: '검사 중입니다' });
+    expect(revertButtonState(server(), client(), false)).toEqual({ enabled: true, reason: null });
   });
 });

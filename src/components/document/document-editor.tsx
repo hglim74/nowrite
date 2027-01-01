@@ -2,23 +2,33 @@
 
 // 문서 에디터 본체(11 5.4, 03 FR-124·152). 툴바 버튼 활성은 서버 D-02 `allowedActions` 위에 클라이언트 조건(저장 안 한
 // 변경 D-161, 요청 중, 원문 한도, 새 버전 도착)을 덧붙인다(11 7.1). 편집 상태는 컴포넌트 state, 임시본은 localStorage(9.6).
-// AI 생성·AI 수정 요청·승인·수정 요청 버튼과 오른쪽 패널(버전·AI 수정·승인 이력)은 모달과 함께 T-212 B 단계가 붙인다.
+// 오른쪽 패널(AI 수정·버전·승인 이력)과 모달(생성·승인 7.3·수정 요청)은 `document-side-panel`·`document-dialogs`에 둔다.
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import {
+  ApproveDialog,
+  GenerateDialog,
+  RequestChangesDialog,
+} from '@/components/document/document-dialogs';
+import { DocumentSidePanel, type SidePanelTab } from '@/components/document/document-side-panel';
 import { MarkdownEditor, type MarkdownEditorHandle } from '@/components/document/markdown-editor';
 import { StatusBadge, VerdictBadge } from '@/components/document/status-badge';
 import { Button } from '@/components/ui/button';
 import {
   type InitialDocument,
+  useApproveDocument,
   useDocumentEditor,
   useDocumentTransition,
+  useGenerateDocument,
+  useRequestDocumentChanges,
+  useRevertDocument,
   useSaveDocumentContent,
 } from '@/hooks/use-document-editor';
-import { useCancelJob } from '@/hooks/use-project';
+import { useCancelJob, useProjectQuery } from '@/hooks/use-project';
 import { ApiError, NetworkError } from '@/lib/api-client';
 import { normalizeNewlines } from '@/lib/text';
 import { staleLine, versionLine } from '@/lib/ui/board';
@@ -36,12 +46,14 @@ import {
   outlineSections,
   parseDraft,
   restorableDraft,
+  revertButtonState,
   TOOLBAR_BUTTON_LABELS,
   type ToolbarButton,
   toolbarButtonState,
   unplacedWarnings,
   visibleToolbarButtons,
 } from '@/lib/ui/document-editor';
+import { approvalSuccessMessages, approveMode } from '@/lib/ui/document-panels';
 import {
   DOCUMENT_TYPE_CODES,
   DOCUMENT_TYPE_NAMES,
@@ -52,9 +64,6 @@ import { cn } from '@/lib/utils';
 const UNEXPECTED_MESSAGE = '요청을 처리하지 못했습니다. 다시 시도하세요.';
 const LEAVE_CONFIRM_MESSAGE = '저장하지 않은 변경이 있습니다. 이동할까요?';
 const DRAFT_QUOTA_MESSAGE = '브라우저 저장 공간이 부족해 임시 저장을 하지 못했습니다';
-
-// 이 단계에서 동작을 붙인 버튼. 나머지는 B 단계가 모달과 함께 더한다.
-const WIRED_BUTTONS = new Set<ToolbarButton>(['save', 'submit', 'reconfirm', 'cancel_job']);
 
 const errorMessage = (error: unknown): string =>
   error instanceof ApiError || error instanceof NetworkError ? error.message : UNEXPECTED_MESSAGE;
@@ -119,6 +128,12 @@ function DocumentEditorBody({
   const save = useSaveDocumentContent(projectId, docType);
   const transition = useDocumentTransition(projectId, docType);
   const cancel = useCancelJob(projectId);
+  const generate = useGenerateDocument(projectId, docType);
+  const approve = useApproveDocument(projectId, docType);
+  const requestChanges = useRequestDocumentChanges(projectId, docType);
+  const revert = useRevertDocument(projectId, docType);
+  const project = useProjectQuery(projectId);
+  const instructionRef = useRef<HTMLTextAreaElement>(null);
   const editorRef = useRef<MarkdownEditorHandle>(null);
   const draftKey = documentDraftKey(projectId, docType);
 
@@ -137,6 +152,9 @@ function DocumentEditorBody({
   const [pendingDraft, setPendingDraft] = useState(initialDraft);
   const [leaveTarget, setLeaveTarget] = useState<string | null>(null);
   const [ownSavedVersionId, setOwnSavedVersionId] = useState<string | null>(null);
+  const [panelTab, setPanelTab] = useState<SidePanelTab>('revise');
+  const [instruction, setInstruction] = useState('');
+  const [dialog, setDialog] = useState<'generate' | 'approve' | 'request_changes' | null>(null);
 
   const dirty = isDirty(content, base.content);
 
@@ -160,7 +178,14 @@ function DocumentEditorBody({
 
   const length = lengthStatus(content);
   const readOnly = isEditorReadOnly(doc, archived);
-  const pending = save.isPending || transition.isPending || cancel.isPending;
+  const pending =
+    save.isPending ||
+    transition.isPending ||
+    cancel.isPending ||
+    generate.isPending ||
+    approve.isPending ||
+    requestChanges.isPending ||
+    revert.isPending;
   const clientState = {
     pending,
     dirty,
@@ -170,9 +195,12 @@ function DocumentEditorBody({
   };
   const sections = outlineSections(content, doc.structureWarnings);
   const loose = unplacedWarnings(sections, doc.structureWarnings);
-  const buttons = visibleToolbarButtons(doc, archived).filter((button) =>
-    WIRED_BUTTONS.has(button),
-  );
+  const buttons = visibleToolbarButtons(doc, archived);
+  const mode = approveMode(doc.verdict);
+  const reviseState = buttons.includes('revise')
+    ? toolbarButtonState('revise', doc, clientState)
+    : null;
+  const revertState = revertButtonState(doc, clientState, archived);
 
   // 9.6 변경이 있을 때 5초마다 임시 저장.
   const latest = useRef({ content, baseId: base.id, baseNo: doc.currentVersionNo, dirty });
@@ -279,9 +307,91 @@ function DocumentEditorBody({
           cancel.mutate(doc.activeJob.id, { onSettled: () => void query.refetch() });
         }
         return;
-      default:
+      case 'generate':
+        generate.reset();
+        setDialog('generate');
+        return;
+      case 'revise':
+        setPanelTab('revise');
+        // 패널이 그려진 뒤 입력창에 포커스
+        setTimeout(() => instructionRef.current?.focus(), 0);
+        return;
+      case 'request_changes':
+        requestChanges.reset();
+        setDialog('request_changes');
+        return;
+      case 'approve':
+        // `block`·미검사는 모달을 열지 않는다(11 7.3-2). 버튼은 서버 값으로 이미 비활성이다.
+        if (mode === null) return;
+        approve.reset();
+        setDialog('approve');
         return;
     }
+  };
+
+  const runGenerate = (extra: string) => {
+    const text = extra.trim();
+    generate.mutate(text === '' ? { mode: 'generate' } : { mode: 'generate', instruction: text }, {
+      onSuccess: () => {
+        setDialog(null);
+        setNotice(null);
+      },
+    });
+  };
+
+  const sendRevise = () => {
+    generate.mutate(
+      { mode: 'revise', instruction: instruction.trim() },
+      {
+        onSuccess: () => {
+          setInstruction('');
+          setNotice(null);
+        },
+      },
+    );
+  };
+
+  const runApprove = (reason: string) => {
+    const gateWasOpen = project.data?.writingGate.open ?? false;
+    approve.mutate(
+      {
+        ...(reason.trim() !== '' && { reason }),
+        ...(doc.latestReport !== null && { reportId: doc.latestReport.id }),
+      },
+      {
+        onSuccess: (data) => {
+          setDialog(null);
+          // 토스트 컴포넌트 전이라 상태 줄로 알린다(D-732 ⑥과 같은 방식).
+          const messages = approvalSuccessMessages(data.impact, gateWasOpen);
+          setNotice(messages.length === 0 ? '승인했습니다' : messages.join(' · '));
+        },
+      },
+    );
+  };
+
+  const runRequestChanges = (reason: string) => {
+    requestChanges.mutate(reason.trim() === '' ? {} : { reason }, {
+      onSuccess: () => {
+        setDialog(null);
+        setNotice(null);
+        // 03 FR-122: 수정 요청 직후 AI 수정 입력창에 사유를 미리 채운다(사용자가 편집 후 전송).
+        if (reason.trim() !== '') setInstruction(reason.trim());
+        setPanelTab('revise');
+      },
+    });
+  };
+
+  const runRevert = (versionId: string) => {
+    revert.mutate(
+      { versionId, baseVersionId: serverVersionId },
+      {
+        onSuccess: (data) => {
+          window.localStorage.removeItem(draftKey);
+          setNotice(data.changed ? null : '바뀐 내용이 없어 새 버전을 만들지 않았습니다');
+          if (data.changed) setOwnSavedVersionId(data.version.id);
+        },
+      },
+    );
   };
 
   const navigate = (href: string) => {
@@ -289,7 +399,13 @@ function DocumentEditorBody({
     else router.push(href);
   };
 
-  const actionError = save.error ?? transition.error ?? cancel.error;
+  // 모달 안 요청 오류는 모달이 보인다(11 7.3-4). 모달을 닫은 뒤 남은 오류는 여기서 보인다.
+  const actionError =
+    save.error ??
+    transition.error ??
+    cancel.error ??
+    revert.error ??
+    (dialog === null ? (generate.error ?? approve.error ?? requestChanges.error) : null);
   const emptyDocument = doc.currentVersion === null && !writing;
 
   return (
@@ -339,7 +455,10 @@ function DocumentEditorBody({
                 ((button === 'submit' || button === 'reconfirm') &&
                   transition.isPending &&
                   transition.variables === button) ||
-                (button === 'cancel_job' && cancel.isPending);
+                (button === 'cancel_job' && cancel.isPending) ||
+                (button === 'generate' && generate.isPending && dialog === 'generate') ||
+                (button === 'approve' && approve.isPending) ||
+                (button === 'request_changes' && requestChanges.isPending);
               return (
                 <span key={button} className="group relative">
                   <Button
@@ -429,7 +548,7 @@ function DocumentEditorBody({
         )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[14rem_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[12rem_minmax(0,1fr)_20rem]">
         <aside aria-label="목차" className="flex flex-col gap-1 text-sm">
           {sections.length === 0 ? (
             <p className="text-muted-foreground">목차 없음</p>
@@ -473,15 +592,25 @@ function DocumentEditorBody({
             <div className="flex flex-col items-start gap-2 rounded-md border border-dashed p-6">
               <p className="font-medium">아직 내용이 없습니다.</p>
               {readOnly ? null : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setWriting(true);
-                  }}
-                >
-                  직접 쓰기
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {buttons.includes('generate') ? (
+                    <EmptyGenerateButton
+                      state={toolbarButtonState('generate', doc, clientState)}
+                      onClick={() => {
+                        onButton('generate');
+                      }}
+                    />
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setWriting(true);
+                    }}
+                  >
+                    직접 쓰기
+                  </Button>
+                </div>
               )}
             </div>
           ) : (
@@ -512,7 +641,62 @@ function DocumentEditorBody({
             )}
           </footer>
         </section>
+
+        <DocumentSidePanel
+          projectId={projectId}
+          docType={docType}
+          currentVersionId={serverVersionId}
+          tab={panelTab}
+          onTab={setPanelTab}
+          instruction={instruction}
+          onInstruction={setInstruction}
+          instructionRef={instructionRef}
+          reviseState={reviseState}
+          reviseBusy={generate.isPending && dialog === null}
+          onSendRevise={sendRevise}
+          revertState={revertState}
+          revertBusy={revert.isPending}
+          onRevert={runRevert}
+        />
       </div>
+
+      {dialog === 'generate' ? (
+        <GenerateDialog
+          open
+          hasVersion={doc.currentVersion !== null}
+          busy={generate.isPending}
+          error={generate.error === null ? null : errorMessage(generate.error)}
+          onConfirm={runGenerate}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      ) : null}
+      {dialog === 'approve' && mode !== null ? (
+        <ApproveDialog
+          open
+          docName={DOCUMENT_TYPE_NAMES[docType]}
+          mode={mode}
+          impact={doc.approvalImpact}
+          busy={approve.isPending}
+          error={approve.error === null ? null : errorMessage(approve.error)}
+          onConfirm={runApprove}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      ) : null}
+      {dialog === 'request_changes' ? (
+        <RequestChangesDialog
+          open
+          busy={requestChanges.isPending}
+          error={requestChanges.error === null ? null : errorMessage(requestChanges.error)}
+          onConfirm={runRequestChanges}
+          onClose={() => {
+            setDialog(null);
+          }}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={confirmFirstEdit}
@@ -565,5 +749,32 @@ function DocumentEditorBody({
         }}
       />
     </div>
+  );
+}
+
+// 11 5.4 빈 상태 [AI로 생성하기]. 의존 미승인이면 비활성 + 서버 이유 문구(03 FR-152).
+function EmptyGenerateButton({
+  state,
+  onClick,
+}: Readonly<{ state: { enabled: boolean; reason: string | null }; onClick: () => void }>) {
+  return (
+    <span className="flex flex-col gap-1">
+      <Button
+        size="sm"
+        aria-disabled={state.enabled ? undefined : 'true'}
+        aria-describedby={state.reason === null ? undefined : 'empty-generate-reason'}
+        className={cn(!state.enabled && 'cursor-not-allowed opacity-50')}
+        onClick={() => {
+          if (state.enabled) onClick();
+        }}
+      >
+        AI로 생성하기
+      </Button>
+      {state.reason === null ? null : (
+        <span id="empty-generate-reason" className="text-xs text-muted-foreground">
+          {state.reason}
+        </span>
+      )}
+    </span>
   );
 }

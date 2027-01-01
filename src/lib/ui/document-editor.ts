@@ -153,6 +153,25 @@ export const toolbarButtonState = (
   return { enabled: true, reason: null };
 };
 
+// 버전 패널 "되돌리기"(D-07, TD-05). 보관이면 숨김(null, 11 5.4 권한 ①). 되돌리면 화면 편집이 새 버전으로 덮이므로
+// 저장 안 한 변경이 있으면 전이 버튼처럼 막는다(D-734).
+export const revertButtonState = (
+  doc: Pick<EditorDocument, 'allowedActions' | 'disabledReasons'>,
+  client: Pick<EditorClientState, 'pending' | 'dirty'>,
+  archived: boolean,
+): ToolbarButtonState | null => {
+  if (archived) return null;
+  if (client.pending) return { enabled: false, reason: CLIENT_DISABLED_MESSAGES.PENDING };
+  if (client.dirty) return { enabled: false, reason: CLIENT_DISABLED_MESSAGES.DIRTY };
+  if (!doc.allowedActions.includes('revert')) {
+    return {
+      enabled: false,
+      reason: doc.disabledReasons.revert?.message ?? '지금은 할 수 없습니다',
+    };
+  }
+  return { enabled: true, reason: null };
+};
+
 // 11 5.4 권한 ①②: 보관이거나 서버가 편집(`edit`)을 막으면 편집 영역을 읽기 전용으로 둔다.
 export const isEditorReadOnly = (
   doc: Pick<EditorDocument, 'allowedActions'>,
