@@ -58,6 +58,17 @@ function onSignal(
 }
 
 async function main(): Promise<void> {
+  // 신호 리스너는 기동 전에 단다. 준비 전에 온 신호는 기억했다가 준비가 끝나면 정상 종료로 처리한다.
+  // 늦게 달면 하트비트가 보인 직후의 SIGTERM이 기본 동작(즉시 종료)으로 끝나 worker.stopped가 없다(D-726).
+  let handleSignal: ((signal: NodeJS.Signals) => void) | undefined = undefined;
+  let pendingSignal: NodeJS.Signals | undefined;
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.on(signal, () => {
+      if (handleSignal) handleSignal(signal);
+      else pendingSignal ??= signal;
+    });
+  }
+
   await checkDocumentGraph();
 
   // Worker·Queue가 함께 쓰는 연결이다. Worker는 blocking 연결을 따로 복제한다(D-292).
@@ -101,11 +112,10 @@ async function main(): Promise<void> {
     recoveries: JOB_RECOVERIES,
   });
 
-  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-    process.on(signal, () => {
-      onSignal(reconciler, runtime, closeRedis, signal);
-    });
-  }
+  handleSignal = (signal) => {
+    onSignal(reconciler, runtime, closeRedis, signal);
+  };
+  if (pendingSignal) handleSignal(pendingSignal);
 }
 
 main().catch((error: unknown) => {
