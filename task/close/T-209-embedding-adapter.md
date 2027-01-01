@@ -38,4 +38,4 @@ branch: feat/T-209-embedding-adapter
 - decisions.md D-22, D-100
 
 ## 작업 기록
-- 2027-01-01 시작·완료(D-730). X-05: `Xenova/multilingual-e5-small`은 `intfloat/multilingual-e5-small`(MIT)의 ONNX 변환본이라 상용 사용 제약 없음, 기본값 유지. T-304를 `open/`으로 옮김, T-403은 T-402 대기로 `backlog/`. / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작·완료(D-730). X-05: `Xenova/multilingual-e5-small`은 `intfloat/multilingual-e5-small`(MIT)의 ONNX 변환본이라 상용 사용 제약 없음, 기본값 유지. T-304를 `open/`으로 옮김, T-403은 T-402 대기로 `backlog/`. / PR #38 / 머지 커밋 ca2e397

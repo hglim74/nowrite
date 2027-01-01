@@ -347,8 +347,8 @@ nowrite/
 │   │   │   ├── layout.tsx              # 세션 확인(requireOwner), 미로그인 시 /login 리다이렉트
 │   │   │   ├── usage/page.tsx          # 사용량·운영 화면(D-167, 11 5.10)
 │   │   │   └── projects/
-│   │   │       ├── page.tsx            # 프로젝트 목록(T-107은 제목만 있는 자리 화면, T-210이 채움, D-636)
-│   │   │       ├── new/page.tsx        # 생성 마법사(6장 1)
+│   │   │       ├── page.tsx            # 프로젝트 목록(11 5.1): 현재 탭 첫 페이지를 P-02 서비스로 읽어 initialData로 넘김(T-210, D-731)
+│   │   │       ├── new/page.tsx        # 생성 마법사(6장 1): 장르 공개 메타(genre-templates/public-meta.ts)를 props로 넘김(D-92·D-731)
 │   │   │       └── [projectId]/
 │   │   │           ├── layout.tsx      # 상단 내비·배너·SSE 연결(탭당 1개, D-151)
 │   │   │           ├── page.tsx        # 문서 보드(6장 2)
@@ -377,11 +377,12 @@ nowrite/
 │   ├── components/
 │   │   ├── ui/                         # shadcn/ui 복사본(button.tsx, dialog.tsx, …)
 │   │   ├── auth/
-│   │   │   └── login-form.tsx          # 'use client' LoginForm: A-01 호출, 401·429 카운트다운(11 5.0, D-643)
+│   │   │   ├── login-form.tsx          # 'use client' LoginForm: A-01 호출, 401·429 카운트다운(11 5.0, D-643)
+│   │   │   └── logout-button.tsx       # 'use client' A-02 후 nowrite:draft:*·nowrite:wizard 삭제(12-nfr 9.3)
 │   │   ├── providers/
 │   │   │   └── query-provider.tsx      # 'use client' QueryClientProvider(클라이언트당 QueryClient 1개, D-352)
-│   │   ├── common/                     # status-badge.tsx, version-diff.tsx, job-progress.tsx, …
-│   │   ├── project/
+│   │   ├── common/                     # status-badge.tsx, version-diff.tsx, job-progress.tsx, privacy-notice.tsx(12-nfr 9.2), …
+│   │   ├── project/                    # project-list·project-card·gate-label-badge·archive-project-button(11 5.1), wizard/(11 5.2: wizard-state.ts 순수 상태·project-wizard.tsx·chip-input.tsx)
 │   │   ├── document/
 │   │   ├── episode/
 │   │   ├── story-state/
@@ -391,7 +392,8 @@ nowrite/
 │   ├── proxy.ts                        # Next 16 proxy: 요청별 nonce CSP·x-nonce·x-nowrite-path(원래 경로) 헤더, API 포함(12-nfr 5.2, D-632)
 │   ├── instrumentation.ts              # Next register(): nodejs 런타임에서 문서 의존 그래프 검사(EC-DOC-04, D-616)
 │   ├── hooks/
-│   │   └── use-project-events.ts       # EventSource 구독 → TanStack Query 무효화
+│   │   ├── use-project-events.ts       # EventSource 구독 → TanStack Query 무효화
+│   │   └── use-projects.ts             # P-02 useInfiniteQuery(포커스·30초 재조회, D-114)·P-05/P-06 보관 변경
 │   ├── lib/                            # 브라우저·서버 공용 순수 코드
 │   │   ├── text/char-count.ts          # D-15 글자 수의 유일한 구현
 │   │   ├── text/normalize.ts           # 공백 정규화(D-07 비교용)
@@ -399,8 +401,11 @@ nowrite/
 │   │   ├── diff.ts                     # 두 버전 diff(jsdiff 래퍼, D-79)
 │   │   ├── diff.worker.ts              # diff 계산 Web Worker(D-155)
 │   │   ├── query/                      # TanStack Query 키·조회 설정(11 10.2)
-│   │   │   └── client.ts               # makeQueryClient(): 쿼리 공통 기본값(D-159·D-352)
+│   │   │   ├── client.ts               # makeQueryClient(): 쿼리 공통 기본값(D-159·D-352)
+│   │   │   └── keys.ts                 # 쿼리 키 팩토리(11 10.2, 화면 작업마다 추가)
 │   │   ├── ui/labels.ts                # 상태 코드값 → 한국어 라벨(11 6장)
+│   │   ├── ui/project-labels.ts        # 장르·게이트 라벨(11 5.1·6.7)
+│   │   ├── ui/relative-time.ts         # 목록 상대 시간(11 1.2, D-163)
 │   │   ├── privacy/notice.ts           # 외부 전송 고지 문구·privacyNoticeVersion(12-nfr 9.2, 11 5.2·5.3.1)
 │   │   ├── auth/next-path.ts           # safeNextPath(): 같은 출처 경로만 허용, 아니면 /projects(11 5.0, D-638·D-643)
 │   │   ├── auth/retry-countdown.ts     # 429 retryAfterSec → 마감 시각·mm:ss 문구(11 5.0, D-643)
