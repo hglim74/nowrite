@@ -21,11 +21,14 @@ export type SubjectKind = DocumentType | 'episode' | 'project_input';
 
 export type ProjectInputField = 'title' | 'keywords' | 'forbiddenElements' | 'ideaMemo';
 
-// 고유명사 후보(06 FR-420 출력). 결정적 파싱(①②③) 결과를 호출자가 넘긴다. 세부 필드는 T-303이 좁힌다.
+// 06 FR-420 대상 종류(D-83). 물품·사건·기타는 검사하지 않는다.
+export type ProperNounKind = 'title' | 'person' | 'place' | 'ability' | 'organization';
+
+// 고유명사 후보(06 FR-420 출력). ①②③은 결정적 파싱 결과를 호출자가 넘기고, 그 밖은 P-CR-PN-X로 추출한다.
 export interface ProperNounCandidate {
   name: string;
   normalizedName: string;
-  kind: 'title' | 'person' | 'place' | 'ability' | 'organization';
+  kind: ProperNounKind;
   firstSpan: { start: number; end: number } | null;
   source: 'parsed' | 'llm_extracted';
 }

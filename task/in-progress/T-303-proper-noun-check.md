@@ -41,4 +41,4 @@ branch: feat/T-303-proper-noun-check
 - decisions.md D-83, D-86, D-132
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-02 시작(Step 29: 후보·판정 순수 함수, D-739) / PR #번호 / 머지 커밋 해시
