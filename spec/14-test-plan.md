@@ -586,10 +586,10 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 | GWT-115-1 | FR-115 | U | `tests/unit/document/structure-check.test.ts` | AC-115-1 |
 | GWT-116-1 | FR-116 | U | `tests/unit/document/structure-check.test.ts` | AC-116-1 |
 | GWT-120-1 | FR-120 | I | `tests/integration/document/lifecycle.test.ts` | AC-120-1 |
-| GWT-121-1 | FR-121 | I | `tests/integration/document/lifecycle.test.ts` | AC-121-1 |
-| GWT-121-2 | FR-121 | I | `tests/integration/document/lifecycle.test.ts` | (EC-DOC-08) |
-| GWT-122-1 | FR-122 | I | `tests/integration/document/lifecycle.test.ts` | AC-122-1 |
-| GWT-123-1 | FR-123 | I | `tests/integration/document/lifecycle.test.ts` | AC-123-1 |
+| GWT-121-1 | FR-121 | I | `tests/integration/document/generation.test.ts` | AC-121-1 |
+| GWT-121-2 | FR-121 | I | `tests/integration/document/generation.test.ts` | (EC-DOC-08) |
+| GWT-122-1 | FR-122 | I | `tests/integration/document/generation.test.ts` | AC-122-1 |
+| GWT-123-1 | FR-123 | I | `tests/integration/document/generation.test.ts` | AC-123-1 |
 | GWT-124-1 | FR-124 | I | `tests/integration/document/lifecycle.test.ts` | AC-124-1 |
 | GWT-124-2 | FR-124 | I | `tests/integration/document/lifecycle.test.ts` | (EC-DOC-06) |
 | GWT-125-1 | FR-125 | U+I | `tests/unit/document/repository-surface.test.ts` + `tests/integration/document/lifecycle.test.ts` | AC-125-1 |

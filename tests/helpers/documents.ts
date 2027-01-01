@@ -1,5 +1,5 @@
-// 문서 통합 테스트 선행 상태 빌더(14 2.5). 생성(T-206) 서비스 전이라 AI 버전 행은 DB 제약을 지키는 직접 쓰기로
-// 만든다(D-716과 같은 예외). `seedApprovedDocs`는 제출 → J5(fake 항목) → 승인을 서비스 경로로 밟는다(T-208 B).
+// 문서 통합 테스트 선행 상태 빌더(14 2.5). 생성 API(D-03, T-206 B) 전이라 AI 버전 행은 DB 제약을 지키는 직접 쓰기로
+// 만든다(D-716과 같은 예외). J1 행은 `enqueueDocumentGeneration`이 TD-01 payload 규칙대로 직접 만든다. `seedApprovedDocs`는 제출 → J5(fake 항목) → 승인을 서비스 경로로 밟는다(T-208 B).
 // `forceApproved`·`forceStale`은 승인 경로가 필요 없는 선행 상태용 직접 쓰기 빌더다.
 import { createHash } from 'node:crypto';
 
@@ -8,15 +8,21 @@ import { and, desc, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 
 import { getDb } from '@/db/client';
-import { documents, documentVersions } from '@/db/schema';
+import { documents, documentVersions, projects } from '@/db/schema';
 import { type CopyrightItemCode, DOCUMENT_TYPES, type DocumentType } from '@/db/schema/enums';
 import { createCopyrightItemRegistry } from '@/server/domain/copyright';
-import type {
-  ApprovedDocument,
-  DocumentApprovalService,
-  DocumentCheckService,
+import {
+  type ApprovedDocument,
+  currentBasis,
+  type DocumentApprovalService,
+  type DocumentCheckService,
+  type DocumentStatusMap,
 } from '@/server/domain/document';
 import { createCopyrightCheckHandler } from '@/server/jobs/handlers/copyright-check';
+import { createDocumentGenerationHandler } from '@/server/jobs/handlers/document-generation';
+import type { QueuePort } from '@/server/jobs/queue';
+import type { PublishJobEvent } from '@/server/jobs/service';
+import { FakeLlmClient } from '@/server/llm/fake-client';
 import { createJobRow, finishJobRow, markJobRunning } from '@/server/jobs/queue';
 import type { JobData } from '@/server/jobs/registry';
 
@@ -27,6 +33,7 @@ import {
   type FakeCopyrightItemOptions,
   fakeFinding,
 } from './fake-copyright';
+import { testLlmEnv } from './fake-llm';
 import { createMemoryLogger } from './memory-logger';
 
 const db = () => getDb();
@@ -246,4 +253,90 @@ export async function seedApprovedDocs(
   }
   if (last === undefined) throw new Error('seedApprovedDocs: 승인할 문서가 없음');
   return last;
+}
+
+export interface EnqueueGenerationOptions {
+  mode?: 'generate' | 'revise';
+  instruction?: string | null;
+  now?: Date;
+}
+
+// TD-01 결과를 직접 만든다: 근거 맵(직접 의존 승인본, ①은 settings_rev)과 revise 기준 버전을 payload에 고정한 queued J1 행.
+export async function enqueueDocumentGeneration(
+  ownerId: string,
+  projectId: string,
+  type: DocumentType,
+  { mode = 'generate', instruction = null, now = new Date() }: EnqueueGenerationOptions = {},
+) {
+  const rows = await db().select().from(documents).where(eq(documents.projectId, projectId));
+  const [project] = await db()
+    .select({ settingsRev: projects.settingsRev })
+    .from(projects)
+    .where(eq(projects.id, projectId));
+  const doc = rows.find((row) => row.type === type);
+  if (doc === undefined || project === undefined) throw new Error(`no ${type} row`);
+  const statusMap = Object.fromEntries(
+    rows.map((row) => [row.type, { status: row.status, approvedVersionId: row.approvedVersionId }]),
+  ) as DocumentStatusMap;
+  const id = uuidv7();
+  await db().transaction((tx) =>
+    createJobRow(tx, {
+      id,
+      ownerId,
+      projectId,
+      now,
+      type: 'document_generation',
+      target: { type: 'document', id: doc.id },
+      payload: {
+        type: 'document_generation',
+        documentId: doc.id,
+        docType: type,
+        mode,
+        instruction,
+        basis: currentBasis(type, statusMap, project.settingsRev),
+        baseVersionId: mode === 'revise' ? doc.currentVersionId : null,
+        avoidReportId: null,
+        planRevision: null,
+      },
+    }),
+  );
+  return id;
+}
+
+// 실제 LLM을 부르지 않는 J1용 fake. 픽스처 경로가 없어 script()로 넣은 응답만 쓴다(14 1.1-1).
+export const createDocumentLlm = (clock: FakeClock) =>
+  new FakeLlmClient({ clock, env: testLlmEnv(), fixturesRoot: 'tests/fixtures/llm/none' });
+
+export interface RunGenerationOptions {
+  queue?: QueuePort;
+  publish?: PublishJobEvent;
+  maxInputTokens?: number;
+  cancelPollMs?: number;
+}
+
+// J1을 핸들러로 직접 실행한다(BullMQ 없이 jobs.id만 넘김).
+export function runDocumentGeneration(
+  jobId: string,
+  clock: FakeClock,
+  llm: FakeLlmClient,
+  { queue, publish, maxInputTokens = 400_000, cancelPollMs }: RunGenerationOptions = {},
+) {
+  const handler = createDocumentGenerationHandler({
+    db: db(),
+    clock,
+    publish: publish ?? (() => Promise.resolve()),
+    llm,
+    routingEnv: testLlmEnv(),
+    maxInputTokens,
+    checkSettings: { properNounMaxSearch: 30, searchCacheDays: 30 },
+    random: () => 0.5,
+    ...(queue === undefined ? {} : { queue }),
+    ...(cancelPollMs === undefined ? {} : { cancelPollMs }),
+  });
+  const job = {
+    name: 'document_generation',
+    data: { jobId },
+    attemptsMade: 0,
+  } as unknown as Job<JobData>;
+  return handler({ job, logger: createMemoryLogger().logger });
 }

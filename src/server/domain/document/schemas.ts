@@ -48,6 +48,22 @@ export const listDocumentVersionsQuerySchema = z.strictObject({
 });
 export type ListDocumentVersionsQuery = z.output<typeof listDocumentVersionsQuerySchema>;
 
+// D-03 지시문 상한(03 FR-121·FR-122, 10 1.3)
+export const GENERATE_INSTRUCTION_MAX = 4_000;
+const generateInstruction = z
+  .string()
+  .trim()
+  .max(GENERATE_INSTRUCTION_MAX, {
+    error: `지시문은 ${GENERATE_INSTRUCTION_MAX.toLocaleString('en-US')}자 이하여야 합니다`,
+  });
+
+// D-03. trim 뒤 generate는 추가 지시 0~4,000자(선택), revise는 수정 지시 1~4,000자(필수, AC-122-2)
+export const generateDocumentBodySchema = z.discriminatedUnion('mode', [
+  z.strictObject({ mode: z.literal('generate'), instruction: generateInstruction.optional() }),
+  z.strictObject({ mode: z.literal('revise'), instruction: generateInstruction.min(1) }),
+]);
+export type GenerateDocumentBody = z.output<typeof generateDocumentBodySchema>;
+
 // 승인·수정 요청 사유 상한(02 6.4, approval 모듈 MAX_APPROVAL_REASON_CHARS와 같은 값).
 export const APPROVAL_REASON_MAX = 2_000;
 const approvalReason = z.string().max(APPROVAL_REASON_MAX, {

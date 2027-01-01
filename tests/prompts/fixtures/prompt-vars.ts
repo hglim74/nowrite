@@ -32,7 +32,27 @@ export const INSTRUCTION_LIMITS: Readonly<Partial<Record<LlmTask, number>>> = {
 };
 
 // 레지스트리 항목별 렌더 입력. 템플릿을 등록하는 작업이 여기에 코드별 고정값을 더한다(D-586).
-const PROMPT_VARS: Readonly<Record<string, (genre: GenreTemplate) => unknown>> = {};
+// 문서 작업 지시(P-DOC-01~06). ①은 고정 제목 문장이 들어간 경우를 스냅샷으로 남긴다.
+const documentVars =
+  (fixedTitle: string | null) =>
+  (genre: GenreTemplate): unknown => ({ genre, totalEpisodes: 120, fixedTitle });
+
+const PROMPT_VARS: Readonly<Record<string, (genre: GenreTemplate) => unknown>> = {
+  'document.project_brief': documentVars('잃어버린 이름의 항해'),
+  'document.worldbuilding': documentVars(null),
+  'document.characters': documentVars(null),
+  'document.arc_structure': documentVars(null),
+  // ⑤ 두 번째 분할(41~80화): 떡밥 행과 연결용 앞 항목이 모두 들어간 경우
+  'document.episode_outline': (genre) => ({
+    genre,
+    range: { from: 41, to: 80 },
+    foreshadowingRows:
+      '| ID | 떡밥 | 심는 회차 | 회수 회차 |\n|---|---|---|---|\n| F-004 | 부러진 인장 | 12 | 45 |\n| F-007 | 낡은 항해도 | 52 | 96 |',
+    prevItems:
+      '### 40화: 닫힌 항구\n- **핵심 사건**: 주인공이 항구 봉쇄를 뚫고 배에 오른다.\n- **등장인물**: 유안, 세라\n- **절단 신공**: 배 밑창에서 낯선 문장이 발견된다.\n- **회수할 떡밥**: 없음\n- **심을 떡밥**: 없음',
+  }),
+  'document.style_guide': documentVars(null),
+};
 
 export function promptVarsFor(code: string, genre: GenreTemplate): unknown {
   const build = PROMPT_VARS[code];

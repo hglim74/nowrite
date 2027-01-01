@@ -185,7 +185,7 @@ const toView = (row: DocumentVersionRow): DocumentVersionView => ({
 });
 
 // FR-110 구조 검사 입력. ⑤ 떡밥 ID 검사는 ④ 승인본의 떡밥 ID를 쓰고, 승인본이 없으면 건너뛴다(D-715).
-async function structureProjectOf(
+export async function structureProjectOf(
   tx: Tx,
   ownerId: string,
   project: ProjectRow,

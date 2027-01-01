@@ -19,7 +19,7 @@ import {
   type ReportDraft,
   type StoredReport,
 } from '@/server/domain/copyright';
-import { lockProjectForChange, touchProject } from '@/server/domain/project';
+import { lockProjectForChange, type ProjectRow, touchProject } from '@/server/domain/project';
 import { ConflictError } from '@/server/errors';
 import { createProjectEventPublisher, type PublishProjectEvent } from '@/server/events/publisher';
 import { type Logger, logger as defaultLogger } from '@/server/infra/logger';
@@ -55,6 +55,31 @@ export const COPYRIGHT_SELF_SIMILARITY_MIN = 0.85;
 const genreTemplateVersionOf = (template: string) => `${template}@1`;
 
 export type CopyrightCheckPayload = JobPayloadOf<'copyright_check'>;
+
+// 06 FR-402 payload 고정값 중 환경 변수에서 오는 값
+export interface CheckSearchSettings {
+  properNounMaxSearch: number;
+  searchCacheDays: number;
+}
+
+// 문서 J5 payload. settingsSnapshot은 등록 트랜잭션에서 고정한다(06 FR-402, AC-402-2). TD-06·TD-07·TD-02가 같이 쓴다.
+export const documentCheckPayload = (
+  project: Pick<ProjectRow, 'copyrightTextWarnChars' | 'copyrightTextBlockChars'>,
+  documentId: string,
+  versionId: string,
+  { properNounMaxSearch, searchCacheDays }: CheckSearchSettings,
+): CopyrightCheckPayload => ({
+  type: 'copyright_check',
+  target: { targetType: 'document', targetId: documentId, versionId },
+  settingsSnapshot: {
+    textWarnChars: project.copyrightTextWarnChars,
+    textBlockChars: project.copyrightTextBlockChars,
+    properNounMaxSearch,
+    searchCacheDays,
+    splitChars: COPYRIGHT_SPLIT_CHARS,
+  },
+  pairJobId: null,
+});
 
 // 08 3.3 D-08·D-09 응답(202)
 export interface SubmittedDocumentCheck {
@@ -160,19 +185,10 @@ export function createDocumentCheckService({
         projectId,
         type: 'copyright_check',
         target: { type: 'document', id: doc.id },
-        // settingsSnapshot은 등록 트랜잭션에서 고정한다(06 FR-402, AC-402-2).
-        payload: {
-          type: 'copyright_check',
-          target: { targetType: 'document', targetId: doc.id, versionId: current.id },
-          settingsSnapshot: {
-            textWarnChars: project.copyrightTextWarnChars,
-            textBlockChars: project.copyrightTextBlockChars,
-            properNounMaxSearch,
-            searchCacheDays,
-            splitChars: COPYRIGHT_SPLIT_CHARS,
-          },
-          pairJobId: null,
-        },
+        payload: documentCheckPayload(project, doc.id, current.id, {
+          properNounMaxSearch,
+          searchCacheDays,
+        }),
         now,
       });
       await touchProject(tx, ownerId, projectId, now);
@@ -313,7 +329,7 @@ export type DocumentCheckSaveResult =
   | { kind: 'target_changed' };
 
 // 워커 이벤트(TD-08~10)는 G-NOJOB·가드 입력을 보지 않는다(D-612). 상태 허용만 확인한다.
-const WORKER_EVENT_CONTEXT: DocumentGuardContext = {
+export const WORKER_EVENT_CONTEXT: DocumentGuardContext = {
   hasActiveJob: true,
   hasRunningEpisodeJob: false,
   documents: {} as DocumentStatusMap,
@@ -323,7 +339,7 @@ const WORKER_EVENT_CONTEXT: DocumentGuardContext = {
   latestReport: null,
 };
 
-async function lockDocument(
+export async function lockDocument(
   tx: Tx,
   ownerId: string,
   documentId: string,

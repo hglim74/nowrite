@@ -6,7 +6,8 @@ import { DOCUMENT_TYPES, type DocumentType } from '@/db/schema/enums';
 
 import type { CacheTtl, LlmContentBlock } from './client';
 import type { GenreTemplateDef } from './genre-templates/types';
-import { PromptTemplateError, renderTemplate } from './prompts/render';
+import { DOCUMENT_LABELS } from './prompts/document/templates';
+import { header, PromptTemplateError, renderTemplate } from './prompts/render';
 import { DEFAULT_SYSTEM_BLOCK_SOURCES, type SystemBlockSources } from './system-block-sources';
 
 // API 규칙상 요청당 명시 중단점은 4개지만 이 설계는 system에 최대 2개만 쓴다(09 9.1).
@@ -101,7 +102,8 @@ export interface BuildDocBundleOptions {
 
 const DOC_ORDER = new Map<DocumentType, number>(DOCUMENT_TYPES.map((type, index) => [type, index]));
 
-// 문서 묶음 블록 B(system[1]). 02 3.1 의존 순서(①~⑥)로 정렬하고 머리표는 `docType@v{n}`만 쓴다(09 9.2-2·4).
+// 문서 묶음 블록 B(system[1]). 02 3.1 의존 순서(①~⑥)로 정렬하고 문서마다 `### [{문서 라벨} · {docType}@v{n}]`
+// 머리표를 붙인다(10 3.1, 09 7.1-6·9.2-2·4, D-727).
 export function buildDocBundle(
   versions: readonly ApprovedVersion[],
   options: BuildDocBundleOptions = {},
@@ -116,7 +118,10 @@ export function buildDocBundle(
   }
   const text = [...versions]
     .sort((a, b) => (DOC_ORDER.get(a.docType) ?? 0) - (DOC_ORDER.get(b.docType) ?? 0))
-    .map((version) => `${version.docType}@v${String(version.versionNo)}\n${version.content}`)
+    .map(
+      (version) =>
+        `${header(DOCUMENT_LABELS[version.docType], `${version.docType}@v${String(version.versionNo)}`)}\n${version.content}`,
+    )
     .join(BLOCK_SEPARATOR);
   return { text, cache: options.cacheTtl ?? '1h' };
 }

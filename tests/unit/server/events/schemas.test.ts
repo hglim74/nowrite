@@ -115,6 +115,26 @@ describe('publishJobFailed(08 5.3 발행 규칙, D-703)', () => {
     ]);
   });
 
+  it('09 5.7 J1 TD-04: 상태를 바꾸지 않은 복구(transition 없음)는 entity.updated 없이 job.failed.recovered만', async () => {
+    const publish = vi.fn<PublishJobEvent>(() => Promise.resolve('1-0'));
+    await publishJobFailed(
+      publish,
+      {
+        row,
+        target,
+        status: 'canceled',
+        error: { code: 'JOB_CANCELED', message: '취소' },
+        recovered: { entityType: 'document', entityId: DOC_ID, status: 'approved' },
+      },
+      now,
+    );
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish.mock.calls[0]?.[1]).toBe('job.failed');
+    expect(publish.mock.calls[0]?.[2]).toMatchObject({
+      recovered: { entityType: 'document', status: 'approved' },
+    });
+  });
+
   it('J-03 복구 전이가 없으면 job.failed 1건(recovered: null)', async () => {
     const publish = vi.fn<PublishJobEvent>(() => Promise.resolve('1-0'));
     await publishJobFailed(
