@@ -27,7 +27,7 @@ export interface JobHandlerResources {
 
 export const createJobHandlers = ({ embedding }: JobHandlerResources): JobHandlers => ({
   document_generation: lazy(createDefaultDocumentGenerationHandler),
-  copyright_check: lazy(createDefaultCopyrightCheckHandler),
+  copyright_check: lazy(() => createDefaultCopyrightCheckHandler(embedding)),
   input_filter: lazy(createDefaultInputFilterHandler),
   text_index: lazy(createDefaultTextIndexHandler),
   embedding_index: lazy(() => createDefaultEmbeddingIndexHandler(embedding)),

@@ -44,3 +44,4 @@ branch: feat/T-303-proper-noun-check
 - 2027-01-02 시작(Step 29: 후보·판정 순수 함수, D-739) / PR #번호 / 머지 커밋 해시
 - 2027-01-02 X-02 확인: `@anthropic-ai/sdk` 1.25.0 타입에 `web_search_20260209`(max_uses 지원)가 있고 더 새 `web_search_20260318`도 있다. D-132대로 `web_search_20260209`·max_uses 1 유지, 도구 호출 실패는 `CHECK_INCOMPLETE`(D-740 ⑤).
 - 2027-01-02 B 단계(Step 30): `WebSearchProvider` claude·fake, 검색 재시도·60초 타임아웃, 캐시 30일, P-CR-PN-X·C·WS 프롬프트, `proper_noun` 운영 항목 등록, ①②③ 시드·설정 사전, 사용량 합산(D-740). CF-PN-01~12 단위·통합 통과, NFR-802 질의 검사 통과.
+- 2027-01-02 PR #44 squash merge / 머지 커밋 `d45755c`(D-684, 다음 작업 브랜치 T-304에서 기록)

@@ -70,7 +70,7 @@ export interface ProperNounItemDeps {
 }
 
 // zod 스키마 검증 + 도메인 검증 → 출력 파서(09 10.3). 구조화 출력의 parsed가 없으면 텍스트를 JSON으로 읽는다.
-function outputParser<T>(
+export function outputParser<T>(
   schema: z.ZodType<T>,
   domain: (value: T) => OutputViolation[] = () => [],
 ): OutputParser<T> {

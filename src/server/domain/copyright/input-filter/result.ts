@@ -87,8 +87,8 @@ export function detectL1Inputs(
   return { findings, hints };
 }
 
-// quote의 코드포인트 구간(NFC 기준). 못 찾으면 null.
-function locate(text: string, quote: string): { start: number; end: number } | null {
+// quote의 코드포인트 구간(NFC 기준). 못 찾으면 null. 설정·플롯 유사도도 같이 쓴다(06 FR-403).
+export function locateQuote(text: string, quote: string): { start: number; end: number } | null {
   const haystack = text.normalize('NFC');
   const needle = quote.normalize('NFC').trim();
   if (needle === '') return null;
@@ -112,7 +112,7 @@ export function l2Findings(
     let field = declared?.field ?? inputs[0]?.field ?? null;
     let span: { start: number; end: number } | null = null;
     for (const input of ordered) {
-      span = locate(input.text, item.quote);
+      span = locateQuote(input.text, item.quote);
       if (span !== null) {
         field = input.field;
         break;

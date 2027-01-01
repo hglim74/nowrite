@@ -2,19 +2,24 @@ import 'server-only';
 
 // 프롬프트 버전과 레지스트리(10 1.1·1.2, 09 9.4). 템플릿·공통 블록·출력 스키마를 바꾸는 커밋은 PROMPT_VERSION을 올린다(10 10.1).
 import { INPUT_FILTER_PROMPT } from './check/input-filter';
+import { PLOT_SIMILARITY_PROMPT } from './copyright/plot-similarity';
 import { PROPER_NOUN_PROMPTS } from './copyright/proper-noun';
 import { DOCUMENT_PROMPTS, OUTLINE_PROMPT } from './document/templates';
 import { PromptTemplateError } from './render';
 import type { PromptTemplate } from './types';
 
 // 'YYYYMMDD.n'. 같은 날 두 번째 변경이면 n을 올린다(D-589).
-export const PROMPT_VERSION = '20270102.2';
+export const PROMPT_VERSION = '20270102.3';
 
 // 코드 이름 → 템플릿. 작업별 템플릿은 그 작업을 맡은 작업이 등록한다(D-586).
 export const PROMPT_REGISTRY: ReadonlyMap<string, PromptTemplate> = new Map<string, PromptTemplate>(
-  [...DOCUMENT_PROMPTS, OUTLINE_PROMPT, INPUT_FILTER_PROMPT, ...PROPER_NOUN_PROMPTS].map(
-    (template) => [template.code, template as PromptTemplate],
-  ),
+  [
+    ...DOCUMENT_PROMPTS,
+    OUTLINE_PROMPT,
+    INPUT_FILTER_PROMPT,
+    ...PROPER_NOUN_PROMPTS,
+    PLOT_SIMILARITY_PROMPT,
+  ].map((template) => [template.code, template as PromptTemplate]),
 );
 
 // 등록되지 않은 코드면 프로그래머 오류(10 1.2 `INTERNAL`).
@@ -42,6 +47,11 @@ export {
   InputFilterPromptVars,
   renderInputFilterInstruction,
 } from './check/input-filter';
+export {
+  PLOT_SIMILARITY_PROMPT,
+  PlotSimilarityPromptVars,
+  renderPlotSimilarityInstruction,
+} from './copyright/plot-similarity';
 export {
   PROPER_NOUN_CLASSIFY_PROMPT,
   PROPER_NOUN_EXTRACT_PROMPT,
