@@ -5,7 +5,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 
 import type { DbOrTx, Tx } from '@/db/client';
 import { scoped } from '@/db/owner-scope';
-import { documents, jobs } from '@/db/schema';
+import { documents, episodes, jobs } from '@/db/schema';
 import type { DocumentType } from '@/db/schema/enums';
 import {
   ConflictError,
@@ -62,14 +62,23 @@ export async function lockProjectDocuments(
 }
 
 // G-NOJOB(02 1.4): 문서 대상 queued·running 작업. 색인 작업은 버전 대상이라 걸리지 않는다(D-96).
-export async function hasActiveDocumentJob(tx: Tx, ownerId: string, documentId: string) {
-  const count = await scoped(tx, ownerId).count(
+export async function hasActiveDocumentJob(db: DbOrTx, ownerId: string, documentId: string) {
+  const count = await scoped(db, ownerId).count(
     jobs,
     and(
       eq(jobs.targetType, 'document'),
       eq(jobs.targetId, documentId),
       inArray(jobs.status, ['queued', 'running']),
     ),
+  );
+  return count > 0;
+}
+
+// G-NO-EPISODE-JOB(02 1.4): 프로젝트의 어떤 회차도 generating·checking이 아니다.
+export async function hasRunningEpisodeJob(db: DbOrTx, ownerId: string, projectId: string) {
+  const count = await scoped(db, ownerId).count(
+    episodes,
+    and(eq(episodes.projectId, projectId), inArray(episodes.status, ['generating', 'checking'])),
   );
   return count > 0;
 }

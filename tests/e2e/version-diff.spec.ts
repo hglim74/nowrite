@@ -162,7 +162,7 @@ test('AC-372-2 FR-372: 너비 1,024px에서 처음 열면 "한 줄" 보기, 토�
   await page.goto(compareUrl(projectId, 'style_guide', v1, v2));
   await expect(page.getByRole('button', { name: '이 버전으로 되돌리기' })).toBeVisible();
   await page.goto(compareUrl(projectId, 'style_guide', v1, v1));
-  await expect(page.getByText('바뀐 내용이 없습니다')).toBeVisible();
+  await expect(page.getByTestId('version-diff').getByText('바뀐 내용이 없습니다')).toBeVisible();
 });
 
 test('GWT-373-1 AC-373-1: ③ stale(③ basis의 ② = v2, ② 현재 승인 = v4) → "무엇이 바뀌었나" = ② v2 ↔ v4', async ({

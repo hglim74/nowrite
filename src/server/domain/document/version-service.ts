@@ -169,7 +169,7 @@ const invalidCursor = () =>
     },
   });
 
-const toView = (row: DocumentVersionRow): DocumentVersionView => ({
+export const toVersionView = (row: DocumentVersionRow): DocumentVersionView => ({
   id: row.id,
   versionNo: row.versionNo,
   content: row.content,
@@ -469,7 +469,7 @@ export function createDocumentVersionService({
     const doc = await requireDocument(ownerId, projectId, docType);
     const row = await findDocumentVersion(db, ownerId, doc.id, versionId);
     if (row === null) throw new NotFoundError('DOCUMENT_VERSION_NOT_FOUND');
-    return toView(row);
+    return toVersionView(row);
   }
 
   return { saveContent, revert, listVersions, getVersion };

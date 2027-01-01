@@ -5,11 +5,11 @@ import 'server-only';
 // 한 트랜잭션에서 Approval 기록·문서 갱신·stale 전파(TD-13)를 끝내고, 커밋 뒤 entity.updated를 발행한다.
 // ②③ 승인은 같은 트랜잭션에서 설정 사전을 교체하고(FR-160), 승인 내용이 바뀌면 J10·J11을 등록해 커밋 뒤 큐에 넣는다.
 // 진행 중 회차 리셋(TE-18)은 T-409가 더한다(D-724, D-725).
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import { type Db, type DbOrTx, getDb, type Tx } from '@/db/client';
 import { ownedBy, scoped } from '@/db/owner-scope';
-import { documents, episodes } from '@/db/schema';
+import { documents } from '@/db/schema';
 import type {
   ApprovalDecision,
   DocumentStatus,
@@ -51,6 +51,7 @@ import {
   findDocumentRow,
   guardError,
   hasActiveDocumentJob,
+  hasRunningEpisodeJob,
   lockProjectDocuments,
   statusMapOf,
   toSnapshot,
@@ -127,15 +128,6 @@ interface DocumentUpdate {
   prevStatus: DocumentStatus;
   transition: 'TD-11' | 'TD-12' | 'TD-13';
   cause: { kind: 'user' } | { kind: 'propagation'; sourceType: DocumentType };
-}
-
-// G-NO-EPISODE-JOB(02 1.4): 프로젝트의 어떤 회차도 generating·checking이 아니다.
-async function hasRunningEpisodeJob(tx: Tx, ownerId: string, projectId: string) {
-  const count = await scoped(tx, ownerId).count(
-    episodes,
-    and(eq(episodes.projectId, projectId), inArray(episodes.status, ['generating', 'checking'])),
-  );
-  return count > 0;
 }
 
 // D-12 키셋 커서(08 1.6): [created_at ISO, id]를 base64url JSON으로 감싼다.

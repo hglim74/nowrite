@@ -38,4 +38,4 @@ branch: feat/T-212-document-editor-ui
 - decisions.md D-153, D-161
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작(A: 에디터·저장·7.2 버튼 규칙, D-733) / PR #번호 / 머지 커밋 해시

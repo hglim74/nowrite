@@ -3,21 +3,33 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 
+import { DocumentEditor } from '@/components/document/document-editor';
 import { DocumentVersionDiff } from '@/components/document/document-version-diff';
+import type { InitialDocument } from '@/hooks/use-document-editor';
 import { documentDiffHref, parseCompareParam } from '@/lib/diff-entry';
-import { DOCUMENT_TYPE_NAMES, staleSourceMessage } from '@/lib/ui/version-labels';
+import { staleSourceMessage } from '@/lib/ui/version-labels';
 import { requireOwner } from '@/server/domain/auth';
-import { getDocumentDiffContext } from '@/server/domain/document';
+import { getDocumentDiffContext, getDocumentEditor } from '@/server/domain/document';
 import { documentParamsSchema } from '@/server/domain/document/schemas';
 import { NotFoundError } from '@/server/errors';
 
-// S3 문서 에디터(11 5.4) 자리 화면. 이 작업(T-213)은 diff 진입점만 채운다: `?compare=<left>,<right>`(05 FR-373 문서 버전
-// 비교·AI 수정 "변경 보기"·승인본과 비교)와 stale "무엇이 바뀌었나" 링크. 에디터 본체는 T-212가 채운다(D-719).
+import { loadInitialProject } from '../../_lib/initial-project';
+
+// S3 문서 에디터(11 5.4). 첫 렌더는 D-02를 서버에서 읽어 `DocumentEditor`에 넘긴다(11 10.2). diff 진입점
+// `?compare=<left>,<right>`(05 FR-373)와 stale "무엇이 바뀌었나"·"승인본과 비교" 링크는 T-213이 채운 그대로다(D-719).
 export const metadata: Metadata = {
   title: '문서 · NoWrite',
 };
 
 const searchParamsSchema = z.object({ compare: z.string().optional() });
+
+// D-02 첫 렌더 값(11 10.2 `initialData` + `initialDataUpdatedAt = 렌더 시각`)
+const loadInitialDocument = async (
+  ...args: Parameters<typeof getDocumentEditor>
+): Promise<InitialDocument> => ({
+  document: await getDocumentEditor(...args),
+  fetchedAt: Date.now(),
+});
 
 export default async function DocumentPage({
   params,
@@ -33,9 +45,17 @@ export default async function DocumentPage({
   const pair = parseCompareParam(query.success ? query.data.compare : undefined);
 
   const owner = await requireOwner();
+  const { project } = await loadInitialProject(projectId);
+  const archived = project.archivedAt !== null;
   let context;
+  let initial: InitialDocument;
   try {
     context = await getDocumentDiffContext(owner.ownerId, projectId, docType);
+    initial = await loadInitialDocument(
+      owner.ownerId,
+      { id: project.id, settingsRev: project.settingsRev, archived },
+      docType,
+    );
   } catch (error) {
     if (error instanceof NotFoundError) notFound();
     throw error;
@@ -43,8 +63,13 @@ export default async function DocumentPage({
   const { staleDiff, approvedCompare } = context;
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-6 py-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{DOCUMENT_TYPE_NAMES[docType]}</h1>
+    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-6 py-6">
+      <DocumentEditor
+        projectId={projectId}
+        docType={docType}
+        archived={archived}
+        initial={initial}
+      />
       {staleDiff === null ? null : (
         <p className="text-sm">
           {staleSourceMessage(staleDiff.docType)}{' '}

@@ -174,3 +174,19 @@ export {
   type EmbeddedChunk,
   type ReplaceDocumentChunksResult,
 } from './embedding-index';
+export {
+  APPROVE_DISABLED_MESSAGES,
+  computeDocumentActions,
+  DOCUMENT_ACTIONS,
+  type DisabledReason,
+  type DocumentAction,
+  type DocumentActions,
+  type DocumentActionsInput,
+} from './editor-actions';
+export {
+  getDocumentEditor,
+  loadDocumentEditor,
+  type DocumentEditorData,
+  type EditorProject,
+  type ReportSummary,
+} from './editor';
