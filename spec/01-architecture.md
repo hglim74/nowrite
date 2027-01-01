@@ -468,7 +468,7 @@ nowrite/
 │       │   │   └── types.ts
 │       │   ├── episode/                # document와 같은 파일 구성(+ length.ts: 분량 판정)
 │       │   ├── story-state/
-│       │   ├── copyright/              # (+ verdict.ts: 최종 판정 집계, shingle.ts: 연속 일치 계산)
+│       │   ├── copyright/              # (+ verdict.ts: 최종 판정 집계, registry.ts: 항목 레지스트리, report.ts·report-repository.ts: 보고서 조립·해시 체인 저장, shingle.ts: 연속 일치 계산)
 │       │   ├── approval/
 │       │   └── plan-revision/
 │       ├── jobs/

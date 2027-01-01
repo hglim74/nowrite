@@ -46,4 +46,4 @@ branch: feat/T-207-copyright-check-skeleton
 - decisions.md D-87, D-187
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작 / PR #번호 / 머지 커밋 해시
