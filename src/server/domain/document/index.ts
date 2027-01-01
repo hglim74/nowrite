@@ -78,3 +78,19 @@ export {
   type SavedDocumentVersion,
 } from './version-service';
 export { getDocumentDiffContext, type DocumentDiffContext } from './diff-context';
+export {
+  buildDocumentCheckTarget,
+  COPYRIGHT_SPLIT_CHARS,
+  createDocumentCheckService,
+  getDocumentCheckService,
+  onDocumentCheckFailed,
+  reconfirmDocument,
+  saveDocumentCheckResult,
+  submitDocument,
+  type CopyrightCheckPayload,
+  type DocumentCheckEntityUpdate,
+  type DocumentCheckSaveResult,
+  type DocumentCheckService,
+  type DocumentCheckServiceDeps,
+  type SubmittedDocumentCheck,
+} from './copyright-check';

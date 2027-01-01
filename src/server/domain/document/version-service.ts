@@ -5,12 +5,12 @@ import 'server-only';
 // 커밋 후 `entity.updated`를 발행한다. 앱 기본 인스턴스는 getDocumentVersionService()가 처음 부를 때 만든다.
 import { createHash } from 'node:crypto';
 
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 
 import { type Db, type DbOrTx, getDb, type Tx } from '@/db/client';
 import { ownedBy, scoped } from '@/db/owner-scope';
-import { documents, documentVersions, jobs } from '@/db/schema';
+import { documents, documentVersions } from '@/db/schema';
 import type {
   CopyrightVerdict,
   CreatedBy,
@@ -21,28 +21,27 @@ import type {
 import type { DocumentBasis, InputFilterResult, StructureWarning } from '@/db/schema/json-types';
 import { charCount, normalizeNewlines } from '@/lib/text';
 import { lockProjectForChange, type ProjectRow, touchProject } from '@/server/domain/project';
-import {
-  ConflictError,
-  type DomainError,
-  ERROR_CODES,
-  type ErrorCodeWithStatus,
-  GateError,
-  NotFoundError,
-  ValidationError,
-} from '@/server/errors';
+import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
 import { createProjectEventPublisher, type PublishProjectEvent } from '@/server/events/publisher';
 import { type Logger, logger as defaultLogger } from '@/server/infra/logger';
 import { type Clock, systemClock } from '@/server/lib/clock';
 
 import { type DocumentSummary, getDocumentBoard } from './board';
-import type { DocumentStatusMap } from './dependencies';
 import type {
   ListDocumentVersionsQuery,
   RevertDocumentBody,
   SaveDocumentContentBody,
 } from './schemas';
-import { type DocumentStateSnapshot, type GuardFailure, transitionDocument } from './state-machine';
+import { transitionDocument } from './state-machine';
 import { parseDocument, validateDocumentStructure } from './structure';
+import {
+  type DocumentRow,
+  guardError,
+  hasActiveDocumentJob,
+  lockProjectDocuments,
+  statusMapOf,
+  toSnapshot,
+} from './transition-helpers';
 import {
   type DocumentVersionRow,
   findDocumentVersion,
@@ -169,29 +168,6 @@ const invalidCursor = () =>
     },
   });
 
-// 상태 머신 가드 실패(Result) → 도메인 에러(08 1.4). 코드의 HTTP 상태로 클래스를 고른다.
-const guardError = ({ code, details }: GuardFailure): DomainError => {
-  const options = details === undefined ? {} : { details };
-  switch (ERROR_CODES[code].status) {
-    case 400:
-      return new ValidationError(code as ErrorCodeWithStatus<400>, options);
-    case 404:
-      return new NotFoundError(code as ErrorCodeWithStatus<404>, options);
-    case 422:
-      return new GateError(code as ErrorCodeWithStatus<422>, options);
-    default:
-      return new ConflictError(code as ErrorCodeWithStatus<409>, options);
-  }
-};
-
-type DocumentRow = typeof documents.$inferSelect;
-
-const toSnapshot = (row: DocumentRow): DocumentStateSnapshot => ({
-  ...row,
-  // 저장 행의 check_entry는 CHECK(07 documents)로 draft·stale·null만 남는다.
-  checkEntry: row.checkEntry as DocumentStateSnapshot['checkEntry'],
-});
-
 const toView = (row: DocumentVersionRow): DocumentVersionView => ({
   id: row.id,
   versionNo: row.versionNo,
@@ -219,17 +195,6 @@ async function findDocumentRow(
     .from(documents, eq(documents.projectId, projectId), eq(documents.type, docType))
     .limit(1);
   return row ?? null;
-}
-
-// G-NOJOB(02 1.4): 문서 대상 queued·running 작업. 색인 작업은 버전 대상이라 걸리지 않는다(D-96).
-async function hasActiveDocumentJob(tx: Tx, ownerId: string, documentId: string) {
-  const count = await scoped(tx, ownerId).count(
-    jobs,
-    eq(jobs.targetType, 'document'),
-    eq(jobs.targetId, documentId),
-    inArray(jobs.status, ['queued', 'running']),
-  );
-  return count > 0;
 }
 
 // FR-110 구조 검사 입력. ⑤ 떡밥 ID 검사는 ④ 승인본의 떡밥 ID를 쓰고, 승인본이 없으면 건너뛴다(D-715).
@@ -304,10 +269,7 @@ export function createDocumentVersionService({
     const result = await db.transaction(async (tx): Promise<TxResult> => {
       const project = await lockProjectForChange(tx, ownerId, projectId, true);
       // 문서 6행을 잠근다(같은 프로젝트의 다른 상태 변경과 직렬화, D-716).
-      const rows = await scoped(tx, ownerId)
-        .select()
-        .from(documents, eq(documents.projectId, projectId))
-        .for('update');
+      const rows = await lockProjectDocuments(tx, ownerId, projectId);
       const doc = rows.find((row) => row.type === docType);
       if (doc === undefined) {
         throw new Error(`[document] 프로젝트 ${projectId}에 ${docType} 문서 행이 없음`);
@@ -330,12 +292,7 @@ export function createDocumentVersionService({
         {
           hasActiveJob: await hasActiveDocumentJob(tx, ownerId, doc.id),
           hasRunningEpisodeJob: false,
-          documents: Object.fromEntries(
-            rows.map((row) => [
-              row.type,
-              { status: row.status, approvedVersionId: row.approvedVersionId },
-            ]),
-          ) as DocumentStatusMap,
+          documents: statusMapOf(rows),
           projectSettingsRev: project.settingsRev,
           currentVersion: current,
           blockedContentHashes: [],

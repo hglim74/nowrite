@@ -14,7 +14,7 @@ import {
   jobs,
   projects,
 } from '@/db/schema';
-import type { DocumentType, JobStatus, JobType } from '@/db/schema/enums';
+import { type DocumentType, JOB_TYPES, type JobStatus, type JobType } from '@/db/schema/enums';
 import type { JobError, JobProgress, JobResult, JobUsage } from '@/db/schema/json-types';
 import { ConflictError, NotFoundError } from '@/server/errors';
 import { formatJobErrorMessage } from '@/server/errors/codes';
@@ -410,6 +410,24 @@ export function createJobService({
   return { getJob, listProjectJobs, cancelJob };
 }
 
+// 복구 훅은 도메인을 부르고 도메인은 queue.ts(→ 이 파일)를 부르므로 여기서 import하지 않는다(01 3.3 no-circular).
+// 웹은 instrumentation.ts, 워커는 진입점이 handlers/recoveries.ts의 JOB_RECOVERIES를 등록한다(D-722).
+const globalForRecoveries = globalThis as typeof globalThis & {
+  __nowriteJobRecoveries?: JobRecoveries;
+};
+
+export function registerJobRecoveries(recoveries: JobRecoveries): void {
+  globalForRecoveries.__nowriteJobRecoveries = recoveries;
+}
+
+const registeredRecoveries: JobRecoveries = Object.fromEntries(
+  JOB_TYPES.map((type) => [
+    type,
+    async (tx: Tx, job: JobRow) =>
+      (await globalForRecoveries.__nowriteJobRecoveries?.[type]?.(tx, job)) ?? null,
+  ]),
+);
+
 const globalForJobs = globalThis as typeof globalThis & { __nowriteJobService?: JobService };
 
 export function getJobService(): JobService {
@@ -419,6 +437,7 @@ export function getJobService(): JobService {
     clock: systemClock,
     publish: createProjectEventPublisher(),
     logger: defaultLogger,
+    recoveries: registeredRecoveries,
   });
   return globalForJobs.__nowriteJobService;
 }

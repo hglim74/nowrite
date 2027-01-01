@@ -9,7 +9,9 @@ import { logger } from '@/server/infra/logger';
 import { createRedis, getRedis } from '@/server/infra/redis';
 import { APP_VERSION } from '@/server/infra/version';
 import { systemClock } from '@/server/lib/clock';
+import { createJobHandlers, JOB_RECOVERIES } from '@/server/jobs/handlers';
 import { createBullQueuePort } from '@/server/jobs/queue-port';
+import { registerJobRecoveries } from '@/server/jobs/service';
 import { type Reconciler, startReconciler } from '@/server/jobs/reconciler';
 import { SHUTDOWN_GRACE_MS, startWorkerRuntime, type WorkerRuntime } from '@/server/jobs/runtime';
 
@@ -67,6 +69,7 @@ async function main(): Promise<void> {
     await Promise.all([connection.quit(), heartbeatRedis.quit(), queuePort.close()]);
   };
 
+  registerJobRecoveries(JOB_RECOVERIES);
   const runtime = await startWorkerRuntime({
     concurrency: {
       generation: env.WORKER_CONCURRENCY_GENERATION,
@@ -85,6 +88,7 @@ async function main(): Promise<void> {
     heartbeatRedis,
     logger,
     version: APP_VERSION,
+    handlers: createJobHandlers(),
   });
 
   const reconciler = startReconciler({
@@ -94,6 +98,7 @@ async function main(): Promise<void> {
     logger,
     publish: createProjectEventPublisher({ redis: heartbeatRedis }),
     intervalMs: env.WORKER_RECONCILE_INTERVAL_MS,
+    recoveries: JOB_RECOVERIES,
   });
 
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {

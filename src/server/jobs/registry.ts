@@ -26,7 +26,7 @@ export interface JobHandlerContext {
 export type JobHandler = (ctx: JobHandlerContext) => Promise<unknown>;
 export type JobHandlers = Partial<Record<JobType, JobHandler>>;
 
-// 핸들러는 M2 이후 작업이 등록한다.
+// 기본값은 비어 있다. 운영 핸들러는 handlers/index.ts의 createJobHandlers()를 워커 진입점이 넘긴다.
 export const JOB_HANDLERS: JobHandlers = {};
 
 export function jobTypesOf(queue: QueueName): JobType[] {

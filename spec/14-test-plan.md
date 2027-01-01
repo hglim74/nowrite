@@ -678,10 +678,10 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 | GWT-371-1 | FR-371 | I | `tests/integration/plan-revision/versions-diff.test.ts` | AC-371-1 |
 | GWT-372-1 | FR-372 | U | `tests/unit/lib/diff.test.ts` | AC-372-1 |
 | GWT-373-1 | FR-373 | E | `tests/e2e/plan-revision.spec.ts` | AC-373-1 |
-| GWT-401-1 | FR-401 | I | `tests/integration/copyright/check-job.test.ts` | AC-401-1 |
-| GWT-402-1 | FR-402 | I | `tests/integration/copyright/check-job.test.ts` | AC-402-1 |
+| GWT-401-1 | FR-401 | I | `tests/integration/document/lifecycle.test.ts` | AC-401-1 |
+| GWT-402-1 | FR-402 | I | `tests/integration/document/lifecycle.test.ts` | AC-402-1 |
 | GWT-402-2 | FR-402 | I | `tests/integration/copyright/check-job.test.ts` | AC-402-3 |
-| GWT-402-3 | FR-402 | I | `tests/integration/copyright/check-job.test.ts` | (EC-CR-02, R-EX-CR) |
+| GWT-402-3 | FR-402 | I | `tests/integration/document/lifecycle.test.ts` | (EC-CR-02, R-EX-CR) |
 | GWT-403-1 | FR-403 | I | `tests/integration/copyright/check-job.test.ts` | AC-403-1 |
 | GWT-410-1 | FR-410 | I | `tests/integration/copyright/input-filter.test.ts` | AC-410-1 |
 | GWT-411-1 | FR-411 | I | `tests/integration/copyright/input-filter.test.ts` | AC-411-1 |

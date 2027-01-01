@@ -796,11 +796,14 @@ export interface CopyrightTarget {
   targetType: 'document' | 'episode' | 'project_input';
   targetId: string;                    // documentId | episodeId | projectId
   versionId: string;                   // document_versions.id | episode_versions.id | project_settings_revisions.id
+  versionNo: number;                   // 보고서 version_no(프로젝트 입력은 rev)(D-720)
   subjectKind: 'project_brief' | 'worldbuilding' | 'characters' | 'arc_structure' | 'episode_outline' | 'style_guide' | 'episode' | 'project_input';
   text: string;                        // 06 FR-403 대상 텍스트(문서 Markdown 전문, 회차 body). project_input은 ''
   fields?: { name: 'title' | 'keywords' | 'forbiddenElements' | 'ideaMemo'; text: string }[];  // project_input만
   segments?: string[];                 // 회차만(구간 좌표 계산)
+  episodeNumber: number | null;        // 회차만(보고서 비정규화 컬럼)(D-720)
   contentHash: string;
+  authorship: CopyrightAuthorship | null;        // 보고서 authorship(프로젝트 입력은 null)(D-720)
   versionSource: string | null;        // input_filter 적용 여부(06 FR-401 ※1)
   inputFilterResult: InputFilterResult | null;   // 복사 대상, revert면 원본 값
   properNounSeeds: ProperNounCandidate[] | null; // ①②③ 결정적 파싱 결과(06 FR-420), 그 밖은 null → LLM 추출
