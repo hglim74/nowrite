@@ -220,12 +220,13 @@ export interface JobFailedEvent {
 }
 
 // 복구 전이 entity.updated → job.failed 순서로 발행한다(08 5.3). 발행 실패는 호출자가 warn으로 남긴다.
+// transition이 없는 recovered는 상태를 바꾸지 않은 복구(J1 TD-04)라 job.failed.recovered만 싣는다(09 5.7).
 export async function publishJobFailed(
   publish: PublishJobEvent,
   { row, target, status, error, recovered }: JobFailedEvent,
   now: Date,
 ): Promise<void> {
-  if (recovered !== null) {
+  if (recovered?.transition !== undefined) {
     const { entityType, entityId, status: next, ...rest } = recovered;
     await publish(
       row.projectId,

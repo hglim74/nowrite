@@ -32,7 +32,18 @@ export const INSTRUCTION_LIMITS: Readonly<Partial<Record<LlmTask, number>>> = {
 };
 
 // 레지스트리 항목별 렌더 입력. 템플릿을 등록하는 작업이 여기에 코드별 고정값을 더한다(D-586).
-const PROMPT_VARS: Readonly<Record<string, (genre: GenreTemplate) => unknown>> = {};
+// 문서 작업 지시(P-DOC-01~04·06). ①은 고정 제목 문장이 들어간 경우를 스냅샷으로 남긴다.
+const documentVars =
+  (fixedTitle: string | null) =>
+  (genre: GenreTemplate): unknown => ({ genre, totalEpisodes: 120, fixedTitle });
+
+const PROMPT_VARS: Readonly<Record<string, (genre: GenreTemplate) => unknown>> = {
+  'document.project_brief': documentVars('잃어버린 이름의 항해'),
+  'document.worldbuilding': documentVars(null),
+  'document.characters': documentVars(null),
+  'document.arc_structure': documentVars(null),
+  'document.style_guide': documentVars(null),
+};
 
 export function promptVarsFor(code: string, genre: GenreTemplate): unknown {
   const build = PROMPT_VARS[code];

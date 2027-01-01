@@ -81,7 +81,19 @@ export {
 } from './version-service';
 export { getDocumentDiffContext, type DocumentDiffContext } from './diff-context';
 export {
+  loadDocumentGenerationSource,
+  onDocumentGenerationFailed,
+  saveDocumentGenerationResult,
+  type DocumentGenerationPayload,
+  type DocumentGenerationSaveResult,
+  type DocumentGenerationSource,
+  type GenerationRecovered,
+  type GenerationResultInput,
+  type GenerationSourceVersion,
+} from './generation';
+export {
   buildDocumentCheckTarget,
+  type CheckSearchSettings,
   COPYRIGHT_SPLIT_CHARS,
   createDocumentCheckService,
   getDocumentCheckService,

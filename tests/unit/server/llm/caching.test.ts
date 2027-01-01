@@ -123,7 +123,7 @@ describe('buildDocBundle', () => {
     const reversed = buildDocBundle([...VERSIONS].reverse());
     expect(reversed).toEqual(forward);
     expect(forward.text).toBe(
-      'project_brief@v3\n기획안 본문\n  공백 유지  \n\nworldbuilding@v1\n세계관 본문\n\ncharacters@v2\n인물 본문',
+      '### [작품 기획서 · project_brief@v3]\n기획안 본문\n  공백 유지  \n\n### [세계관 설정 · worldbuilding@v1]\n세계관 본문\n\n### [인물 설정 · characters@v2]\n인물 본문',
     );
     expect(forward.cache).toBe('1h');
   });

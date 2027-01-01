@@ -70,6 +70,9 @@ export { buildDocBundle, buildSystemA } from './caching';
 export { FakeFixtureMissingError, FakeLlmClient, type FakeStep } from './fake-client';
 export {
   COPYRIGHT_RULES_KO,
+  DOCUMENT_LABELS,
+  DOCUMENT_MAX_CHARS,
+  DocumentInstructionVars,
   getPromptTemplate,
   header,
   LIGHT_RULES_KO,
@@ -81,10 +84,14 @@ export {
   type PromptOutputKind,
   type PromptTemplate,
   PromptTemplateError,
+  renderAdditionalInstruction,
+  renderDocumentInstruction,
   renderProjectSettings,
+  renderReviseBlock,
   renderTemplate,
   REVIEW_RULES_KO,
   sanitizeUserText,
+  type SingleCallDocumentType,
   wrapUserInstruction,
   WRITER_ROLE_KO,
 } from './prompts';

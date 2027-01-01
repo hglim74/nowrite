@@ -39,4 +39,4 @@ branch: feat/T-206-document-generation-job
 - decisions.md D-55, D-127, D-128, D-139
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작 / PR #번호 / 머지 커밋 해시

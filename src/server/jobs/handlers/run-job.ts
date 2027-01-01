@@ -8,14 +8,23 @@ import type { Db, Tx } from '@/db/client';
 import { scoped } from '@/db/owner-scope';
 import { jobs, projects } from '@/db/schema';
 import type { JobType } from '@/db/schema/enums';
-import type { JobError, JobProgress, JobResult } from '@/db/schema/json-types';
+import type { JobError, JobProgress, JobResult, JobUsage } from '@/db/schema/json-types';
 import { CheckIncompleteError, COPYRIGHT_ITEM_LABELS } from '@/server/domain/copyright';
 import { formatJobErrorMessage, type JobErrorCode } from '@/server/errors';
 import type { EventData } from '@/server/events/schemas';
 import type { Clock } from '@/server/lib/clock';
 
-import { finishJobRow, type JobRow, markJobRunning } from '../job-rows';
+import {
+  createJobRow,
+  type CreateJobRowInput,
+  type DispatchRef,
+  finishJobRow,
+  type JobRow,
+  markJobRunning,
+} from '../job-rows';
 import { jobPayloadSchema, type JobPayloadOf } from '../payloads';
+import { dispatchJobs } from '../queue';
+import type { QueuePort } from '../queue-port';
 import type { JobHandlerContext } from '../registry';
 import {
   type PublishJobEvent,
@@ -37,6 +46,8 @@ export interface RunJobDeps {
   clock: Clock;
   publish: PublishJobEvent;
   cancelPollMs?: number;
+  // 저장 트랜잭션이 만든 후속 작업(09 5.4-4)을 커밋 뒤 넣을 큐. 후속 작업이 없는 핸들러는 생략한다.
+  queue?: QueuePort;
 }
 
 export interface JobExecution<T extends JobType> {
@@ -62,6 +73,9 @@ export type JobSaveOutcome =
       result: JobResult;
       published?: EventData<'job.succeeded'>['result'];
       entity: EntityUpdate | null;
+      // 후속 작업 행 입력. 이 작업을 succeeded로 바꾼 뒤 같은 트랜잭션에서 만들고(활성 작업은 대상당 1개,
+      // jobs_active_target_uq) 커밋 뒤 dispatch한다(09 5.4-3·4).
+      followUps?: CreateJobRowInput[];
     }
   // 09 5.6 대상 기대 상태가 아니면 결과를 버리고 canceled + TARGET_STATE_CHANGED
   | { kind: 'target_changed' };
@@ -75,15 +89,21 @@ export interface RunJobSpec<T extends JobType, Out> {
   save: (tx: Tx, row: JobRow, out: Out, now: Date) => Promise<JobSaveOutcome>;
   // 09 5.7 복구 함수. 같은 잠금 트랜잭션에서 부른다.
   recover: (tx: Tx, row: JobRow, canceled: boolean, now: Date) => Promise<RecoveredRef | null>;
+  // 작업별 오류 → 작업 오류 코드(09 5.8). null이면 공통 분류(CHECK_INCOMPLETE·INTERNAL)를 쓴다.
+  // 취소·마감 신호는 이 함수보다 먼저 본다.
+  classifyError?: (error: unknown) => JobFailure | null;
+  // 그때까지의 LLM 사용량(09 11.2). 성공·실패 모두 jobs.usage에 저장한다(09 5.7).
+  usage?: () => JobUsage | null;
 }
 
 // 래퍼가 정한 최종 실패
-interface Failure {
+export interface JobFailure {
   status: 'failed' | 'canceled';
   error: JobError;
 }
+type Failure = JobFailure;
 
-const failureOf = (
+export const failureOf = (
   code: JobErrorCode,
   extra: Omit<JobError, 'code' | 'message'> = {},
 ): JobError => ({
@@ -95,13 +115,19 @@ const failureOf = (
 });
 
 // 오류 → 작업 오류 코드(09 5.8). 분류할 수 없는 예외는 INTERNAL이다.
-function classify(error: unknown, signal: AbortSignal): Failure {
+function classify(
+  error: unknown,
+  signal: AbortSignal,
+  custom?: (error: unknown) => Failure | null,
+): Failure {
   if (signal.aborted && signal.reason === 'canceled') {
     return { status: 'canceled', error: failureOf('JOB_CANCELED') };
   }
   if (signal.aborted && signal.reason === 'timeout') {
     return { status: 'failed', error: failureOf('JOB_TIMEOUT') };
   }
+  const specific = custom?.(error) ?? null;
+  if (specific !== null) return specific;
   if (error instanceof CheckIncompleteError) {
     const extra: Omit<JobError, 'code' | 'message'> = {};
     if (error.item !== null) extra.item = error.item;
@@ -127,7 +153,7 @@ async function lockJob(tx: Tx, row: JobRow): Promise<JobRow | null> {
 export async function runJob<T extends JobType, Out>(
   { job, logger }: JobHandlerContext,
   spec: RunJobSpec<T, Out>,
-  { db, clock, publish, cancelPollMs = CANCEL_POLL_MS }: RunJobDeps,
+  { db, clock, publish, cancelPollMs = CANCEL_POLL_MS, queue }: RunJobDeps,
 ): Promise<unknown> {
   const now = () => new Date(clock.now());
   const startedMs = clock.now();
@@ -138,6 +164,8 @@ export async function runJob<T extends JobType, Out>(
   const fields = { jobId: row.id, jobType: row.type, projectId: row.projectId };
 
   let target: TargetRef | null = null;
+  const usageOf = (): { usage?: JobUsage | null } =>
+    spec.usage === undefined ? {} : { usage: spec.usage() };
   const safePublish = async (fn: () => Promise<unknown>) => {
     try {
       await fn();
@@ -162,7 +190,12 @@ export async function runJob<T extends JobType, Out>(
       const locked = await lockJob(tx, row);
       if (locked === null || (locked.status !== 'running' && locked.status !== 'queued'))
         return null;
-      const finished = await finishJobRow(tx, row.id, { status, now: at, error });
+      const finished = await finishJobRow(tx, row.id, {
+        status,
+        now: at,
+        error,
+        ...usageOf(),
+      });
       if (finished === null) return null;
       const recovered = recover
         ? await spec.recover(tx, finished, status === 'canceled', at)
@@ -274,7 +307,7 @@ export async function runJob<T extends JobType, Out>(
       setDeadline,
     });
   } catch (error) {
-    const failure = classify(error, controller.signal);
+    const failure = classify(error, controller.signal, spec.classifyError);
     if (failure.error.code === 'INTERNAL') {
       logger.error({ event: 'job.failed', ...fields, err: error }, 'job handler threw');
     }
@@ -297,11 +330,19 @@ export async function runJob<T extends JobType, Out>(
         status: 'canceled',
         now: at,
         error: failureOf('TARGET_STATE_CHANGED'),
+        ...usageOf(),
       });
       return { kind: 'target_changed' as const };
     }
-    await finishJobRow(tx, row.id, { status: 'succeeded', now: at, result: outcome.result });
-    return { kind: 'saved' as const, outcome };
+    await finishJobRow(tx, row.id, {
+      status: 'succeeded',
+      now: at,
+      result: outcome.result,
+      ...usageOf(),
+    });
+    const followUps: DispatchRef[] = [];
+    for (const input of outcome.followUps ?? []) followUps.push(await createJobRow(tx, input));
+    return { kind: 'saved' as const, outcome, followUps };
   });
 
   if (saved.kind === 'finished') return { skipped: 'finished' };
@@ -326,7 +367,10 @@ export async function runJob<T extends JobType, Out>(
     return { status: 'canceled', code: 'TARGET_STATE_CHANGED' };
   }
 
-  const { outcome } = saved;
+  const { outcome, followUps } = saved;
+  if (followUps.length > 0) {
+    await dispatchJobs(followUps, { ...(queue === undefined ? {} : { queue }), logger });
+  }
   await safePublish(async () => {
     if (outcome.entity !== null) {
       await publish(
