@@ -761,6 +761,7 @@ flowchart LR
 - 본문 diff는 구간 수가 같으면 "비트 k" 머리글로 묶고, 비트 diff는 필드별 "변경 전 → 변경 후" 카드(05 FR-371).
 - 오른쪽 버전이 현재 버전이 아니고 되돌리기 가능한 대상(문서·본문)이면 [이 버전으로 되돌리기]. 비트 diff에는 없음(05 FR-372).
 - 진입점 9곳의 좌우 버전은 05 FR-373 표를 그대로 쓴다. 두 버전이 같으면 "바뀐 내용이 없습니다".
+- 진입 경로: 문서 diff는 S3 경로에 `?compare=<leftVersionId>,<rightVersionId>`를 붙여 연다(`src/lib/diff-entry.ts`, D-719). 워커를 못 쓰는 환경이면 메인 스레드에서 계산하고, 계산 시간은 `performance.measure('nowrite:diff')`로 남긴다(NFR-111 E2E).
 - 원문 조회는 D-06·E-08·E-15. 버전 원문은 불변이므로 캐시 `staleTime: Infinity`(10.2).
 
 ### 8.4 글자 수 실시간 표시(`EditorStatusBar`, `LengthIndicator`)

@@ -22,10 +22,10 @@ branch: feat/T-213-version-diff
   - 여러 버전 비교(3개 이상)는 2단계 B-04
 
 ## 완료 조건
-- [ ] FR-371·372 AC 통과
-- [ ] 7줄 이상 무변경 접기 단위 테스트
-- [ ] 175,000자 두 버전 diff ≤ 2,000ms(Playwright `performance.mark`)
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] FR-371·372 AC 통과
+- [x] 7줄 이상 무변경 접기 단위 테스트
+- [x] 175,000자 두 버전 diff ≤ 2,000ms(Playwright `performance.mark`)
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.2 T-213, 4.4 P-4
@@ -36,4 +36,4 @@ branch: feat/T-213-version-diff
 - decisions.md D-79, D-155
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작. 구현·로컬 CI 재현(format·lint·lint:deps·typecheck·unit 2,090·integration 439·build·e2e 23, 175,000자 diff 약 1.2s 안) 통과, 결정 D-719. 본문·비트 화면 연결은 T-411. PR #번호 / 머지 커밋 해시
