@@ -77,3 +77,4 @@ export {
   type LoadDocumentSummary,
   type SavedDocumentVersion,
 } from './version-service';
+export { getDocumentDiffContext, type DocumentDiffContext } from './diff-context';
