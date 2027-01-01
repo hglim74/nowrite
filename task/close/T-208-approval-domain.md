@@ -28,10 +28,10 @@ branch: feat/T-208-approval-domain
   - 근거 문서 변경의 회차 영향(TE-18 리셋)은 T-409
 
 ## 완료 조건
-- [ ] FR-130~132·160·161 AC 통과
-- [ ] `seedApprovedDocs` 빌더로 ①~⑥ 승인 후 `writingGate.open = true`(통합)
-- [ ] 사유 9자 422 `WARN_REASON_REQUIRED`
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] FR-130~132·160·161 AC 통과
+- [x] `seedApprovedDocs` 빌더로 ①~⑥ 승인 후 `writingGate.open = true`(통합)
+- [x] 사유 9자 422 `WARN_REASON_REQUIRED`
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.2 T-208
@@ -44,4 +44,5 @@ branch: feat/T-208-approval-domain
 - decisions.md D-52
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-01 시작. A(승인 게이트·D-10~D-12·TD-11→TD-13 전파, D-724) 로컬 커밋.
+- 2027-01-01 B(설정 사전 FR-160·D-13 검색·TD-11 J10/J11 등록·`seedApprovedDocs`, D-725) 완료. 닫으면서 T-305·T-409를 `open/`으로 옮긴다. / PR #번호 / 머지 커밋 해시

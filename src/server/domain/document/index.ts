@@ -12,11 +12,13 @@ export {
   DOCUMENT_TOPOLOGICAL_ORDER,
   EPISODE_STATUSES_RESET_ON_DOCUMENT_CHANGE,
   isBasisCurrent,
+  outdatedBasis,
   selectEpisodesToReset,
   transitiveDependents,
   unapprovedDependencies,
   type DocumentGraph,
   type DocumentStatusMap,
+  type OutdatedBasisEntry,
   type StaleTarget,
 } from './dependencies';
 export { applyProjectSettingsChanged } from './settings-change';
@@ -94,3 +96,39 @@ export {
   type DocumentCheckServiceDeps,
   type SubmittedDocumentCheck,
 } from './copyright-check';
+export {
+  approveDocument,
+  createDocumentApprovalService,
+  decodeApprovalsCursor,
+  encodeApprovalsCursor,
+  getDocumentApprovalService,
+  listDocumentApprovals,
+  loadApprovalImpact,
+  requestDocumentChanges,
+  type ApprovalView,
+  type ApprovedDocument,
+  type DocumentApprovalList,
+  type DocumentApprovalService,
+  type DocumentApprovalServiceDeps,
+  type DocumentChangesRequested,
+} from './approval-service';
+export { computeApprovalImpact, type ApprovalImpact } from './approval-impact';
+export {
+  DICTIONARY_SOURCE_TYPES,
+  extractDictionaryEntries,
+  isDictionarySource,
+  normalizeDictionaryKey,
+  type DictionarySourceType,
+  type ExtractedDictionaryEntry,
+} from './dictionary';
+export {
+  decodeDictionaryCursor,
+  dictionaryMatchRank,
+  encodeDictionaryCursor,
+  replaceDictionaryEntries,
+  searchDictionary,
+  searchProjectDictionary,
+  type DictionaryItem,
+  type DictionaryMatchRank,
+  type DictionarySearchResult,
+} from './dictionary-service';

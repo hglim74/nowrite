@@ -1,14 +1,33 @@
-// 문서 통합 테스트 선행 상태 빌더(14 2.5). 승인(T-208)·생성(T-206) 서비스 전이라 approved·stale 상태와
-// AI 버전 행은 DB 제약을 지키는 직접 쓰기로 만든다(D-716과 같은 예외). 검사 진입·결과는 서비스 경로를 쓴다.
+// 문서 통합 테스트 선행 상태 빌더(14 2.5). 생성(T-206) 서비스 전이라 AI 버전 행은 DB 제약을 지키는 직접 쓰기로
+// 만든다(D-716과 같은 예외). `seedApprovedDocs`는 제출 → J5(fake 항목) → 승인을 서비스 경로로 밟는다(T-208 B).
+// `forceApproved`·`forceStale`은 승인 경로가 필요 없는 선행 상태용 직접 쓰기 빌더다.
 import { createHash } from 'node:crypto';
 
+import type { Job } from 'bullmq';
 import { and, desc, eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 
 import { getDb } from '@/db/client';
 import { documents, documentVersions } from '@/db/schema';
-import type { DocumentType } from '@/db/schema/enums';
+import { type CopyrightItemCode, DOCUMENT_TYPES, type DocumentType } from '@/db/schema/enums';
+import { createCopyrightItemRegistry } from '@/server/domain/copyright';
+import type {
+  ApprovedDocument,
+  DocumentApprovalService,
+  DocumentCheckService,
+} from '@/server/domain/document';
+import { createCopyrightCheckHandler } from '@/server/jobs/handlers/copyright-check';
 import { createJobRow, finishJobRow, markJobRunning } from '@/server/jobs/queue';
+import type { JobData } from '@/server/jobs/registry';
+
+import type { FakeClock } from './fake-clock';
+import {
+  fakeCopyrightEngine,
+  fakeCopyrightItems,
+  type FakeCopyrightItemOptions,
+  fakeFinding,
+} from './fake-copyright';
+import { createMemoryLogger } from './memory-logger';
 
 const db = () => getDb();
 
@@ -122,4 +141,109 @@ export async function forceStale(projectId: string, type: DocumentType, source: 
     .update(documents)
     .set({ status: 'stale', staleReason: 'upstream_changed', staleSourceDocumentType: source })
     .where(eq(documents.id, doc.id));
+}
+
+export type FakeCheckOverrides = Partial<Record<CopyrightItemCode, FakeCopyrightItemOptions>>;
+
+// J5를 핸들러로 직접 실행한다(BullMQ 없이 jobs.id만 넘김). 항목은 fake 6종이다.
+export async function runDocumentCheck(
+  jobId: string,
+  clock: FakeClock,
+  overrides: FakeCheckOverrides = {},
+) {
+  const engine = fakeCopyrightEngine();
+  const handler = createCopyrightCheckHandler({
+    db: db(),
+    clock,
+    publish: () => Promise.resolve(),
+    registry: createCopyrightItemRegistry(fakeCopyrightItems(overrides)),
+    engineBase: {
+      appVersion: engine.appVersion,
+      webSearch: engine.webSearch,
+      embedding: engine.embedding,
+      lexiconVersion: engine.lexiconVersion,
+      normalizerVersion: engine.normalizerVersion,
+    },
+  });
+  const job = {
+    name: 'copyright_check',
+    data: { jobId },
+    attemptsMade: 0,
+  } as unknown as Job<JobData>;
+  await handler({ job, logger: createMemoryLogger().logger });
+}
+
+// seedApprovedDocs 기본 본문. ②는 고유명사 표, ③은 주연·조연 H3가 있어 설정 사전 항목이 생긴다(FR-160).
+export const SEED_DOC_CONTENT: Record<DocumentType, string> = {
+  project_brief: '# 작품 기획서\n\n## 로그라인\n몰락한 검객이 다시 강호에 선다.',
+  worldbuilding: [
+    '# 세계관 설정',
+    '',
+    '## 고유명사 사전',
+    '| 용어 | 분류 | 설명 | 별칭 |',
+    '|---|---|---|---|',
+    '| 천마신교 | 조직 | 서역의 거대 교단 | 마교 |',
+    '| 무림맹 | 조직 | 정파 연합 | |',
+    '| 낙양 | 지명 | 중원의 고도 | |',
+  ].join('\n'),
+  characters: [
+    '# 인물 설정',
+    '',
+    '## 주연',
+    '### 이서준',
+    '- **역할**: 주인공',
+    '- **성격**: 과묵하고 집요함',
+    '',
+    '## 조연',
+    '### 한설',
+    '- **역할**: 동료',
+    '- **성격**: 쾌활함',
+  ].join('\n'),
+  arc_structure: '# 아크 구조\n\n## 1부\n복수의 시작',
+  episode_outline: '# 회차 개요\n\n## 1화\n낙양에 도착한다.',
+  style_guide: '# 문체 가이드\n\n## 시점\n3인칭 제한 시점',
+};
+
+export interface SeedApprovedDocsOptions {
+  ownerId: string;
+  clock: FakeClock;
+  checkService: DocumentCheckService;
+  approvalService: DocumentApprovalService;
+  upTo?: DocumentType;
+  verdict?: 'pass' | 'warn';
+  contents?: Partial<Record<DocumentType, string>>;
+}
+
+// 14 2.5: ①부터 upTo까지 버전 추가 → D-08 제출 → J5(fake) → D-10 승인. 마지막 문서의 승인 응답을 돌려준다.
+export async function seedApprovedDocs(
+  projectId: string,
+  {
+    ownerId,
+    clock,
+    checkService,
+    approvalService,
+    upTo = 'style_guide',
+    verdict = 'pass',
+    contents = {},
+  }: SeedApprovedDocsOptions,
+): Promise<ApprovedDocument> {
+  const types = DOCUMENT_TYPES.slice(0, DOCUMENT_TYPES.indexOf(upTo) + 1);
+  const overrides: FakeCheckOverrides =
+    verdict === 'warn' ? { text_similarity: { findings: [fakeFinding('warn')] } } : {};
+  let last: ApprovedDocument | undefined;
+  for (const type of types) {
+    await addVersion(ownerId, projectId, type, contents[type] ?? SEED_DOC_CONTENT[type], {
+      now: new Date(clock.now()),
+    });
+    await clock.advance(1_000);
+    const { jobId } = await checkService.submit(ownerId, projectId, type);
+    await clock.advance(1_000);
+    await runDocumentCheck(jobId, clock, overrides);
+    await clock.advance(1_000);
+    last = await approvalService.approve(ownerId, projectId, type, {
+      ...(verdict === 'warn' ? { reason: '일반 명사 조합이라 고유성이 낮음을 확인함' } : {}),
+    });
+  }
+  if (last === undefined) throw new Error('seedApprovedDocs: 승인할 문서가 없음');
+  return last;
 }

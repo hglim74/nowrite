@@ -926,6 +926,8 @@ describe('TD-11 approve(02 2.3·3.2, D-37, D-40)', () => {
           { type: 'create_approval', decision: 'approve', reason: null, copyrightReportId: 'cr_1' },
           { type: 'set_approved_version', versionId: 'v_current', contentHash: 'hash_current' },
           { type: 'clear_stale' },
+          { type: 'replace_dictionary' },
+          { type: 'enqueue_index_jobs', versionId: 'v_current' },
         ],
       },
     });
@@ -987,8 +989,32 @@ describe('TD-11 approve(02 2.3·3.2, D-37, D-40)', () => {
       { latestReport: warnReport },
     );
     const missing = approveWith({ type: 'approve' }, { latestReport: warnReport });
-    expect(errorOf(padded)).toEqual({ code: 'WARN_REASON_REQUIRED' });
-    expect(errorOf(missing)).toEqual({ code: 'WARN_REASON_REQUIRED' });
+    expect(errorOf(padded)).toEqual({
+      code: 'WARN_REASON_REQUIRED',
+      details: { minLength: 10, actualLength: 9 },
+    });
+    expect(errorOf(missing)).toEqual({
+      code: 'WARN_REASON_REQUIRED',
+      details: { minLength: 10, actualLength: 0 },
+    });
+  });
+
+  it('TD-11 D-109 VERSION_CONFLICT reportId가 현재 버전 최신 보고서와 다르면 G-REPORT보다 먼저 거절한다', () => {
+    const stale = approveWith(
+      { type: 'approve', reportId: 'cr_old' },
+      { latestReport: { id: 'cr_2', verdict: 'block' } },
+    );
+    const same = approveWith({ type: 'approve', reportId: 'cr_1' }, { latestReport: passReport });
+    const missing = approveWith({ type: 'approve', reportId: 'cr_1' }, { latestReport: null });
+    expect(errorOf(stale)).toEqual({
+      code: 'VERSION_CONFLICT',
+      details: { field: 'reportId', current: 'cr_2' },
+    });
+    expect(same.ok).toBe(true);
+    expect(errorOf(missing)).toEqual({
+      code: 'VERSION_CONFLICT',
+      details: { field: 'reportId', current: null },
+    });
   });
 
   it.each([
@@ -1034,7 +1060,18 @@ describe('TD-11 approve(02 2.3·3.2, D-37, D-40)', () => {
         basis: { project_brief: 'v_project_brief', worldbuilding: 'v_worldbuilding_old' },
       }),
     );
-    expect(errorOf(result)).toEqual({ code: 'DOCUMENT_BASIS_OUTDATED' });
+    expect(errorOf(result)).toEqual({
+      code: 'DOCUMENT_BASIS_OUTDATED',
+      details: {
+        outdated: [
+          {
+            type: 'worldbuilding',
+            basisVersionId: 'v_worldbuilding_old',
+            currentApprovedVersionId: 'v_worldbuilding',
+          },
+        ],
+      },
+    });
   });
 
   it('TD-11 DOCUMENT_BASIS_OUTDATED ①은 설정 리비전이 basis와 다르면 거절한다', () => {
@@ -1043,7 +1080,12 @@ describe('TD-11 approve(02 2.3·3.2, D-37, D-40)', () => {
       { projectSettingsRev: 4 },
       reviewing({ type: 'project_brief', basis: { project_settings_rev: 3 } }),
     );
-    expect(errorOf(result)).toEqual({ code: 'DOCUMENT_BASIS_OUTDATED' });
+    expect(errorOf(result)).toEqual({
+      code: 'DOCUMENT_BASIS_OUTDATED',
+      details: {
+        outdated: [{ type: 'project_brief', basisSettingsRev: 3, currentSettingsRev: 4 }],
+      },
+    });
   });
 
   it('TD-11 가드가 여러 개 실패하면 표 순서(G-NO-EPISODE-JOB → G-REPORT → G-REASON → G-DEPS → G-BASIS)의 첫 코드를 낸다', () => {
@@ -1119,7 +1161,42 @@ describe('TD-11 approve(02 2.3·3.2, D-37, D-40)', () => {
       }),
     );
     expect(result.ok && result.value.next).toBe('approved');
-    expect(effectTypes(result)).toEqual(['create_approval', 'set_approved_version', 'clear_stale']);
+    expect(effectTypes(result)).toEqual([
+      'create_approval',
+      'set_approved_version',
+      'clear_stale',
+      'replace_dictionary',
+    ]);
+  });
+
+  it('TD-11 FR-160 ②③ 승인은 내용이 같아도 설정 사전 교체 효과를 낸다, 그 밖의 문서는 내지 않는다', () => {
+    const same = { approvedVersionId: 'v_old', approvedContentHash: 'hash_current' };
+    expect(effectTypes(approveWith({ type: 'approve' }, {}, reviewing(same)))).toContain(
+      'replace_dictionary',
+    );
+    const brief = approveWith(
+      { type: 'approve' },
+      { projectSettingsRev: 3 },
+      reviewing({ ...same, type: 'project_brief', basis: { project_settings_rev: 3 } }),
+    );
+    expect(brief.ok && brief.value.next).toBe('approved');
+    expect(effectTypes(brief)).not.toContain('replace_dictionary');
+  });
+
+  it('TD-11 J10·J11 등록은 승인 내용 해시가 바뀔 때(첫 승인 포함)만 낸다', () => {
+    const first = approveWith({ type: 'approve' }, {}, reviewing({ approvedContentHash: null }));
+    expect(first.ok && first.value.effects).toContainEqual({
+      type: 'enqueue_index_jobs',
+      versionId: 'v_current',
+    });
+    const changed = approveWith({ type: 'approve' }, {}, reviewing({ approvedContentHash: 'old' }));
+    expect(effectTypes(changed)).toContain('enqueue_index_jobs');
+    const same = approveWith(
+      { type: 'approve' },
+      {},
+      reviewing({ approvedVersionId: 'v_old', approvedContentHash: 'hash_current' }),
+    );
+    expect(effectTypes(same)).not.toContain('enqueue_index_jobs');
   });
 });
 

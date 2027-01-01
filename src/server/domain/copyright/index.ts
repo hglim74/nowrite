@@ -24,6 +24,7 @@ export {
   findBlockedContentHashes,
   findChainHead,
   findCopyrightReport,
+  findLatestReportForVersion,
   insertCopyrightReport,
   type CopyrightFindingRow,
   type CopyrightReportRow,
