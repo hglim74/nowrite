@@ -15,7 +15,9 @@ import {
   type CopyrightItemRegistry,
   createCopyrightItemRegistry,
   createFakeCopyrightItems,
+  createInputFilterItem,
   createTextSimilarityItem,
+  getLexiconIndex,
   type ItemOutcome,
   NORMALIZER_VERSION,
   type ReportDraft,
@@ -206,17 +208,20 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
     );
 }
 
-// 운영 기본값. 구현된 항목(text_similarity, T-305)만 운영 구현이고 나머지는 임시 항목(FakeCopyrightItem)이다(D-187, T-307이 교체).
+// 운영 기본값. 구현된 항목(input_filter T-301, text_similarity T-305)만 운영 구현이고 나머지는 임시 항목(FakeCopyrightItem)이다(D-187, T-307이 교체).
 export const defaultEngineBase = (): EngineBase => ({
   appVersion: APP_VERSION,
   webSearch: { provider: env.WEB_SEARCH_PROVIDER, toolVersion: 'web_search_20260209' },
   embedding: { provider: env.EMBEDDING_PROVIDER, model: env.EMBEDDING_MODEL },
-  lexiconVersion: 'none',
+  lexiconVersion: getLexiconIndex().version,
   normalizerVersion: NORMALIZER_VERSION,
 });
 
 export const createDefaultCopyrightItems = (db: Db, clock: Clock) => [
-  ...createFakeCopyrightItems().filter((item) => item.itemCode !== 'text_similarity'),
+  ...createFakeCopyrightItems().filter(
+    (item) => item.itemCode !== 'input_filter' && item.itemCode !== 'text_similarity',
+  ),
+  createInputFilterItem(),
   createTextSimilarityItem({ db, clock, logger }),
 ];
 

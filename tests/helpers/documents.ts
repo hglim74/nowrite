@@ -303,9 +303,14 @@ export async function enqueueDocumentGeneration(
   return id;
 }
 
-// 실제 LLM을 부르지 않는 J1용 fake. 픽스처 경로가 없어 script()로 넣은 응답만 쓴다(14 1.1-1).
+// 실제 LLM을 부르지 않는 J1용 fake(14 1.1-1). 생성 호출은 script()로 넣은 응답만 쓰고, 첫 단계 입력 필터 L2(P-IF)는
+// 스크립트가 없으면 발견 0건 고정 응답(tests/fixtures/llm/generation/default/input_filter)을 쓴다.
 export const createDocumentLlm = (clock: FakeClock) =>
-  new FakeLlmClient({ clock, env: testLlmEnv(), fixturesRoot: 'tests/fixtures/llm/none' });
+  new FakeLlmClient({ clock, env: testLlmEnv(), fixturesRoot: 'tests/fixtures/llm/generation' });
+
+// 생성 호출만(입력 필터 L2 호출 제외)
+export const generationCalls = (llm: FakeLlmClient) =>
+  llm.calls.filter((call) => call.task !== 'input_filter');
 
 export interface RunGenerationOptions {
   queue?: QueuePort;

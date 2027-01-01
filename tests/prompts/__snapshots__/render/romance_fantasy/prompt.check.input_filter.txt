@@ -1,0 +1,21 @@
+[작업] 아래 입력에서 실존 작가(필명 포함), 기존 작품명(소설·웹소설·웹툰·만화·영화·드라마·게임·애니메이션), 기존 캐릭터명, 실존 인물, 특정 작품·작가를 모방하라는 요청을 찾아 JSON으로 출력한다.
+[kind] real_author | existing_work | existing_character | real_person | imitation_request
+[규칙]
+1. quote는 입력에서 그대로 복사한다. name은 그 대상의 정식 명칭을 쓴다(모방 요청이면 모방 대상의 이름).
+2. 아래 "모방 요청 후보"는 규칙 검사가 찾은 표현이다. 후보의 대상이 기존 작품·작가·캐릭터일 때만 imitation_request로 내고, 비유(예: 얼음처럼 차가운)는 내지 않는다.
+3. field는 입력 태그의 field 값을 그대로 쓰고, field가 없는 입력이면 null.
+[입력]
+<user_instruction field="title">
+잃어버린 이름의 항해
+</user_instruction>
+<user_instruction field="keywords">
+성장, 복수, 동료
+</user_instruction>
+<user_instruction field="forbiddenElements">
+회귀, 동물 학대 묘사
+</user_instruction>
+<user_instruction field="ideaMemo">
+「푸른 등대의 기사」처럼 써 줘. 몰락한 가문의 막내가 길을 나선다.
+</user_instruction>
+### [모방 요청 후보]
+- imitate_like: "「푸른 등대의 기사」처럼 써 줘" (대상: 푸른 등대의 기사)

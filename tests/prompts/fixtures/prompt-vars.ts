@@ -52,6 +52,25 @@ const PROMPT_VARS: Readonly<Record<string, (genre: GenreTemplate) => unknown>> =
       '### 40화: 닫힌 항구\n- **핵심 사건**: 주인공이 항구 봉쇄를 뚫고 배에 오른다.\n- **등장인물**: 유안, 세라\n- **절단 신공**: 배 밑창에서 낯선 문장이 발견된다.\n- **회수할 떡밥**: 없음\n- **심을 떡밥**: 없음',
   }),
   'document.style_guide': documentVars(null),
+  // P-IF(10 5.3): 프로젝트 입력 4필드 + 모방 요청 후보 1개. 장르와 무관하다. 작품명은 가상의 이름이다(14 3.2).
+  'check.input_filter': () => ({
+    inputs: [
+      { field: 'title', text: '잃어버린 이름의 항해' },
+      { field: 'keywords', text: '성장, 복수, 동료' },
+      { field: 'forbiddenElements', text: '회귀, 동물 학대 묘사' },
+      {
+        field: 'ideaMemo',
+        text: '「푸른 등대의 기사」처럼 써 줘. 몰락한 가문의 막내가 길을 나선다.',
+      },
+    ],
+    hints: [
+      {
+        patternId: 'imitate_like',
+        quote: '「푸른 등대의 기사」처럼 써 줘',
+        target: '푸른 등대의 기사',
+      },
+    ],
+  }),
 };
 
 export function promptVarsFor(code: string, genre: GenreTemplate): unknown {

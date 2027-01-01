@@ -1,16 +1,17 @@
 import 'server-only';
 
 // 프롬프트 버전과 레지스트리(10 1.1·1.2, 09 9.4). 템플릿·공통 블록·출력 스키마를 바꾸는 커밋은 PROMPT_VERSION을 올린다(10 10.1).
+import { INPUT_FILTER_PROMPT } from './check/input-filter';
 import { DOCUMENT_PROMPTS, OUTLINE_PROMPT } from './document/templates';
 import { PromptTemplateError } from './render';
 import type { PromptTemplate } from './types';
 
 // 'YYYYMMDD.n'. 같은 날 두 번째 변경이면 n을 올린다(D-589).
-export const PROMPT_VERSION = '20270101.4';
+export const PROMPT_VERSION = '20270102.1';
 
 // 코드 이름 → 템플릿. 작업별 템플릿은 그 작업을 맡은 작업이 등록한다(D-586).
 export const PROMPT_REGISTRY: ReadonlyMap<string, PromptTemplate> = new Map<string, PromptTemplate>(
-  [...DOCUMENT_PROMPTS, OUTLINE_PROMPT].map((template) => [
+  [...DOCUMENT_PROMPTS, OUTLINE_PROMPT, INPUT_FILTER_PROMPT].map((template) => [
     template.code,
     template as PromptTemplate,
   ]),
@@ -35,6 +36,12 @@ export {
   wrapUserInstruction,
 } from './render';
 export type { PromptOutputKind, PromptTemplate } from './types';
+export {
+  INPUT_FILTER_FIELDS,
+  INPUT_FILTER_PROMPT,
+  InputFilterPromptVars,
+  renderInputFilterInstruction,
+} from './check/input-filter';
 export {
   DOCUMENT_LABELS,
   DOCUMENT_MAX_CHARS,
