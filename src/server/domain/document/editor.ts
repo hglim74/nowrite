@@ -56,7 +56,8 @@ export interface EditorProject {
   archived: boolean;
 }
 
-async function loadReportSummary(
+// 회차 에디터(E-02)도 같은 요약을 쓴다.
+export async function loadReportSummary(
   db: DbOrTx,
   ownerId: string,
   reportId: string,

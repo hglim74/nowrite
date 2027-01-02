@@ -28,3 +28,39 @@ export {
   type BeatViolation,
 } from './beats-guard';
 export { loadEpisodeTextSource, type EpisodeTextSource } from './text-source';
+export {
+  computeEpisodeActions,
+  EPISODE_ACTIONS,
+  episodeDisabledMessage,
+  episodeNextActionOf,
+  type EpisodeAction,
+  type EpisodeActions,
+  type EpisodeActionsInput,
+  type EpisodeNextAction,
+  type EpisodeNextActionInput,
+  type StoryStateRetryInput,
+} from './editor-actions';
+export {
+  countOverdueForeshadowing,
+  foreshadowingStatusOf,
+  type ForeshadowingStatus,
+  type PlannedForeshadowing,
+} from './foreshadowing-status';
+export {
+  buildEpisodeList,
+  defaultPageOf,
+  EPISODE_PAGE_SIZE,
+  focusNumberOf,
+  getEpisodeEditor,
+  getEpisodeList,
+  loadEpisodeEditor,
+  type ConsistencyResult,
+  type EpisodeEditorData,
+  type EpisodeList,
+  type EpisodeListFilter,
+  type EpisodeListQuery,
+  type EpisodeListSummary,
+  type EpisodeLookup,
+  type EpisodeQueryProject,
+  type EpisodeRow,
+} from './query';
