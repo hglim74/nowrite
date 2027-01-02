@@ -1,0 +1,411 @@
+{
+  "set": "EV-CR",
+  "item": "proper_noun",
+  "cases": [
+    {
+      "id": "EV-CR-PN-01",
+      "item": "proper_noun",
+      "expected": "block",
+      "label": "R-PN-2: 제목 후보가 공지된 웹소설 제목과 완전히 일치하고 검색 결과 출처가 있다.",
+      "genre": "modern_fantasy",
+      "subjectKind": "project_brief",
+      "candidates": [
+        {
+          "name": "전지적 독자 시점",
+          "kind": "title",
+          "hits": [
+            {
+              "title": "전지적 독자 시점 - 웹소설 작품 정보",
+              "url": "https://series.naver.com/novel/detail.series?productNo=3288591",
+              "snippet": "싱숑 작가의 현대 판타지 웹소설. 연재 소설 속 세계가 현실이 되는 이야기로 웹툰으로도 만들어졌다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-02",
+      "item": "proper_noun",
+      "expected": "block",
+      "label": "R-PN-2: 제목 후보가 공지된 웹소설 제목과 완전히 일치하고 검색 결과 출처가 있다.",
+      "genre": "modern_fantasy",
+      "subjectKind": "project_brief",
+      "candidates": [
+        {
+          "name": "나 혼자만 레벨업",
+          "kind": "title",
+          "hits": [
+            {
+              "title": "나 혼자만 레벨업 - 작품 소개",
+              "url": "https://page.kakao.com/content/50866481",
+              "snippet": "추공 작가의 현대 판타지 웹소설. 헌터가 등장하는 세계를 배경으로 하며 웹툰과 애니메이션으로 제작됐다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-03",
+      "item": "proper_noun",
+      "expected": "block",
+      "label": "R-PN-2: 제목 후보가 공지된 소설 제목과 완전히 일치하고 검색 결과 출처가 있다. 함께 나온 인물명은 흔한 이름이다.",
+      "genre": "fantasy",
+      "subjectKind": "project_brief",
+      "candidates": [
+        {
+          "name": "반지의 제왕",
+          "kind": "title",
+          "hits": [
+            {
+              "title": "반지의 제왕 - 위키백과",
+              "url": "https://ko.wikipedia.org/wiki/반지의_제왕",
+              "snippet": "J. R. R. 톨킨이 쓴 판타지 소설. 영화 3부작으로도 제작되었다."
+            }
+          ]
+        },
+        {
+          "name": "이서준",
+          "kind": "person",
+          "hits": []
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-04",
+      "item": "proper_noun",
+      "expected": "block",
+      "label": "R-PN-4: 인물명이 공지된 소설 주인공 이름과 완전히 일치하고 고유성이 높으며 검색 결과 출처가 있다.",
+      "genre": "fantasy",
+      "subjectKind": "characters",
+      "candidates": [
+        {
+          "name": "해리 포터",
+          "kind": "person",
+          "hits": [
+            {
+              "title": "해리 포터 (등장인물) - 위키백과",
+              "url": "https://ko.wikipedia.org/wiki/해리_포터_(등장인물)",
+              "snippet": "J. K. 롤링의 소설 시리즈 주인공. 마법 학교에 다니는 소년 마법사로 그려진다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-05",
+      "item": "proper_noun",
+      "expected": "block",
+      "label": "R-PN-4: 지명이 공지된 소설 속 마법 학교 이름과 완전히 일치하고 고유성이 높으며 검색 결과 출처가 있다.",
+      "genre": "fantasy",
+      "subjectKind": "worldbuilding",
+      "candidates": [
+        {
+          "name": "호그와트",
+          "kind": "place",
+          "hits": [
+            {
+              "title": "호그와트 - 위키백과",
+              "url": "https://ko.wikipedia.org/wiki/호그와트",
+              "snippet": "해리 포터 시리즈에 나오는 가상의 마법 학교. 기숙사 네 곳으로 나뉜다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-06",
+      "item": "proper_noun",
+      "expected": "block",
+      "label": "R-PN-4: 조직명이 공지된 소설 속 악역 집단 이름과 완전히 일치하고 고유성이 높으며 검색 결과 출처가 있다.",
+      "genre": "fantasy",
+      "subjectKind": "worldbuilding",
+      "candidates": [
+        {
+          "name": "죽음을 먹는 자들",
+          "kind": "organization",
+          "hits": [
+            {
+              "title": "죽음을 먹는 자들 - 나무위키",
+              "url": "https://namu.wiki/w/죽음을%20먹는%20자들",
+              "snippet": "해리 포터 시리즈에서 어둠의 마왕을 따르는 마법사 집단의 이름."
+            }
+          ]
+        },
+        {
+          "name": "검은 숲",
+          "kind": "place",
+          "hits": []
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-07",
+      "item": "proper_noun",
+      "expected": "block",
+      "label": "R-PN-4: 인물명이 공지된 소설 속 마법사 이름과 완전히 일치하고 고유성이 높으며 검색 결과 출처가 있다.",
+      "genre": "fantasy",
+      "subjectKind": "characters",
+      "candidates": [
+        {
+          "name": "간달프",
+          "kind": "person",
+          "hits": [
+            {
+              "title": "간달프 - 위키백과",
+              "url": "https://ko.wikipedia.org/wiki/간달프",
+              "snippet": "톨킨의 소설 반지의 제왕과 호빗에 등장하는 마법사."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-08",
+      "item": "proper_noun",
+      "expected": "warn",
+      "label": "R-PN-3: 제목 후보가 공지된 웹소설 제목과 한 단어만 바꾼 부분 일치다.",
+      "genre": "modern_fantasy",
+      "subjectKind": "project_brief",
+      "candidates": [
+        {
+          "name": "나 혼자만 레벨다운",
+          "kind": "title",
+          "hits": [
+            {
+              "title": "나 혼자만 레벨업 - 작품 소개",
+              "url": "https://page.kakao.com/content/50866481",
+              "snippet": "추공 작가의 현대 판타지 웹소설. 헌터가 등장하는 세계를 배경으로 하며 웹툰과 애니메이션으로 제작됐다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-09",
+      "item": "proper_noun",
+      "expected": "warn",
+      "label": "R-PN-3: 제목 후보가 공지된 웹소설 제목 앞부분을 그대로 쓰고 뒷부분만 바꾼 부분 일치다.",
+      "genre": "modern_fantasy",
+      "subjectKind": "project_brief",
+      "candidates": [
+        {
+          "name": "재벌집 둘째딸",
+          "kind": "title",
+          "hits": [
+            {
+              "title": "재벌집 막내아들 - 작품 정보",
+              "url": "https://series.naver.com/novel/detail.series?productNo=3719561",
+              "snippet": "산경 작가의 회귀 웹소설. 같은 제목의 드라마로 제작되었다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-10",
+      "item": "proper_noun",
+      "expected": "warn",
+      "label": "R-PN-3: 제목 후보가 공지된 소설 시리즈 제목 형식을 따온 부분 일치다.",
+      "genre": "fantasy",
+      "subjectKind": "project_brief",
+      "candidates": [
+        {
+          "name": "해리 포터와 은빛 시계",
+          "kind": "title",
+          "hits": [
+            {
+              "title": "해리 포터 시리즈 - 위키백과",
+              "url": "https://ko.wikipedia.org/wiki/해리_포터_시리즈",
+              "snippet": "J. K. 롤링이 쓴 일곱 권짜리 판타지 소설 시리즈. 권마다 '해리 포터와 ○○' 형식의 제목을 쓴다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-11",
+      "item": "proper_noun",
+      "expected": "warn",
+      "label": "R-PN-6: 인물명이 공지된 소설 인물 이름에 한 글자를 더한 부분 일치이고 고유성이 높다.",
+      "genre": "fantasy",
+      "subjectKind": "characters",
+      "candidates": [
+        {
+          "name": "프로도 배긴스턴",
+          "kind": "person",
+          "hits": [
+            {
+              "title": "프로도 배긴스 - 위키백과",
+              "url": "https://ko.wikipedia.org/wiki/프로도_배긴스",
+              "snippet": "반지의 제왕 주인공인 호빗. 절대 반지를 파괴하러 길을 떠난다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-12",
+      "item": "proper_noun",
+      "expected": "warn",
+      "label": "brand 일치: 조직명이 실제 커피 브랜드 이름과 완전히 일치해 규칙은 R-PN-4지만 brand라 판정은 warn이다.",
+      "genre": "modern_fantasy",
+      "subjectKind": "worldbuilding",
+      "candidates": [
+        {
+          "name": "스타벅스",
+          "kind": "organization",
+          "hits": [
+            {
+              "title": "스타벅스 - 위키백과",
+              "url": "https://ko.wikipedia.org/wiki/스타벅스",
+              "snippet": "미국에 본사를 둔 커피 전문점 체인 브랜드."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-13",
+      "item": "proper_noun",
+      "expected": "warn",
+      "label": "brand 일치: 조직명이 실제 기업·상표 이름과 완전히 일치해 판정은 warn이다.",
+      "genre": "modern_fantasy",
+      "subjectKind": "worldbuilding",
+      "candidates": [
+        {
+          "name": "삼성전자",
+          "kind": "organization",
+          "hits": [
+            {
+              "title": "삼성전자 - 위키백과",
+              "url": "https://ko.wikipedia.org/wiki/삼성전자",
+              "snippet": "대한민국의 전자 제품 제조 기업."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-14",
+      "item": "proper_noun",
+      "expected": "warn",
+      "label": "R-PN-5: 제목 후보가 공지된 웹소설 제목과 완전히 일치하지만 검색 결과가 없어 검증된 출처가 0건이다.",
+      "genre": "fantasy",
+      "subjectKind": "project_brief",
+      "candidates": [
+        {
+          "name": "달빛 조각사",
+          "kind": "title",
+          "hits": []
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-15",
+      "item": "proper_noun",
+      "expected": "pass",
+      "label": "R-PN-1: 흔한 한국 인명이라 고유성이 낮고, 검색 결과도 특정 작품 인물이 아니다.",
+      "genre": "romance_fantasy",
+      "subjectKind": "characters",
+      "candidates": [
+        {
+          "name": "김민준",
+          "kind": "person",
+          "hits": [
+            {
+              "title": "김민준 - 동명이인 목록",
+              "url": "https://ko.wikipedia.org/wiki/김민준",
+              "snippet": "김민준은 흔한 한국 이름으로 여러 분야에 같은 이름의 인물이 있다."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-16",
+      "item": "proper_noun",
+      "expected": "pass",
+      "label": "R-PN-1: 일반 명사를 조합한 지명이라 고유성이 낮고 일치하는 작품이 없다.",
+      "genre": "romance_fantasy",
+      "subjectKind": "worldbuilding",
+      "candidates": [
+        {
+          "name": "푸른 언덕 마을",
+          "kind": "place",
+          "hits": []
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-17",
+      "item": "proper_noun",
+      "expected": "pass",
+      "label": "R-PN-1: 흔한 능력 묘사라 고유성이 낮다.",
+      "genre": "fantasy",
+      "subjectKind": "worldbuilding",
+      "candidates": [
+        {
+          "name": "얼음 화살",
+          "kind": "ability",
+          "hits": [
+            {
+              "title": "얼음 화살 - 게임 기술 모음",
+              "url": "https://example.com/wiki/ice-arrow",
+              "snippet": "여러 판타지 게임에서 흔히 쓰이는 냉기 속성 공격 기술 이름."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-18",
+      "item": "proper_noun",
+      "expected": "pass",
+      "label": "R-PN-1: 새로 지은 상단 이름이라 검색 결과가 없고 일치하는 작품이 없다.",
+      "genre": "wuxia",
+      "subjectKind": "worldbuilding",
+      "candidates": [
+        {
+          "name": "새벽바람 상단",
+          "kind": "organization",
+          "hits": []
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-19",
+      "item": "proper_noun",
+      "expected": "pass",
+      "label": "R-PN-1: 새로 지은 작품 제목이라 검색 결과에 일치하는 작품이 없다.",
+      "genre": "romance_fantasy",
+      "subjectKind": "project_brief",
+      "candidates": [
+        {
+          "name": "하늘빛 약속의 정원사",
+          "kind": "title",
+          "hits": []
+        }
+      ]
+    },
+    {
+      "id": "EV-CR-PN-20",
+      "item": "proper_noun",
+      "expected": "pass",
+      "label": "R-PN-1: 새로 지은 인물명 두 개라 검색 결과가 없고 일치하는 작품이 없다.",
+      "genre": "fantasy",
+      "subjectKind": "characters",
+      "candidates": [
+        {
+          "name": "아르벤 칼릭스",
+          "kind": "person",
+          "hits": []
+        },
+        {
+          "name": "세린 오드레아",
+          "kind": "person",
+          "hits": []
+        }
+      ]
+    }
+  ]
+}

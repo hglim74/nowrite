@@ -33,4 +33,7 @@ CI의 fake로는 확인할 수 없는 실제 모델의 저작권 판정 품질�
 - decisions.md D-182
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-02 시작(Step 37, D-747) / PR #번호 / 머지 커밋 해시
+- 2027-01-02 EV-CR 80건 픽스처(`tests/llm-eval/ev-cr/`), 실행기·채점·리포트(`tests/llm-eval/lib/`), `pnpm test:llm-eval`(추정 비용 출력·`--yes` 확인) 추가. 픽스처 스키마·분포·채점·리포트·fake 실행기 배선 단위 테스트 통과.
+- 2027-01-02 막힘: `.env`의 `ANTHROPIC_API_KEY`가 비어 있어 실제 API 1회 실행과 `reports/llm-eval/<date>.md` 커밋을 못 했다(D-683, 미결 사항 X-03 실제 모델 ID 확인 포함, 판정 규칙 L-4~L-7 실측). 하네스만 머지하고 `open/`으로 되돌린다. 키가 생기면 `pnpm test:llm-eval --yes` → `tests/llm-eval/results/<PROMPT_VERSION>.json`·`reports/llm-eval/<date>.md` 커밋 후 닫는다.
+- M3 종료 조건 점검(15 3.3): T-301~T-309 `close/` 충족, T-310 `open/`(위 막힘). CF-* 전부·R-EX-CR-1~9(DoD-07) 통과(T-307, D-744). EV-CR 합격 미충족 → M3은 EV-CR 실제 실행 후 완료.
