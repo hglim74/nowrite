@@ -35,6 +35,19 @@ export {
   type StoredReport,
 } from './report-repository';
 export {
+  getCopyrightReportDetail,
+  listCopyrightReportRows,
+  listCopyrightReports,
+  loadCopyrightReportDetail,
+  type CopyrightFindingView,
+  type CopyrightReportDetail,
+  type CopyrightReportList,
+  type CopyrightReportListItem,
+  type CopyrightReportView,
+  type ReportApproval,
+  type ReportTargetRef,
+} from './report-query';
+export {
   failureCauseOf,
   runCopyrightItems,
   type CheckStage,

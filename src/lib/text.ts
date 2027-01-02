@@ -28,3 +28,16 @@ export const countCodePoints = (value: string): number => {
   }
   return count;
 };
+
+// 서버 코드포인트 오프셋 → UTF-16 코드 유닛 위치(11 8.2, CodeMirror 좌표). 텍스트 길이를 넘으면 끝으로 자른다.
+export const codePointToUtf16 = (text: string, cp: number): number => {
+  let units = 0;
+  let points = 0;
+  while (points < cp && units < text.length) {
+    const unit = text.charCodeAt(units);
+    const next = units + 1 < text.length ? text.charCodeAt(units + 1) : 0;
+    units += unit >= 0xd800 && unit <= 0xdbff && next >= 0xdc00 && next <= 0xdfff ? 2 : 1;
+    points += 1;
+  }
+  return units;
+};

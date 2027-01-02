@@ -1,12 +1,13 @@
 'use client';
 
-// 문서 에디터 오른쪽 패널(11 5.4 `RightPanelTabs`): `AiRevisePanel`(03 FR-122), `VersionListPanel`(03 FR-126,
-// 05 FR-370·371), `ApprovalHistoryPanel`(03 FR-132). 저작권 탭(`CopyrightPanel`, 06 FR-472)은 T-308이 붙인다.
+// 문서 에디터 오른쪽 패널(11 5.4 `RightPanelTabs`): `AiRevisePanel`(03 FR-122), `CopyrightPanel`(공용, 06 FR-472),
+// `VersionListPanel`(03 FR-126, 05 FR-370·371), `ApprovalHistoryPanel`(03 FR-132).
 // 비교·"변경 보기"는 `?compare=<left>,<right>` diff 진입점(05 FR-373, `VersionDiff`)으로 이동한다.
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { type RefObject, useState } from 'react';
 
+import { CopyrightPanel, type CopyrightPanelProps } from '@/components/copyright/copyright-panel';
 import { InputFilterHint } from '@/components/copyright/input-filter-hint';
 import { textareaClass } from '@/components/document/document-dialogs';
 import { VerdictBadge } from '@/components/document/status-badge';
@@ -14,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { useDocumentApprovals, useDocumentVersions } from '@/hooks/use-document-editor';
 import { documentDiffHref, SAME_VERSION_REASON, selectedVersionsPair } from '@/lib/diff-entry';
 import type { ToolbarButtonState } from '@/lib/ui/document-editor';
+import { reportHref } from '@/lib/ui/copyright-panel';
 import {
   APPROVAL_DECISION_LABELS,
   canSendInstruction,
@@ -30,10 +32,11 @@ import {
 } from '@/lib/ui/version-labels';
 import { cn } from '@/lib/utils';
 
-export type SidePanelTab = 'revise' | 'versions' | 'approvals';
+export type SidePanelTab = 'revise' | 'copyright' | 'versions' | 'approvals';
 
 const TAB_LABELS: Record<SidePanelTab, string> = {
   revise: 'AI 수정',
+  copyright: '저작권',
   versions: '버전',
   approvals: '이력',
 };
@@ -55,6 +58,7 @@ interface SidePanelProps {
   revertState: ToolbarButtonState | null;
   revertBusy: boolean;
   onRevert: (versionId: string) => void;
+  copyright: CopyrightPanelProps;
 }
 
 export function DocumentSidePanel(props: Readonly<SidePanelProps>) {
@@ -84,6 +88,7 @@ export function DocumentSidePanel(props: Readonly<SidePanelProps>) {
       </div>
       <div role="tabpanel" id={`doc-panel-${tab}`} aria-labelledby={`doc-panel-tab-${tab}`}>
         {tab === 'revise' ? <RevisePanel {...props} /> : null}
+        {tab === 'copyright' ? <CopyrightPanel {...props.copyright} /> : null}
         {tab === 'versions' ? <VersionPanel {...props} /> : null}
         {tab === 'approvals' ? <ApprovalPanel {...props} /> : null}
       </div>
@@ -334,6 +339,16 @@ function ApprovalPanel({ projectId, docType }: Readonly<SidePanelProps>) {
               <span className="font-medium">{APPROVAL_DECISION_LABELS[item.decision]}</span>
               <span>{item.versionNo === null ? '—' : `v${String(item.versionNo)}`}</span>
               {item.report === null ? null : <VerdictBadge verdict={item.report.verdict} />}
+              {item.report === null ? null : (
+                <Link
+                  href={reportHref(projectId, item.report.id)}
+                  target="_blank"
+                  rel="noopener"
+                  className="text-xs text-blue-700 hover:underline"
+                >
+                  보고서
+                </Link>
+              )}
             </div>
             <p className="whitespace-pre-wrap text-muted-foreground">{item.reason ?? '—'}</p>
           </li>
