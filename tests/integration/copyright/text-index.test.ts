@@ -1,11 +1,12 @@
 // J10 `text_index`(09 1.11, 07 5.21·5.22, 06 FR-440, D-84·D-99, T-305).
-// 문서는 seedApprovedDocs(제출 → J5 fake → 승인)로 만들고, 승인이 등록한 J10 행을 핸들러로 직접 실행한다.
+// 문서는 seedApprovedDocs(제출 → J5 운영 항목 + fake 어댑터 → 승인)로 만들고, 승인이 등록한 J10 행을 핸들러로 직접 실행한다.
 import type { Job } from 'bullmq';
 import { and, asc, eq } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { getDb } from '@/db/client';
-import { jobs, textIndexSources, textShingles } from '@/db/schema';
+import { jobs, textIndexSources, textShingles, users } from '@/db/schema';
 import type { DocumentType } from '@/db/schema/enums';
 import { buildTextShingles, NORMALIZER_VERSION } from '@/server/domain/copyright';
 import {
@@ -97,14 +98,19 @@ const runIndex = (jobId: string) => {
 beforeAll(async () => {
   clock = new FakeClock(Date.UTC(2027, 0, 1, 3, 0));
   owner = await seedOwner();
-  ownerId = owner.user.id;
 });
 
 afterAll(() => {
   owner.auth.dispose();
 });
 
-beforeEach(() => {
+// 테스트마다 새 소유자를 둬 코퍼스(같은 소유자의 text_shingles)가 섞이지 않게 한다. 앞 테스트가 색인한 같은 본문이
+// 다음 테스트의 J5(운영 text_similarity)에서 일치로 잡히기 때문이다.
+beforeEach(async () => {
+  ownerId = uuidv7();
+  await db()
+    .insert(users)
+    .values({ id: ownerId, loginId: `ti-${ownerId}`, passwordHash: 'x' });
   queue = createMemoryQueue();
   const publish = () => Promise.resolve();
   const logger = createMemoryLogger().logger;

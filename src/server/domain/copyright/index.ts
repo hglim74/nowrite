@@ -2,7 +2,6 @@ import 'server-only';
 
 // copyright 도메인 공개 API(01 3.3 no-cross-module-internals). 모듈 밖에서는 이 파일로만 import한다.
 export { CheckIncompleteError } from './errors';
-export { createFakeCopyrightItems, FakeCopyrightItem } from './fake-items';
 export {
   applicabilityOf,
   COPYRIGHT_ITEM_LABELS,
@@ -21,7 +20,12 @@ export {
   type ReportValues,
 } from './report';
 export {
+  AVOID_BLOCK_MAX_FINDINGS,
+  type AvoidBlockFinding,
+  type AvoidBlockSource,
+  findAvoidBlockSource,
   findBlockedContentHashes,
+  findBlockedReportIdForHash,
   findChainHead,
   findCopyrightReport,
   findLatestReportForVersion,

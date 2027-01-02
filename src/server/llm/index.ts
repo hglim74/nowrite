@@ -111,6 +111,7 @@ export {
   renderDocumentInstruction,
   renderOutlineInstruction,
   renderOutlineReviseBlock,
+  renderAvoidBlock,
   renderProjectSettings,
   renderReviseBlock,
   renderTemplate,

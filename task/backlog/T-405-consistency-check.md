@@ -19,6 +19,7 @@ branch: feat/T-405-consistency-check
   - 전이 TE-11·TE-12·TE-13
   - 회차 저작권 검사 결과 반영(FR-235)
   - NFR-106 측정 로그
+  - 회차 차단 회피 경로 테스트 GWT-462-2·EC-EP-10(회차 `blocked`가 TE-12로 처음 생긴다, D-744)
 - 제외:
   - 저작권 검사 항목·게이트는 T-301~T-307
   - 재검사 제출(TE-15)은 T-406
@@ -27,6 +28,7 @@ branch: feat/T-405-consistency-check
 ## 완료 조건
 - [ ] FR-230·233~235 AC 통과
 - [ ] 합류 경합(두 작업 동시 완료) 테스트에서 전이 1회만 실행
+- [ ] GWT-462-2·EC-EP-10 통합 테스트(`copyright/gate.test.ts`) 통과
 - [ ] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세

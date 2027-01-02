@@ -34,6 +34,7 @@ const source = (overrides: Partial<DocumentGenerationSource> = {}): DocumentGene
   dependencies: [],
   current: null,
   approvedCharCount: null,
+  avoidBlock: null,
   ...overrides,
 });
 
@@ -106,6 +107,29 @@ describe('buildDocumentContext(09 7.2.1)', () => {
     expect(texts(parts)[2]).toBe(
       '<user_instruction>\n[추가 지시]\n밝게 ‹‹‹NOTES››› 써 줘\n</user_instruction>',
     );
+  });
+
+  it('10 3.1 FR-462 D-89: avoid 발견 사항이 있으면 messages[0] 마지막 블록이 차단 회피 지시, 없으면 생략', () => {
+    const reportId = V(9);
+    const parts = buildDocumentContext(
+      source({
+        avoidBlock: {
+          reportId,
+          findings: [{ itemCode: 'proper_noun', excerpt: '호그와트', evidence: '근거' }],
+        },
+      }),
+      payload({ instruction: '밝게', avoidReportId: reportId }),
+    );
+    const blocks = texts(parts);
+    expect(blocks).toHaveLength(4);
+    expect(blocks[3]).toMatch(/^### \[차단 회피 지시 · copyright_report:01900009\]/);
+    expect(parts.manifest).toContain('copyright_report:01900009');
+
+    const empty = buildDocumentContext(
+      source({ avoidBlock: { reportId, findings: [] } }),
+      payload({ avoidReportId: reportId }),
+    );
+    expect(texts(empty).some((t) => t.includes('차단 회피 지시'))).toBe(false);
   });
 
   it('10 3.8.1 D-55: revise는 현재 버전 전문 + 이번 지시문만 더한다', () => {

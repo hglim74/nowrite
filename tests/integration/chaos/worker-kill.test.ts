@@ -7,14 +7,26 @@ import { uuidv7 } from 'uuidv7';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { getDb } from '@/db/client';
-import { episodes, episodeVersions, jobs, projects, users } from '@/db/schema';
+import {
+  copyrightFindings,
+  copyrightReports,
+  episodes,
+  episodeVersions,
+  jobs,
+  projects,
+  users,
+} from '@/db/schema';
+import { createDocumentCheckService, loadDocumentSummary } from '@/server/domain/document';
 import { publishEvent, readEvents } from '@/server/infra/events';
 import { createRedis } from '@/server/infra/redis';
 import { createJobRow, dispatchJobs } from '@/server/jobs/queue';
-import { JOB_TIMEOUT_SEC } from '@/server/jobs/queue-config';
+import { JOB_RECOVERIES } from '@/server/jobs/handlers/recoveries';
+import { DOCUMENT_COPYRIGHT_MAX_TIMEOUT_SEC, JOB_TIMEOUT_SEC } from '@/server/jobs/queue-config';
 import { createBullQueuePort, type QueuePort } from '@/server/jobs/queue-port';
 import { type ReconcileResult, type Reconciler, startReconciler } from '@/server/jobs/reconciler';
 
+import { addVersion, docRow } from '../../helpers/documents';
+import { createMemoryQueue, createTestProjectService, seedProject } from '../../helpers/factories';
 import { FakeClock } from '../../helpers/fake-clock';
 import { createMemoryLogger } from '../../helpers/memory-logger';
 import { createTestRedis, testRedisPrefix } from '../../helpers/redis';
@@ -45,6 +57,32 @@ const jobRow = async (id: string) => {
   if (row === undefined) throw new Error('job row missing');
   return row;
 };
+
+// hang-worker로 그 큐의 작업을 running으로 만든 뒤 SIGKILL한다. running 행을 돌려준다.
+async function runThenKill(jobId: string, queueName: 'generation' | 'check') {
+  child = spawn(
+    process.execPath,
+    [
+      '--import',
+      'tsx',
+      '--import',
+      SERVER_ONLY_HOOK,
+      'tests/fixtures/jobs/hang-worker.ts',
+      BULL_PREFIX,
+      queueName,
+    ],
+    { env: process.env, stdio: ['ignore', 'ignore', 'inherit'] },
+  );
+  const running = await waitFor(async () => {
+    const row = await jobRow(jobId);
+    return row.status === 'running' ? row : null;
+  });
+  const killed = child;
+  const exited = new Promise((resolve) => killed.once('exit', resolve));
+  killed.kill('SIGKILL');
+  await exited;
+  return running;
+}
 
 beforeAll(async () => {
   ownerId = uuidv7();
@@ -112,26 +150,7 @@ describe('reconciler 타임아웃(09 5.3)', () => {
     );
     await dispatchJobs([ref], { queue, logger: createMemoryLogger().logger });
 
-    child = spawn(
-      process.execPath,
-      [
-        '--import',
-        'tsx',
-        '--import',
-        SERVER_ONLY_HOOK,
-        'tests/fixtures/jobs/hang-worker.ts',
-        BULL_PREFIX,
-      ],
-      { env: process.env, stdio: ['ignore', 'ignore', 'inherit'] },
-    );
-    const running = await waitFor(async () => {
-      const row = await jobRow(ref.jobId);
-      return row.status === 'running' ? row : null;
-    });
-    const killed = child;
-    const exited = new Promise((resolve) => killed.once('exit', resolve));
-    killed.kill('SIGKILL');
-    await exited;
+    const running = await runThenKill(ref.jobId, 'generation');
 
     // 재기동한 워커의 reconciler. 시계는 SIGKILL 시각에서 시작한다.
     const clock = new FakeClock(Date.now());
@@ -177,5 +196,72 @@ describe('reconciler 타임아웃(09 5.3)', () => {
 
     // 다음 주기는 끝난 행을 다시 건드리지 않는다.
     expect((await nextCycle()).timedOut).toEqual([]);
+  }, 60_000);
+
+  it('R-EX-CR-1 R-EX-CR-4 JOB_TIMEOUT TD-10: 문서 J5 실행 중 워커 SIGKILL → 마감 + 180초 안에 failed, 보고서·finding 0, 문서 draft 복귀', async () => {
+    const setupClock = new FakeClock(Date.now());
+    const { projectId } = await seedProject({
+      ownerId,
+      input: { title: '워커종료검사' },
+      service: createTestProjectService(setupClock, createMemoryQueue()),
+    });
+    await addVersion(
+      ownerId,
+      projectId,
+      'project_brief',
+      '# 작품 기획서\n\n## 로그라인\n검사 중 멈춘다.',
+      {
+        now: new Date(setupClock.now()),
+      },
+    );
+    const checkService = createDocumentCheckService({
+      db: db(),
+      queue,
+      clock: setupClock,
+      logger: createMemoryLogger().logger,
+      publish: () => Promise.resolve(),
+      loadSummary: loadDocumentSummary,
+      properNounMaxSearch: 30,
+      searchCacheDays: 30,
+    });
+    const { jobId } = await checkService.submit(ownerId, projectId, 'project_brief');
+    expect((await docRow(projectId, 'project_brief')).status).toBe('copyright_check');
+    const before = {
+      reports: await db().$count(copyrightReports),
+      findings: await db().$count(copyrightFindings),
+    };
+
+    await runThenKill(jobId, 'check');
+
+    const clock = new FakeClock(Date.now());
+    const killedAt = clock.now();
+    const cycles: ((result: ReconcileResult) => void)[] = [];
+    reconciler = startReconciler({
+      db: db(),
+      queue,
+      clock,
+      logger: createMemoryLogger().logger,
+      publish: (pid, type, data, at) =>
+        publishEvent(pid, type, data, { redis: eventsRedis, now: at }),
+      recoveries: JOB_RECOVERIES,
+      intervalMs: INTERVAL_MS,
+      onCycle: (result) => cycles.shift()?.(result),
+    });
+    const deadlineMs = (DOCUMENT_COPYRIGHT_MAX_TIMEOUT_SEC + 180) * 1000;
+    let timedOut: string[] = [];
+    while (timedOut.length === 0 && clock.now() - killedAt < deadlineMs) {
+      const done = new Promise<ReconcileResult>((resolve) => cycles.push(resolve));
+      await clock.advance(INTERVAL_MS);
+      ({ timedOut } = await done);
+    }
+
+    expect(timedOut).toEqual([jobId]);
+    expect(await jobRow(jobId)).toMatchObject({ status: 'failed', error: { code: 'JOB_TIMEOUT' } });
+    expect({
+      reports: await db().$count(copyrightReports),
+      findings: await db().$count(copyrightFindings),
+    }).toEqual(before);
+    const doc = await docRow(projectId, 'project_brief');
+    expect([doc.checkEntry, doc.status]).toEqual(['draft', 'draft']);
   }, 60_000);
 });

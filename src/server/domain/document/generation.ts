@@ -12,7 +12,11 @@ import { documents, projects } from '@/db/schema';
 import type { DocumentStatus, DocumentType, GenreTemplate } from '@/db/schema/enums';
 import type { DocumentBasis, InputFilterResult, JobResultWarning } from '@/db/schema/json-types';
 import { charCount, normalizeNewlines } from '@/lib/text';
-import { findBlockedContentHashes } from '@/server/domain/copyright';
+import {
+  type AvoidBlockSource,
+  findAvoidBlockSource,
+  findBlockedContentHashes,
+} from '@/server/domain/copyright';
 import { touchProject } from '@/server/domain/project';
 import type { CreateJobRowInput, JobPayloadOf } from '@/server/jobs/queue';
 
@@ -69,6 +73,8 @@ export interface DocumentGenerationSource {
   current: GenerationSourceVersion | null;
   // 09 6.2 예상 글자 수: 같은 문서 최근 승인본 글자 수(없으면 null → 문서 종류별 기본값)
   approvedCharCount: number | null;
+  // 차단 회피 지시 원천(payload.avoidReportId 보고서의 block 발견 사항, 06 FR-462·D-89). 없으면 null
+  avoidBlock: AvoidBlockSource | null;
 }
 
 // 09 1.2 preparing. 문서·프로젝트·근거 버전이 없으면 null(불변식 위반, 호출자가 INTERNAL로 끝낸다).
@@ -136,6 +142,10 @@ export async function loadDocumentGenerationSource(
     dependencies,
     current,
     approvedCharCount: approved?.charCount ?? null,
+    avoidBlock:
+      payload.avoidReportId === null
+        ? null
+        : await findAvoidBlockSource(db, ownerId, payload.avoidReportId, { documentId: doc.id }),
   };
 }
 
