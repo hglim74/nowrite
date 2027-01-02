@@ -2,6 +2,8 @@
 // server-only·Node 모듈을 import하지 않는다(01 7.4).
 import { z } from 'zod';
 
+import { COPYRIGHT_TARGET_TYPES, DOCUMENT_TYPES } from '@/db/schema/enums';
+
 // 06 FR-442 범위. 경고 하한은 shingle 길이 20(D-85).
 export const TEXT_WARN_CHARS_MIN = 20;
 export const TEXT_WARN_CHARS_MAX = 200;
@@ -81,3 +83,41 @@ export interface InputFilterPreviewFinding {
   name: string;
   patternId?: string;
 }
+
+// 08 C-02 경로
+export const copyrightReportParamsSchema = z.strictObject({ reportId: z.uuid() });
+
+export const REPORTS_PAGE_LIMIT_DEFAULT = 50;
+export const REPORTS_PAGE_LIMIT_MAX = 100;
+
+// 쉼표 구분(`docTypes=a,b`)과 키 반복(`docTypes=a&docTypes=b`)을 모두 받는다.
+const listParam = <T extends z.ZodType>(item: T) =>
+  z.preprocess(
+    (value: unknown): unknown[] =>
+      (Array.isArray(value) ? (value as unknown[]) : [value]).flatMap((v): unknown[] =>
+        typeof v === 'string' ? v.split(',').filter((part) => part !== '') : [v],
+      ),
+    z.array(item).min(1),
+  );
+
+// 08 C-01 쿼리 중 저작권 검토 패널(06 FR-472 이전 검사 보기)이 쓰는 필터. 판정·기간·승인 필터는 T-601이 더한다(D-746).
+export const listCopyrightReportsQuerySchema = z
+  .strictObject({
+    targetType: z.enum(COPYRIGHT_TARGET_TYPES).optional(),
+    docTypes: listParam(z.enum(DOCUMENT_TYPES)).optional(),
+    episodeFrom: z.coerce.number().int().min(1).optional(),
+    episodeTo: z.coerce.number().int().min(1).optional(),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(REPORTS_PAGE_LIMIT_MAX)
+      .default(REPORTS_PAGE_LIMIT_DEFAULT),
+    cursor: z.string().min(1).optional(),
+  })
+  .refine(
+    (v) => v.episodeFrom === undefined || v.episodeTo === undefined || v.episodeFrom <= v.episodeTo,
+    { error: '회차 범위의 시작이 끝보다 큽니다.', path: ['episodeTo'] },
+  );
+
+export type ListCopyrightReportsQuery = z.output<typeof listCopyrightReportsQuerySchema>;

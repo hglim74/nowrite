@@ -29,11 +29,24 @@ import {
   useRevertDocument,
   useSaveDocumentContent,
 } from '@/hooks/use-document-editor';
+import { useCopyrightReport } from '@/hooks/use-copyright-reports';
 import { countInputFilterFindings } from '@/hooks/use-input-filter-preview';
 import { useCancelJob, useProjectQuery } from '@/hooks/use-project';
 import { ApiError, NetworkError } from '@/lib/api-client';
 import { normalizeNewlines } from '@/lib/text';
 import { staleLine, versionLine } from '@/lib/ui/board';
+import {
+  BLOCKED_BANNER_MESSAGE,
+  BLOCKED_CONTENT_UNCHANGED_MESSAGE,
+  canHighlight,
+  documentReportsQuery,
+  firstBlockFinding,
+  highlightRanges,
+  type PanelFinding,
+  reportHref,
+  reportVersionIdOf,
+  warnSummaries,
+} from '@/lib/ui/copyright-panel';
 import {
   INPUT_FILTER_CONFIRM_ACTION,
   INPUT_FILTER_CONFIRM_CANCEL,
@@ -78,6 +91,9 @@ const errorMessage = (error: unknown): string =>
 
 const isVersionConflict = (error: unknown): boolean =>
   error instanceof ApiError && error.code === 'VERSION_CONFLICT';
+
+const isBlockedUnchanged = (error: unknown): boolean =>
+  error instanceof ApiError && error.code === 'BLOCKED_CONTENT_UNCHANGED';
 
 const kstTime = (ms: number): string =>
   new Date(ms + 9 * 60 * 60 * 1000).toISOString().slice(11, 19);
@@ -161,6 +177,9 @@ function DocumentEditorBody({
   const [leaveTarget, setLeaveTarget] = useState<string | null>(null);
   const [ownSavedVersionId, setOwnSavedVersionId] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState<SidePanelTab>('revise');
+  // 저작권 패널(06 FR-472): 보고 있는 보고서(null = 최신)와 강조 ↔ 카드 연동 대상
+  const [viewedReportId, setViewedReportId] = useState<string | null>(null);
+  const [activeFindingId, setActiveFindingId] = useState<string | null>(null);
   const [instruction, setInstruction] = useState('');
   const [dialog, setDialog] = useState<'generate' | 'approve' | 'request_changes' | null>(null);
   // 입력 필터 전송 확인(06 FR-412): 발견 수와 [그대로 보내기] 때 보낼 동작
@@ -214,6 +233,32 @@ function DocumentEditorBody({
     ? toolbarButtonState('revise', doc, clientState)
     : null;
   const revertState = revertButtonState(doc, clientState, archived);
+
+  // 11 8.2 본문 강조: 검사한 버전 = 화면 버전이고 편집하지 않은 상태에서만 그린다.
+  const latestReportId = doc.latestReport?.id ?? null;
+  const report = useCopyrightReport(viewedReportId ?? latestReportId);
+  const latestDetail = useCopyrightReport(latestReportId);
+  const highlightOn =
+    report.data !== undefined &&
+    base.id === serverVersionId &&
+    canHighlight(reportVersionIdOf(report.data), serverVersionId, dirty);
+  const reportFindings = report.data?.findings;
+  const highlights =
+    highlightOn && reportFindings !== undefined ? highlightRanges(reportFindings, content) : [];
+
+  const focusFinding = (finding: PanelFinding) => {
+    setActiveFindingId(finding.id);
+    const range = highlights.find((item) => item.findingId === finding.id);
+    if (range !== undefined) editorRef.current?.scrollToRange(range.from, range.to);
+  };
+
+  // 11 7.5 [걸린 부분 보기]: 저작권 패널을 열고 첫 block finding으로 간다.
+  const showBlocked = () => {
+    setPanelTab('copyright');
+    setViewedReportId(null);
+    const first = firstBlockFinding(report.data?.findings ?? []);
+    if (first !== null) focusFinding(first);
+  };
 
   // 9.6 변경이 있을 때 5초마다 임시 저장.
   const latest = useRef({ content, baseId: base.id, baseNo: doc.currentVersionNo, dirty });
@@ -551,6 +596,37 @@ function DocumentEditorBody({
             </Button>
           </div>
         ) : null}
+        {doc.status === 'blocked' ? (
+          <div
+            role="alert"
+            data-testid="blocked-banner"
+            className="flex flex-wrap items-center gap-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900"
+          >
+            <span>{BLOCKED_BANNER_MESSAGE}</span>
+            <Button size="xs" variant="outline" onClick={showBlocked}>
+              걸린 부분 보기
+            </Button>
+            {buttons.includes('generate') ? (
+              <Button
+                size="xs"
+                variant="outline"
+                aria-disabled={
+                  toolbarButtonState('generate', doc, clientState).enabled ? undefined : 'true'
+                }
+                onClick={() => {
+                  onButton('generate');
+                }}
+              >
+                차단 사유 반영해 다시 생성
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {isBlockedUnchanged(actionError) ? (
+          <p role="alert" className="text-sm text-destructive">
+            {BLOCKED_CONTENT_UNCHANGED_MESSAGE}
+          </p>
+        ) : null}
         {isVersionConflict(save.error) ? (
           <div
             role="alert"
@@ -564,7 +640,7 @@ function DocumentEditorBody({
               최신 내용 불러오기
             </Button>
           </div>
-        ) : actionError === null ? null : (
+        ) : actionError === null || isBlockedUnchanged(actionError) ? null : (
           <p role="alert" className="text-sm text-destructive">
             {errorMessage(actionError)}
           </p>
@@ -649,6 +725,11 @@ function DocumentEditorBody({
               label={`${DOCUMENT_TYPE_NAMES[docType]} 본문`}
               onChange={setContent}
               onSave={requestSave}
+              highlights={highlights}
+              onHighlightClick={(findingId) => {
+                setPanelTab('copyright');
+                setActiveFindingId(findingId);
+              }}
             />
           )}
           <footer
@@ -685,6 +766,18 @@ function DocumentEditorBody({
           revertState={revertState}
           revertBusy={revert.isPending}
           onRevert={runRevert}
+          copyright={{
+            projectId,
+            verdict: doc.verdict,
+            currentVersionId: serverVersionId,
+            latestReportId,
+            reportsFilter: documentReportsQuery(docType),
+            viewedReportId,
+            onViewReport: setViewedReportId,
+            dirty,
+            activeFindingId,
+            onFindingClick: focusFinding,
+          }}
         />
       </div>
 
@@ -707,6 +800,8 @@ function DocumentEditorBody({
           docName={DOCUMENT_TYPE_NAMES[docType]}
           mode={mode}
           impact={doc.approvalImpact}
+          warnings={warnSummaries(latestDetail.data?.findings ?? [])}
+          reportLink={latestReportId === null ? null : reportHref(projectId, latestReportId)}
           busy={approve.isPending}
           error={approve.error === null ? null : errorMessage(approve.error)}
           onConfirm={runApprove}

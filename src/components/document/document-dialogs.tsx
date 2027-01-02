@@ -10,6 +10,7 @@ import { type ReactNode, useState } from 'react';
 import { InputFilterHint } from '@/components/copyright/input-filter-hint';
 import { Button } from '@/components/ui/button';
 import { DISCLAIMER_SHORT } from '@/lib/copyright/disclaimer';
+import type { WarnSummary } from '@/lib/ui/copyright-panel';
 import {
   type ApprovalImpact,
   approvalImpactMessage,
@@ -103,12 +104,17 @@ export function ApproveDialog({
   impact,
   busy,
   error,
+  warnings = [],
+  reportLink = null,
   onConfirm,
   onClose,
 }: Readonly<{
   open: boolean;
   docName: string;
   mode: ApproveMode;
+  // 11 7.3 `warn`: 항목 라벨별 경고 수와 첫 3건 요약(C-02), 보고서 전체 보기 링크
+  warnings?: readonly WarnSummary[];
+  reportLink?: string | null;
   impact: ApprovalImpact;
   busy: boolean;
   error: string | null;
@@ -144,6 +150,32 @@ export function ApproveDialog({
 
   return (
     <DialogFrame open={open} title={approveDialogTitle(mode, docName)} onClose={onClose}>
+      {mode === 'warn' && warnings.length > 0 ? (
+        <ul className="flex flex-col gap-1 text-sm" aria-label="경고 항목">
+          {warnings.map((warning) => (
+            <li key={warning.label} className="flex flex-col gap-0.5">
+              <span className="font-medium">
+                {warning.label} {warning.count}건
+              </span>
+              {warning.lines.map((line) => (
+                <span key={line} className="truncate text-xs text-muted-foreground" title={line}>
+                  {line}
+                </span>
+              ))}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {mode === 'warn' && reportLink !== null ? (
+        <a
+          href={reportLink}
+          target="_blank"
+          rel="noopener"
+          className="text-xs text-blue-700 hover:underline"
+        >
+          보고서 전체 보기
+        </a>
+      ) : null}
       <label className="flex flex-col gap-1 text-sm">
         <span className="sr-only">{mode === 'warn' ? '경고 승인 사유' : '승인 메모'}</span>
         <textarea
