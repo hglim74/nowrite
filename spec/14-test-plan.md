@@ -713,7 +713,7 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 | GWT-481-1 | FR-481 | I | `tests/integration/copyright/review-log.test.ts` | AC-481-1 |
 | GWT-490-1 | FR-490 | I | `tests/integration/copyright/provenance.test.ts` | AC-490-1 |
 | GWT-491-1 | FR-491 | E | `tests/e2e/notices.spec.ts` | AC-491-1, AC-491-2 |
-| GWT-492-1 | FR-492 | I | `tests/integration/copyright/provenance.test.ts` | AC-492-1 |
+| GWT-492-1 | FR-492 | I | `tests/integration/document/lifecycle.test.ts`(J5 작업 핸들러 경유, D-743) | AC-492-1 |
 
 ### 10.2 엣지 교차 GWT(13 4.5) → 테스트
 | GWT ID | 수준 | 테스트 파일 |

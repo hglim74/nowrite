@@ -21,9 +21,9 @@ branch: feat/T-309-plagiarism-adapter
   - 실제 외부 표절 검사 API 연동은 2단계 B-01
 
 ## 완료 조건
-- [ ] FR-492 AC 통과
-- [ ] `PLAGIARISM_PROVIDER=none` 외 값이면 시작 실패
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] FR-492 AC 통과
+- [x] `PLAGIARISM_PROVIDER=none` 외 값이면 시작 실패
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.3 T-309, 8장 B-01
@@ -32,4 +32,5 @@ branch: feat/T-309-plagiarism-adapter
 - decisions.md D-08
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-02 시작(Step 33, D-743) / PR #번호 / 머지 커밋 해시
+- 2027-01-02 `PlagiarismChecker` + `none` 구현, J5 보고서 `externalPlagiarism` 연결(실패 시 D-86 검사 실패), `PLAGIARISM_PROVIDER` none 외 값 시작 실패 테스트. GWT-492-1·AC-492-1 단위·통합 통과.

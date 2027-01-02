@@ -13,6 +13,7 @@ import { getDb } from '@/db/client';
 import { copyrightFindings, copyrightReports, documents, jobs, projects } from '@/db/schema';
 import { COPYRIGHT_ITEM_CODES, type DocumentType } from '@/db/schema/enums';
 import type { CopyrightItemResult } from '@/db/schema/json-types';
+import type { PlagiarismChecker } from '@/server/adapters/plagiarism';
 import { createCopyrightItemRegistry } from '@/server/domain/copyright';
 import {
   createDocumentCheckService,
@@ -122,6 +123,7 @@ const submitOk = async (projectId: string, docType: DocumentType) => {
 const runCheck = (
   jobId: string,
   overrides: Partial<Record<(typeof COPYRIGHT_ITEM_CODES)[number], FakeCopyrightItemOptions>> = {},
+  plagiarism?: PlagiarismChecker,
 ) => {
   const items = fakeCopyrightItems(overrides);
   const engine = fakeCopyrightEngine();
@@ -140,6 +142,7 @@ const runCheck = (
       lexiconVersion: engine.lexiconVersion,
       normalizerVersion: engine.normalizerVersion,
     },
+    ...(plagiarism === undefined ? {} : { plagiarism }),
   });
   const job = {
     name: 'copyright_check',
@@ -534,6 +537,36 @@ describe('J5 검사 항목·보고서(FR-401·402·460·470)', () => {
       .from(copyrightFindings)
       .where(eq(copyrightFindings.reportId, report.id));
     expect(findings).toHaveLength(0);
+  });
+
+  it('GWT-492-1 AC-492-1: 기본(none) 어댑터 → 보고서 externalPlagiarism not_checked·none, 판정은 항목 결과대로', async () => {
+    const projectId = await seedDraftBrief('# 기획서\n외부 표절 검사 대상');
+    const jobId = await submitOk(projectId, 'project_brief');
+    await runCheck(jobId, { text_similarity: { findings: [fakeFinding('warn')] } }).done;
+
+    const [report] = await reportsOf((await docRow(projectId, 'project_brief')).id);
+    expect(report?.externalPlagiarism).toEqual({ status: 'not_checked', provider: 'none' });
+    expect(report?.verdict).toBe('warn');
+  });
+
+  it('FR-492 어댑터는 검사 대상 텍스트로 1회 호출되고, 실패하면 보고서 없이 검사 전체가 실패한다(D-86)', async () => {
+    const texts: string[] = [];
+    const failing: PlagiarismChecker = {
+      name: 'failing',
+      check: (text) => {
+        texts.push(text);
+        return Promise.reject(new RetryableExternalError('timeout'));
+      },
+    };
+    const projectId = await seedDraftBrief('# 기획서\n외부로 보낼 본문');
+    const jobId = await submitOk(projectId, 'project_brief');
+    await runCheck(jobId, {}, failing).done;
+
+    expect(texts).toEqual(['# 기획서\n외부로 보낼 본문']);
+    expect((await jobRow(jobId)).status).toBe('failed');
+    const doc = await docRow(projectId, 'project_brief');
+    expect(doc.status).toBe('draft');
+    expect(await reportsOf(doc.id)).toHaveLength(0);
   });
 
   it('GWT-402-1 AC-402-1 CHECK_INCOMPLETE: proper_noun 검색 재시도 소진 → 보고서 0, 상태 = check_entry, error.item proper_noun·cause search_failed', async () => {
