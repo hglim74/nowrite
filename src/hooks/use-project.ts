@@ -41,6 +41,8 @@ export interface ProjectData {
     findingCount: number;
     reportId: string | null;
     dismissed: boolean;
+    // 보드 배너 첫 발견 사항(06 FR-412, D-745)
+    firstFinding: { name: string; field: string | null } | null;
   };
   usage: { monthUsd: number; totalUsd: number };
   activeJobCount: number;
@@ -147,6 +149,21 @@ export function useUpdateProject(projectId: string) {
     onSuccess: async (data) => {
       queryClient.setQueryData(queryKeys.project(projectId), data.project);
       await queryClient.invalidateQueries({ queryKey: queryKeys.projectsAll() });
+    },
+  });
+}
+
+// P-09 입력 필터 경고 숨기기(06 FR-412, D-156). 서버 저장이므로 200 응답의 `project`로 캐시를 바꾼 뒤 배너가 사라진다(11 9.5).
+export function useDismissInputFilter(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (reportId: string) =>
+      apiFetch<{ project: ProjectData }>(`/api/projects/${projectId}/input-filter/dismissal`, {
+        method: 'PUT',
+        body: { reportId },
+      }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.project(projectId), data.project);
     },
   });
 }

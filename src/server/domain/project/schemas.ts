@@ -228,6 +228,9 @@ export type UpdateProjectInput = z.input<typeof updateProjectBodySchema>;
 
 export const projectParamsSchema = z.strictObject({ projectId: z.uuid() });
 
+// P-09 입력 필터 경고 숨기기(08 3.2, D-156)
+export const inputFilterDismissalBodySchema = z.strictObject({ reportId: z.uuid() });
+
 // 03 FR-104 페이지 크기 50, 08 1.6 limit 1~100.
 export const PROJECTS_PAGE_LIMIT_DEFAULT = 50;
 export const PROJECTS_PAGE_LIMIT_MAX = 100;

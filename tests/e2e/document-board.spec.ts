@@ -78,6 +78,20 @@ async function approveCurrent(projectId: string, types: readonly string[]): Prom
   });
 }
 
+// J7(워커, fake LLM)이 project_input 보고서를 남길 때까지 P-03을 다시 읽는다.
+async function waitInputFilterWarn(request: APIRequestContext, projectId: string): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const res = await request.get(`/api/projects/${projectId}`);
+        const body = (await res.json()) as { project: { inputFilter: { verdict: string | null } } };
+        return body.project.inputFilter.verdict;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe('warn');
+}
+
 const card = (page: Page, docType: string) =>
   page.locator(`[data-testid="document-card"][data-doc-type="${docType}"]`);
 
@@ -293,4 +307,34 @@ test('FR-126 TD-05: 버전 패널에서 v1로 되돌리면 새 버전 v3이 현�
   await expect(rows).toHaveCount(3);
   await expect(panel.locator('[data-version-no="3"]')).toContainText('현재');
   await expect(page.locator('.cm-content')).toContainText('첫 판본');
+});
+
+test('AC-412-2 FR-412: 입력 필터 warn → 보드 배너, [이 결과 숨기기] 뒤 새로고침해도 미표시', async ({
+  browser,
+}) => {
+  const page = await loggedInPage(browser);
+  const res = await page.request.post('/api/projects', {
+    headers,
+    data: { genreTemplate: 'wuxia', keywords: ['복수'], ideaMemo: '나 혼자만 레벨업처럼 써줘' },
+  });
+  expect(res.status()).toBe(201);
+  const { project } = (await res.json()) as { project: { id: string } };
+  await waitInputFilterWarn(page.request, project.id);
+
+  await page.goto(`/projects/${project.id}`);
+  const banner = page.locator('[data-banner="input-filter"]');
+  await expect(banner).toContainText(
+    '프로젝트 입력에서 기존 작품·인물 언급 1건이 감지되었습니다: ‘나 혼자만 레벨업’(기획 메모).',
+  );
+  await expect(banner.getByRole('link', { name: '프로젝트 설정에서 수정' })).toHaveAttribute(
+    'href',
+    `/projects/${project.id}?panel=settings`,
+  );
+  await banner.getByRole('button', { name: '이 결과 숨기기' }).click();
+  await expect(banner).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByTestId('document-card')).toHaveCount(6);
+  await expect(page.locator('[data-banner="gate"]')).toBeVisible();
+  await expect(page.locator('[data-banner="input-filter"]')).toHaveCount(0);
 });

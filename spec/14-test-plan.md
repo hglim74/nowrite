@@ -390,7 +390,7 @@ CI에서 검증할 수 없는 "LLM이 실제로 잘 분류·생성하는가"를 
 | `security-headers.spec.ts` | 페이지·`/api/health` 응답 보안 헤더, `<script>` nonce = 응답 CSP nonce, 콘솔 CSP 위반 0건·로그인 폼 하이드레이션(NFR-406, D-637·D-646) |
 | `wizard.spec.ts` | 키워드 0개 "다음" 비활성(GWT-101-1), 입력 필터 경고 확인 모달(GWT-412-1), 임시 저장 복원 |
 | `project-list.spec.ts` | 탭·정렬(GWT-104-1), 보관·해제 |
-| `document-board.spec.ts` | 버튼 문구·비활성 이유(GWT-150-1·152-1), stale 카드 "무엇이 바뀌었나"(GWT-141-1·373-1), 다른 탭 저장 충돌 안내(EC-DOC-07 화면) |
+| `document-board.spec.ts` | 버튼 문구·비활성 이유(GWT-150-1·152-1), stale 카드 "무엇이 바뀌었나"(GWT-141-1·373-1), 다른 탭 저장 충돌 안내(EC-DOC-07 화면), 입력 필터 배너 숨기기 후 새로고침 유지(AC-412-2) |
 | `episode-editor.spec.ts` | 확정 비활성 이유(GWT-204-1), 검사 결과 탭(GWT-234-1), 최종화 배너(GWT-250-2), 리셋 배너(GWT-270-1), 저장 안 한 변경 시 전이 버튼 비활성(D-161) |
 | `story-state.spec.ts` | 상태 기록 변경 강조(GWT-260-1), 떡밥 현황(GWT-261-1) |
 | `plan-revision.spec.ts` | 비교 화면 탭(GWT-352-1), 되돌리기 불가 문구(GWT-362-1), spec-plan 순서 시나리오(7.2 주석) |
