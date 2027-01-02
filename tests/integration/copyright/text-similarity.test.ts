@@ -489,6 +489,8 @@ describe('J5 핸들러 연결(09 1.6, 06 FR-470 corpusSnapshot)', () => {
       checkService,
       approvalService,
       upTo: 'project_brief',
+      // 다른 프로젝트 ①(기본 본문)이 이미 색인돼 있어 같은 본문이면 운영 text_similarity가 warn을 낸다.
+      contents: { project_brief: '# 작품 기획서\n\n## 로그라인\n눈먼 궁수가 변방 성채를 지킨다.' },
     });
     await runQueuedIndexes();
     await addVersion(

@@ -15,6 +15,7 @@ import { env } from '@/server/config/env';
 import {
   type CopyrightTarget,
   findBlockedContentHashes,
+  findBlockedReportIdForHash,
   insertCopyrightReport,
   type ReportDraft,
   type StoredReport,
@@ -161,7 +162,19 @@ export function createDocumentCheckService({
           latestReport: null,
         },
       );
-      if (!transition.ok) throw guardError(transition.error);
+      if (!transition.ok) {
+        // 08 6.1: 어느 block 보고서와 같은 내용인지 details.blockedReportId로 알려 준다.
+        if (transition.error.code === 'BLOCKED_CONTENT_UNCHANGED' && current !== null) {
+          const blockedReportId = await findBlockedReportIdForHash(
+            tx,
+            ownerId,
+            { documentId: doc.id },
+            current.contentHash,
+          );
+          throw guardError({ code: transition.error.code, details: { blockedReportId } });
+        }
+        throw guardError(transition.error);
+      }
       // 상태 머신이 전이를 허용했다면 현재 버전이 있다(G-NONEMPTY, TD-07은 stale = 승인 버전 있음).
       if (current === null) {
         throw new Error(`[document] ${docType} 검사 진입에 현재 버전이 없음`);

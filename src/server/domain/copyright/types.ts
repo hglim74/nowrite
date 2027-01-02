@@ -113,7 +113,7 @@ export interface ItemRunContext {
   onLlmResult?: (itemCode: CopyrightItemCode, result: unknown) => void;
 }
 
-// 검사 항목 6종의 공통 인터페이스(D-187). 운영 구현은 T-301~T-306, 테스트는 FakeCopyrightItem.
+// 검사 항목 6종의 공통 인터페이스(D-187). 운영 구현은 T-301~T-306, 테스트용 가짜 항목은 tests/helpers에만 둔다.
 export interface CopyrightCheckItem {
   readonly itemCode: CopyrightItemCode;
   run(target: CopyrightTarget, ctx: ItemRunContext): Promise<ItemRunOutput>;

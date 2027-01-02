@@ -1,5 +1,5 @@
 // 문서 통합 테스트 선행 상태 빌더(14 2.5). 생성 API(D-03, T-206 B) 전이라 AI 버전 행은 DB 제약을 지키는 직접 쓰기로
-// 만든다(D-716과 같은 예외). J1 행은 `enqueueDocumentGeneration`이 TD-01 payload 규칙대로 직접 만든다. `seedApprovedDocs`는 제출 → J5(fake 항목) → 승인을 서비스 경로로 밟는다(T-208 B).
+// 만든다(D-716과 같은 예외). J1 행은 `enqueueDocumentGeneration`이 TD-01 payload 규칙대로 직접 만든다. `seedApprovedDocs`는 제출 → J5(운영 항목 + fake 어댑터, T-307) → 승인을 서비스 경로로 밟는다(T-208 B).
 // `forceApproved`·`forceStale`은 승인 경로가 필요 없는 선행 상태용 직접 쓰기 빌더다.
 import { createHash } from 'node:crypto';
 
@@ -10,7 +10,7 @@ import { uuidv7 } from 'uuidv7';
 import { getDb } from '@/db/client';
 import { documents, documentVersions, projects } from '@/db/schema';
 import { type CopyrightItemCode, DOCUMENT_TYPES, type DocumentType } from '@/db/schema/enums';
-import { createCopyrightItemRegistry } from '@/server/domain/copyright';
+import { type CopyrightCheckItem, createCopyrightItemRegistry } from '@/server/domain/copyright';
 import {
   type ApprovedDocument,
   currentBasis,
@@ -28,10 +28,15 @@ import type { JobData } from '@/server/jobs/registry';
 
 import type { FakeClock } from './fake-clock';
 import {
+  createRealCopyrightAdapters,
+  driveClock,
+  type RealCopyrightAdapters,
+  realCopyrightRegistry,
+} from './copyright-llm';
+import {
   fakeCopyrightEngine,
   fakeCopyrightItems,
   type FakeCopyrightItemOptions,
-  fakeFinding,
 } from './fake-copyright';
 import { testLlmEnv } from './fake-llm';
 import { createMemoryLogger } from './memory-logger';
@@ -180,6 +185,51 @@ export async function runDocumentCheck(
   await handler({ job, logger: createMemoryLogger().logger });
 }
 
+export interface RealDocumentCheckOptions {
+  publish?: PublishJobEvent;
+  // 운영 항목 대신 쓸 항목(외부 호출이 없는 항목의 실패 재현용)
+  replace?: readonly CopyrightCheckItem[];
+  cancelPollMs?: number;
+  // false면 FakeClock을 흘려보내지 않는다(응답을 멈춰 둔 채 취소·마감을 기다릴 때)
+  driveClock?: boolean;
+}
+
+// J5를 운영 항목 6종 + fake 어댑터로 실행한다(T-307). 재시도 대기는 FakeClock으로 흘려보낸다.
+export async function runRealDocumentCheck(
+  jobId: string,
+  clock: FakeClock,
+  adapters: RealCopyrightAdapters = createRealCopyrightAdapters(clock),
+  {
+    publish = () => Promise.resolve(),
+    replace = [],
+    cancelPollMs,
+    driveClock: drive = true,
+  }: RealDocumentCheckOptions = {},
+) {
+  const engine = fakeCopyrightEngine();
+  const handler = createCopyrightCheckHandler({
+    db: db(),
+    clock,
+    publish,
+    registry: realCopyrightRegistry(clock, adapters, replace),
+    engineBase: {
+      appVersion: engine.appVersion,
+      webSearch: engine.webSearch,
+      embedding: engine.embedding,
+      lexiconVersion: engine.lexiconVersion,
+      normalizerVersion: engine.normalizerVersion,
+    },
+    ...(cancelPollMs === undefined ? {} : { cancelPollMs }),
+  });
+  const job = {
+    name: 'copyright_check',
+    data: { jobId },
+    attemptsMade: 0,
+  } as unknown as Job<JobData>;
+  const run = handler({ job, logger: createMemoryLogger().logger });
+  await (drive ? driveClock(clock, run) : run);
+}
+
 // seedApprovedDocs 기본 본문. ②는 고유명사 표, ③은 주연·조연 H3가 있어 설정 사전 항목이 생긴다(FR-160).
 export const SEED_DOC_CONTENT: Record<DocumentType, string> = {
   project_brief: '# 작품 기획서\n\n## 로그라인\n몰락한 검객이 다시 강호에 선다.',
@@ -219,9 +269,32 @@ export interface SeedApprovedDocsOptions {
   upTo?: DocumentType;
   verdict?: 'pass' | 'warn';
   contents?: Partial<Record<DocumentType, string>>;
+  // 운영 항목이 쓰는 fake 어댑터. 없으면 새로 만든다
+  adapters?: RealCopyrightAdapters;
 }
 
-// 14 2.5: ①부터 upTo까지 버전 추가 → D-08 제출 → J5(fake) → D-10 승인. 마지막 문서의 승인 응답을 돌려준다.
+// warn 판정용 P-CR-QT 응답: 본문 첫 줄을 가상 상표 이름으로 쓴 것으로 본다(R-TP-7 → trademark_person warn).
+const inWorldTrademark = (content: string) => {
+  const quote = (content.split('\n')[0] ?? '').replace(/^#+\s*/, '').trim();
+  return {
+    quotations: [],
+    entities: [
+      {
+        entityType: 'trademark',
+        name: quote,
+        quote,
+        usage: 'in_world_name',
+        livingStatus: null,
+        deathYear: null,
+        reason: '실존 상표와 비슷한 가상 이름',
+      },
+    ],
+    notes: [],
+  };
+};
+
+// 14 2.5: ①부터 upTo까지 버전 추가 → D-08 제출 → J5(운영 항목 6종 + fake 어댑터, T-307) → D-10 승인.
+// 마지막 문서의 승인 응답을 돌려준다.
 export async function seedApprovedDocs(
   projectId: string,
   {
@@ -232,20 +305,20 @@ export async function seedApprovedDocs(
     upTo = 'style_guide',
     verdict = 'pass',
     contents = {},
+    adapters = createRealCopyrightAdapters(clock),
   }: SeedApprovedDocsOptions,
 ): Promise<ApprovedDocument> {
   const types = DOCUMENT_TYPES.slice(0, DOCUMENT_TYPES.indexOf(upTo) + 1);
-  const overrides: FakeCheckOverrides =
-    verdict === 'warn' ? { text_similarity: { findings: [fakeFinding('warn')] } } : {};
   let last: ApprovedDocument | undefined;
   for (const type of types) {
-    await addVersion(ownerId, projectId, type, contents[type] ?? SEED_DOC_CONTENT[type], {
-      now: new Date(clock.now()),
-    });
+    const content = contents[type] ?? SEED_DOC_CONTENT[type];
+    await addVersion(ownerId, projectId, type, content, { now: new Date(clock.now()) });
     await clock.advance(1_000);
     const { jobId } = await checkService.submit(ownerId, projectId, type);
     await clock.advance(1_000);
-    await runDocumentCheck(jobId, clock, overrides);
+    if (verdict === 'warn')
+      adapters.llm.respond('QuotationTrademarkOutput', inWorldTrademark(content));
+    await runRealDocumentCheck(jobId, clock, adapters);
     await clock.advance(1_000);
     last = await approvalService.approve(ownerId, projectId, type, {
       ...(verdict === 'warn' ? { reason: '일반 명사 조합이라 고유성이 낮음을 확인함' } : {}),

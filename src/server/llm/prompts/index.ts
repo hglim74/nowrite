@@ -10,7 +10,7 @@ import { PromptTemplateError } from './render';
 import type { PromptTemplate } from './types';
 
 // 'YYYYMMDD.n'. 같은 날 두 번째 변경이면 n을 올린다(D-589).
-export const PROMPT_VERSION = '20270102.4';
+export const PROMPT_VERSION = '20270102.5';
 
 // 코드 이름 → 템플릿. 작업별 템플릿은 그 작업을 맡은 작업이 등록한다(D-586).
 export const PROMPT_REGISTRY: ReadonlyMap<string, PromptTemplate> = new Map<string, PromptTemplate>(
@@ -86,6 +86,7 @@ export {
   renderReviseBlock,
   type SingleCallDocumentType,
 } from './document/templates';
+export { AvoidBlockVars, renderAvoidBlock } from './shared/avoid-block.ko';
 export { COPYRIGHT_RULES_KO } from './shared/copyright-rules.ko';
 export { LIGHT_RULES_KO } from './shared/light-rules.ko';
 export { REVIEW_RULES_KO } from './shared/review-rules.ko';

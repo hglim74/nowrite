@@ -7,6 +7,7 @@ import { and, asc, desc, eq } from 'drizzle-orm';
 import type { DbOrTx, Tx } from '@/db/client';
 import { scoped } from '@/db/owner-scope';
 import { copyrightFindings, copyrightReports } from '@/db/schema';
+import { COPYRIGHT_ITEM_CODES, type CopyrightItemCode } from '@/db/schema/enums';
 
 import { computeReportHash, type ReportDraft } from './report';
 
@@ -91,6 +92,50 @@ export async function findCopyrightReport(
   return { report, findings };
 }
 
+// 차단 회피 지시(06 FR-462, 10 2.5, D-89)에 넣는 발견 사항 상한
+export const AVOID_BLOCK_MAX_FINDINGS = 20;
+
+export interface AvoidBlockFinding {
+  itemCode: CopyrightItemCode;
+  // 위치를 못 찾은 발견 사항이면 null
+  excerpt: string | null;
+  evidence: string;
+}
+
+export interface AvoidBlockSource {
+  reportId: string;
+  findings: AvoidBlockFinding[];
+}
+
+// avoidReportId 보고서의 block 발견 사항(항목 코드 순 → 시작 오프셋 순, 최대 20건). 보고서가 없거나 다른 대상이거나
+// block 판정이 아니면 null이다(회피 지시 없이 생성한다).
+export async function findAvoidBlockSource(
+  db: DbOrTx,
+  ownerId: string,
+  reportId: string,
+  target: { documentId: string } | { episodeId: string },
+): Promise<AvoidBlockSource | null> {
+  const stored = await findCopyrightReport(db, ownerId, reportId);
+  if (stored?.report.verdict !== 'block') return null;
+  const sameTarget =
+    'documentId' in target
+      ? stored.report.documentId === target.documentId
+      : stored.report.episodeId === target.episodeId;
+  if (!sameTarget) return null;
+  const order = (code: CopyrightItemCode) => COPYRIGHT_ITEM_CODES.indexOf(code);
+  const findings = stored.findings
+    .filter((f) => f.verdict === 'block')
+    .sort(
+      (a, b) =>
+        order(a.itemCode) - order(b.itemCode) ||
+        (a.spanStart ?? Number.MAX_SAFE_INTEGER) - (b.spanStart ?? Number.MAX_SAFE_INTEGER) ||
+        a.ordinal - b.ordinal,
+    )
+    .slice(0, AVOID_BLOCK_MAX_FINDINGS)
+    .map((f) => ({ itemCode: f.itemCode, excerpt: f.excerpt, evidence: f.evidence }));
+  return { reportId, findings };
+}
+
 // G-NOT-BLOCKED-HASH(02 1.4, D-36): 같은 대상에서 block 판정을 받은 버전들의 내용 해시(중복 제거).
 // 차단 해시는 보고서에서 파생하므로 TD-09의 "비교 대상 추가"는 block 보고서 저장으로 끝난다(D-722).
 export async function findBlockedContentHashes(
@@ -106,6 +151,32 @@ export async function findBlockedContentHashes(
     .selectDistinct({ contentHash: copyrightReports.contentHash })
     .from(copyrightReports, and(targetCondition, eq(copyrightReports.verdict, 'block')));
   return rows.map((row) => row.contentHash);
+}
+
+// 08 6.1 BLOCKED_CONTENT_UNCHANGED details.blockedReportId: 그 해시로 block을 받은 최신 보고서. 없으면 null
+export async function findBlockedReportIdForHash(
+  db: DbOrTx,
+  ownerId: string,
+  target: { documentId: string } | { episodeId: string },
+  contentHash: string,
+): Promise<string | null> {
+  const targetCondition =
+    'documentId' in target
+      ? eq(copyrightReports.documentId, target.documentId)
+      : eq(copyrightReports.episodeId, target.episodeId);
+  const [row] = await scoped(db, ownerId)
+    .select({ id: copyrightReports.id })
+    .from(
+      copyrightReports,
+      and(
+        targetCondition,
+        eq(copyrightReports.verdict, 'block'),
+        eq(copyrightReports.contentHash, contentHash),
+      ),
+    )
+    .orderBy(desc(copyrightReports.createdAt), desc(copyrightReports.id))
+    .limit(1);
+  return row?.id ?? null;
 }
 
 // G-REPORT(02 1.4): 대상 버전을 검사한 최신 보고서(created_at DESC, id DESC 첫 행, 07 9.4 승인 게이트와 같은 순서).

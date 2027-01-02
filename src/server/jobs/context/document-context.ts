@@ -2,6 +2,7 @@ import 'server-only';
 
 // 문서 생성 맥락(J1, 09 7.2, 10 3.1·3.6·3.8.1, D-55·D-128). 도메인이 읽어 준 원천(DocumentGenerationSource)으로
 // system[블록 A, 블록 B?]와 messages[0](작업 지시 → 프로젝트 설정 → 추가 지시 또는 현재 버전 + 수정 지시)를 만든다.
+// avoidReportId가 있으면 messages[0] 끝에 차단 회피 지시를 붙인다(09 7.2.1 항목 8).
 // ⑤는 분할 범위마다 따로 만든다(09 7.2.3, buildOutlineSplitContext). 블록 A·B는 모든 분할에서 같다.
 // 의존 문서는 승인본 전문을 넣고 축소하지 않는다. 입력이 상한을 넘으면 CONTEXT_TOO_LARGE로 끝낸다.
 import type { DocumentType } from '@/db/schema/enums';
@@ -19,6 +20,7 @@ import {
   buildSystemA,
   getGenreTemplate,
   renderAdditionalInstruction,
+  renderAvoidBlock,
   renderDocumentInstruction,
   renderOutlineInstruction,
   renderOutlineReviseBlock,
@@ -140,7 +142,15 @@ const additionalInstruction = (payload: DocumentGenerationPayload): LlmContentBl
     ? [{ text: renderAdditionalInstruction(payload.instruction) }]
     : [];
 
-// 09 7.2.1 항목 1~6(⑤ 제외). 재구성·차단 회피(항목 7·8)는 T-504·FR-462 담당이 더한다.
+// 09 7.2.1 항목 8(06 FR-462, D-89). 회피할 block 발견 사항이 없으면 넣지 않는다.
+function avoidBlock(source: DocumentGenerationSource, manifest: string[]): LlmContentBlock[] {
+  const avoid = source.avoidBlock;
+  if (avoid === null || avoid.findings.length === 0) return [];
+  manifest.push(`copyright_report:${avoid.reportId.slice(0, 8)}`);
+  return [{ text: renderAvoidBlock({ reportId: avoid.reportId, findings: avoid.findings }) }];
+}
+
+// 09 7.2.1 항목 1~6·8(⑤ 제외). 재구성(항목 7)은 T-504 담당이 더한다.
 export function buildDocumentContext(
   source: DocumentGenerationSource,
   payload: DocumentGenerationPayload,
@@ -177,6 +187,7 @@ export function buildDocumentContext(
   } else {
     blocks.push(...additionalInstruction(payload));
   }
+  blocks.push(...avoidBlock(source, manifest));
 
   return { system, messages: [{ role: 'user', content: blocks }], manifest };
 }
@@ -229,6 +240,7 @@ export function buildOutlineSplitContext(
   } else {
     blocks.push(...additionalInstruction(payload));
   }
+  blocks.push(...avoidBlock(source, manifest));
 
   return { system, messages: [{ role: 'user', content: blocks }], manifest };
 }

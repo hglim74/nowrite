@@ -1,7 +1,7 @@
 import 'server-only';
 
 // 검사 항목 레지스트리와 적용 대상 매트릭스(06 FR-401, D-82·D-83·D-187). 항목 구현은 주입받는다.
-// 운영 구현 6종은 T-301~T-306, 테스트는 tests/helpers의 FakeCopyrightItem을 쓴다(환경 변수 없음).
+// 운영 구현 6종은 T-301~T-306이고 테스트용 가짜 항목은 tests/helpers에만 둔다(환경 변수로 켜지 않는다).
 import { COPYRIGHT_ITEM_CODES, type CopyrightItemCode } from '@/db/schema/enums';
 
 import type { CopyrightCheckItem, CopyrightTarget } from './types';

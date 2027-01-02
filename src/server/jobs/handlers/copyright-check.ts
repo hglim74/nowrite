@@ -16,13 +16,17 @@ import {
   NonePlagiarismChecker,
   type PlagiarismChecker,
 } from '@/server/adapters/plagiarism';
-import { createWebSearchProvider, WEB_SEARCH_TOOL_VERSION } from '@/server/adapters/web-search';
+import {
+  createWebSearchProvider,
+  WEB_SEARCH_TOOL_VERSION,
+  type WebSearchProvider,
+} from '@/server/adapters/web-search';
 import { env } from '@/server/config/env';
 import {
   buildReport,
+  type CopyrightCheckItem,
   type CopyrightItemRegistry,
   createCopyrightItemRegistry,
-  createFakeCopyrightItems,
   createInputFilterItem,
   createTextSimilarityItem,
   getLexiconIndex,
@@ -39,11 +43,12 @@ import {
   saveDocumentCheckResult,
 } from '@/server/domain/document';
 import { createProjectEventPublisher } from '@/server/events/publisher';
-import { logger } from '@/server/infra/logger';
+import { type Logger, logger } from '@/server/infra/logger';
 import { APP_VERSION } from '@/server/infra/version';
 import { type Clock, systemClock } from '@/server/lib/clock';
 import { createLlmClient, PROMPT_VERSION, UsageAccumulator } from '@/server/llm';
 import type { LlmClient, LlmResult } from '@/server/llm/client';
+import type { RoutingEnv } from '@/server/llm/models';
 
 import { DOCUMENT_COPYRIGHT_MAX_TIMEOUT_SEC } from '../queue-config';
 import type { JobHandler } from '../registry';
@@ -260,7 +265,7 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
   };
 }
 
-// 운영 기본값. 항목 6종(T-301·T-303~T-306)이 모두 운영 구현이다. 임시 항목(FakeCopyrightItem) 걸러내기와 파일 삭제는 T-307이 한다(D-187).
+// 운영 기본값. 항목 6종(T-301·T-303~T-306)이 모두 운영 구현이다(D-187, T-307에서 임시 항목 삭제).
 export const defaultEngineBase = (): EngineBase => ({
   appVersion: APP_VERSION,
   webSearch: { provider: env.WEB_SEARCH_PROVIDER, toolVersion: WEB_SEARCH_TOOL_VERSION },
@@ -269,36 +274,49 @@ export const defaultEngineBase = (): EngineBase => ({
   normalizerVersion: NORMALIZER_VERSION,
 });
 
-const OPERATIONAL_ITEMS: ReadonlySet<CopyrightItemCode> = new Set([
-  'input_filter',
-  'proper_noun',
-  'plot_similarity',
-  'text_similarity',
-  'quotation',
-  'trademark_person',
-]);
+export interface DefaultCopyrightItemDeps {
+  db: Db;
+  clock: Clock;
+  llm: LlmClient;
+  embedding: EmbeddingProvider;
+  logger?: Logger;
+  // 웹 검색 어댑터. 없으면 WEB_SEARCH_PROVIDER 값으로 만든다(테스트는 fake를 넣는다)
+  webSearch?: (searchLlm: LlmClient) => WebSearchProvider;
+  routingEnv?: RoutingEnv;
+  random?: () => number;
+}
 
-export const createDefaultCopyrightItems = (
-  db: Db,
-  clock: Clock,
-  llm: LlmClient,
-  embedding: EmbeddingProvider,
-) => [
-  ...createFakeCopyrightItems().filter((item) => !OPERATIONAL_ITEMS.has(item.itemCode)),
-  createInputFilterItem(),
-  createProperNounItem({
-    db,
+// 운영 항목 6종(COPYRIGHT_ITEM_CODES 순서가 아니어도 레지스트리가 정렬한다). 어댑터만 바꿔 테스트에도 쓴다.
+export const createDefaultCopyrightItems = ({
+  db,
+  clock,
+  llm,
+  embedding,
+  logger: log = logger,
+  webSearch = (searchLlm) => createWebSearchProvider({ env, llm: searchLlm, clock }),
+  routingEnv = env,
+  random,
+}: DefaultCopyrightItemDeps): CopyrightCheckItem[] => {
+  const common = {
     clock,
-    logger,
+    logger: log,
     llm,
-    routingEnv: env,
-    maxResults: env.WEB_SEARCH_MAX_RESULTS,
-    webSearch: (searchLlm) => createWebSearchProvider({ env, llm: searchLlm, clock }),
-  }),
-  createPlotSimilarityItem({ db, clock, logger, llm, embedding, routingEnv: env }),
-  createTextSimilarityItem({ db, clock, logger }),
-  ...createQuotationTrademarkItems({ clock, logger, llm, routingEnv: env }),
-];
+    routingEnv,
+    ...(random === undefined ? {} : { random }),
+  };
+  return [
+    createInputFilterItem(),
+    createProperNounItem({
+      ...common,
+      db,
+      maxResults: env.WEB_SEARCH_MAX_RESULTS,
+      webSearch,
+    }),
+    createPlotSimilarityItem({ ...common, db, embedding }),
+    createTextSimilarityItem({ db, clock, logger: log }),
+    ...createQuotationTrademarkItems(common),
+  ];
+};
 
 export const createDefaultCopyrightCheckHandler = (embedding: EmbeddingProvider): JobHandler =>
   createCopyrightCheckHandler({
@@ -306,7 +324,12 @@ export const createDefaultCopyrightCheckHandler = (embedding: EmbeddingProvider)
     clock: systemClock,
     publish: createProjectEventPublisher(),
     registry: createCopyrightItemRegistry(
-      createDefaultCopyrightItems(getDb(), systemClock, createLlmClient({ env }), embedding),
+      createDefaultCopyrightItems({
+        db: getDb(),
+        clock: systemClock,
+        llm: createLlmClient({ env }),
+        embedding,
+      }),
     ),
     engineBase: defaultEngineBase(),
     plagiarism: createPlagiarismChecker({ env }),

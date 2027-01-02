@@ -494,11 +494,11 @@ CI에서 검증할 수 없는 "LLM이 실제로 잘 분류·생성하는가"를 
 ### 8.7 게이트·재검사(CF-GT)
 | ID | 상황 | 기대 |
 |---|---|---|
-| CF-GT-01 | `block` 문서 같은 내용 재제출 | 422 `BLOCKED_CONTENT_UNCHANGED`(EC-DOC-05) |
+| CF-GT-01 | `block` 문서 같은 내용 재제출(편집·되돌리기로 같은 해시 `draft`를 만든 뒤 제출. `blocked`에서 바로 제출은 02 2.3대로 409) | 422 `BLOCKED_CONTENT_UNCHANGED`(EC-DOC-05, `details.blockedReportId`) |
 | CF-GT-02 | 기준 50→200 상향 후 같은 내용 재검사 | 422 `BLOCKED_CONTENT_UNCHANGED`(EC-CR-13, GWT-462-3) |
 | CF-GT-03 | `block` 구간 수정 후 재검사 `pass` | 승인 200 |
 | CF-GT-04 | `warn` 사유 `" 짧은사유 "`(trim 4자) / 9자 / 10자 / 2,000자 / 2,001자 | 422 / 422 / 200 / 200 / 400 |
-| CF-GT-05 | 6항목 중 `trademark_person`만 실패 | 보고서 0, 승인 422 `COPYRIGHT_REPORT_MISSING` |
+| CF-GT-05 | 6항목 중 `trademark_person`만 실패 | 보고서 0, 파생 판정 `not_checked`, 승인 거절(실패 복구로 `draft`라 409 `DOCUMENT_INVALID_TRANSITION`. 보고서 없는 `in_review`의 422 `COPYRIGHT_REPORT_MISSING`은 U 4.5) |
 | CF-GT-06 | 보고서 6항목 고정 순서·`engine.promptVersions` 기록 | GWT-470-1, 10 10.2 표 |
 
 ---
@@ -703,7 +703,7 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 | GWT-461-1 | FR-461 | I | `tests/integration/copyright/gate.test.ts` | AC-461-1 |
 | GWT-461-2 | FR-461 | I | `tests/integration/copyright/gate.test.ts` | AC-461-2 |
 | GWT-462-1 | FR-462 | I | `tests/integration/copyright/gate.test.ts` | AC-462-2 |
-| GWT-462-2 | FR-462 | I | `tests/integration/copyright/gate.test.ts` | AC-462-3 |
+| GWT-462-2 | FR-462 | I | `tests/integration/copyright/gate.test.ts`(회차 `blocked`가 생기는 T-405에서 추가) | AC-462-3 |
 | GWT-462-3 | FR-462 | I | `tests/integration/copyright/gate.test.ts` | AC-462-5 |
 | GWT-470-1 | FR-470 | I | `tests/integration/copyright/report-evidence.test.ts` | AC-470-1, AC-470-2 |
 | GWT-471-1 | FR-471 | I | `tests/integration/copyright/report-evidence.test.ts` | AC-471-1 |
@@ -756,7 +756,7 @@ CI 단계 "traceability"에서 실행하며, 아래 중 하나라도 어기면 �
 | EC-EP-07 | I | `tests/integration/episode/lock-summary.test.ts` | T=1 프로젝트 생성 → 1화 확정 |
 | EC-EP-08 | I | `tests/integration/episode/lock-summary.test.ts` | J8 fake 실패 → 13화 E-03 422 `STORY_STATE_NOT_READY` → E-17 재실행 |
 | EC-EP-09 | I | `tests/integration/episode/editing.test.ts` | 구간 4개 v2 → 비트 5개로 변경 후 E-12 v2 |
-| EC-EP-10 | I | `tests/integration/copyright/gate.test.ts` | 비트 재생성 fake 출력 = 과거 `block` 본문 |
+| EC-EP-10 | I | `tests/integration/copyright/gate.test.ts`(T-405에서 추가) | 비트 재생성 fake 출력 = 과거 `block` 본문 |
 | EC-EP-11 | I | `tests/integration/episode/list-order.test.ts` | 11화 `in_review` 상태에서 12화 E-03 |
 | EC-EP-12 | I | `tests/integration/episode/generation.test.ts` | 13화 J3 지연 중 ② D-04 → 결과 저장 시 상태 처리 확인 |
 | EC-EP-13 | I | `tests/integration/episode/lock-summary.test.ts` | `locked` 12화에 쓰기 엔드포인트 5종 |
