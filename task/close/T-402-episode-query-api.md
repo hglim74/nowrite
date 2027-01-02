@@ -23,9 +23,9 @@ branch: feat/T-402-episode-query-api
   - 회차 에디터 화면은 T-411
 
 ## 완료 조건
-- [ ] FR-201·202 AC 통과
-- [ ] E-01 응답에서 `discarded` 회차 기본 제외 테스트 통과
-- [ ] 0.1 공통 완료 조건(DoW) 6개
+- [x] FR-201·202 AC 통과
+- [x] E-01 응답에서 `discarded` 회차 기본 제외 테스트 통과
+- [x] 0.1 공통 완료 조건(DoW) 6개
 
 ## 참고 명세
 - spec/15-roadmap-tasks.md 3.4 T-402
@@ -37,4 +37,4 @@ branch: feat/T-402-episode-query-api
 - decisions.md D-111, D-157
 
 ## 작업 기록
-- YYYY-MM-DD 시작 / PR #번호 / 머지 커밋 해시
+- 2027-01-02 시작. E-01·E-02 라우트, `nextAction` 12값·`allowedActions` 13값(D-748). 단위 `tests/unit/episode/editor-actions.test.ts`, 통합 `tests/integration/episode/list-order.test.ts`(AC-201-1~4, AC-202-1~3, GWT-202-1).

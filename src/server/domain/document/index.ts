@@ -195,6 +195,7 @@ export {
 export {
   getDocumentEditor,
   loadDocumentEditor,
+  loadReportSummary,
   type DocumentEditorData,
   type EditorProject,
   type ReportSummary,
