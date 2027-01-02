@@ -139,6 +139,27 @@ describe('env 로더(01 9장)', () => {
     expect(failedNames({ ...validSource(), [name]: value })).toEqual([keyName]);
   });
 
+  it.each(['copyleaks', 'fake'])(
+    'T-309 FR-492 PLAGIARISM_PROVIDER=%s(none 외 값)이면 시작 실패(종료 코드 1)',
+    (value) => {
+      const fake = createFakeIo();
+
+      expect(failedNames({ ...validSource(), PLAGIARISM_PROVIDER: value })).toEqual([
+        'PLAGIARISM_PROVIDER',
+      ]);
+      expect(() => loadEnv({ ...validSource(), PLAGIARISM_PROVIDER: value }, fake.io)).toThrow();
+      expect(fake.exit).toHaveBeenCalledWith(1);
+      expect(fake.output()).toContain('- PLAGIARISM_PROVIDER:');
+    },
+  );
+
+  it('T-309 FR-492 PLAGIARISM_PROVIDER 미설정·빈 값은 기본값 none', () => {
+    for (const value of [undefined, '']) {
+      const result = parseEnv({ ...validSource(), PLAGIARISM_PROVIDER: value });
+      expect(result.ok && result.value.PLAGIARISM_PROVIDER).toBe('none');
+    }
+  });
+
   it('NFR-404 T-003 실제 공급자에 키가 있으면 성공한다', () => {
     const result = parseEnv({
       ...validSource(),

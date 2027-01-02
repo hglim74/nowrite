@@ -11,6 +11,11 @@ import { DISCLAIMER_VERSION } from '@/lib/copyright/disclaimer';
 import { charCount } from '@/lib/text';
 import type { CopyrightItemCode } from '@/db/schema/enums';
 import type { EmbeddingProvider } from '@/server/adapters/embedding';
+import {
+  createPlagiarismChecker,
+  NonePlagiarismChecker,
+  type PlagiarismChecker,
+} from '@/server/adapters/plagiarism';
 import { createWebSearchProvider, WEB_SEARCH_TOOL_VERSION } from '@/server/adapters/web-search';
 import { env } from '@/server/config/env';
 import {
@@ -64,6 +69,8 @@ export interface CopyrightCheckHandlerDeps {
   publish: PublishJobEvent;
   registry: CopyrightItemRegistry;
   engineBase: EngineBase;
+  // 외부 표절 검사(06 FR-492). 없으면 `none` 구현이다
+  plagiarism?: PlagiarismChecker;
   cancelPollMs?: number;
 }
 
@@ -138,6 +145,7 @@ interface CheckOutput {
 
 export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): JobHandler {
   const { db, clock, publish, registry, engineBase, cancelPollMs } = deps;
+  const plagiarism = deps.plagiarism ?? new NonePlagiarismChecker();
   return (ctx) => {
     // 항목의 LLM·웹 검색 호출 사용량(09 11.2, 09 12.2)과 항목별 호출 수(06 FR-470 engine.models)
     const usage = new UsageAccumulator({ logger: ctx.logger });
@@ -166,21 +174,26 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
 
           const checkStartedAt = now();
           await reportProgress({ stage: 'checking', percent: 0 });
-          const outcomes = await runCopyrightItems(target, {
-            registry,
-            signal,
-            now,
-            jobId: row.id,
-            onLlmResult,
-            onItemStart: ({ item, done, total }) =>
-              reportProgress({
-                stage: 'checking',
-                percent: total === 0 ? 100 : Math.floor((100 * done) / total),
-                done,
-                total,
-                item,
-              }),
-          });
+          // 외부 표절 검사는 항목 실행(text_similarity 단계)과 함께 부르고 결과는 보고서 필드로만 남긴다(06 FR-492).
+          // 실패하면 다른 항목과 같이 검사 전체가 실패한다(D-86)
+          const [outcomes, externalPlagiarism] = await Promise.all([
+            runCopyrightItems(target, {
+              registry,
+              signal,
+              now,
+              jobId: row.id,
+              onLlmResult,
+              onItemStart: ({ item, done, total }) =>
+                reportProgress({
+                  stage: 'checking',
+                  percent: total === 0 ? 100 : Math.floor((100 * done) / total),
+                  done,
+                  total,
+                  item,
+                }),
+            }),
+            plagiarism.check(target.text, { signal }),
+          ]);
           await checkpoint();
 
           await reportProgress({ stage: 'aggregating', percent: null });
@@ -194,6 +207,7 @@ export function createCopyrightCheckHandler(deps: CopyrightCheckHandlerDeps): Jo
             checkCompletedAt: now(),
             engine: engineOf(engineBase, target.genreTemplateVersion, outcomes, llmCalls),
             corpusSnapshot: corpus,
+            externalPlagiarism,
             jobId: row.id,
             disclaimerVersion: DISCLAIMER_VERSION,
           });
@@ -295,4 +309,5 @@ export const createDefaultCopyrightCheckHandler = (embedding: EmbeddingProvider)
       createDefaultCopyrightItems(getDb(), systemClock, createLlmClient({ env }), embedding),
     ),
     engineBase: defaultEngineBase(),
+    plagiarism: createPlagiarismChecker({ env }),
   });
