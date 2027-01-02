@@ -55,8 +55,23 @@ const project = (patch: Partial<BoardProject> = {}): BoardProject => ({
   activePlanRevision: null,
   writingGate: { open: true, blockingDocuments: [] },
   documents: DOCUMENT_TYPE_CODES.map((type) => doc(type)),
+  inputFilter: {
+    verdict: null,
+    findingCount: 0,
+    reportId: null,
+    dismissed: false,
+    firstFinding: null,
+  },
   ...patch,
 });
+
+const WARN_INPUT_FILTER: BoardProject['inputFilter'] = {
+  verdict: 'warn',
+  findingCount: 2,
+  reportId: 'rep-1',
+  dismissed: false,
+  firstFinding: { name: '나 혼자만 레벨업', field: 'keywords' },
+};
 
 describe('카드 다음 행동(03 FR-150)', () => {
   it('AC-150-1 ① approved, ②③ 버전 없음 → ② "AI 생성", ③ "② 승인 후 가능"', () => {
@@ -237,10 +252,11 @@ describe('집필 게이트 배너(03 FR-151)', () => {
 });
 
 describe('배너 우선순위(11 2.4)', () => {
-  it('FR-151 보관 > 워커 > 실시간 끊김 > 조정 반영 > 조정안 > 게이트 순서', () => {
+  it('FR-151 FR-412 보관 > 워커 > 실시간 끊김 > 조정 반영 > 조정안 > 게이트 > 입력 필터 순서', () => {
     const banners = boardBanners(
       project({
         archivedAt: '2027-01-01T00:00:00.000Z',
+        inputFilter: WARN_INPUT_FILTER,
         activePlanRevision: { id: 'r1', status: 'proposed', newTotal: 120 },
         documents: DOCUMENT_TYPE_CODES.map((type) =>
           type === 'arc_structure'
@@ -264,6 +280,7 @@ describe('배너 우선순위(11 2.4)', () => {
       'plan-revision-stale',
       'plan-revision',
       'gate',
+      'input-filter',
     ]);
     const revision = banners.find((banner) => banner.id === 'plan-revision');
     expect(revision).toMatchObject({ text: '총 회차 조정안 검토 대기(100화 → 120화)' });
@@ -271,8 +288,26 @@ describe('배너 우선순위(11 2.4)', () => {
 
   it('FR-151 보드 밖 화면은 공통 배너(1~3)만', () => {
     expect(
-      boardBanners(project(), { workerMissing: false, offline: false, screen: 'other' }),
+      boardBanners(project({ inputFilter: WARN_INPUT_FILTER }), {
+        workerMissing: false,
+        offline: false,
+        screen: 'other',
+      }),
     ).toEqual([]);
+  });
+
+  it('AC-412-2 입력 필터 배너는 warn ∧ 숨기지 않음일 때만', () => {
+    const ids = (inputFilter: BoardProject['inputFilter']) =>
+      boardBanners(project({ inputFilter }), {
+        workerMissing: false,
+        offline: false,
+        screen: 'board',
+      }).map((banner) => banner.id);
+    expect(ids(WARN_INPUT_FILTER)).toContain('input-filter');
+    expect(ids({ ...WARN_INPUT_FILTER, dismissed: true })).not.toContain('input-filter');
+    expect(ids({ ...WARN_INPUT_FILTER, verdict: 'pass', findingCount: 0 })).not.toContain(
+      'input-filter',
+    );
   });
 
   it('AC-105-2 6종 모두 버전 없음 → 빈 보드(① 강조)', () => {

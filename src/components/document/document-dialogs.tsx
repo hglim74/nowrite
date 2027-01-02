@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { type ReactNode, useState } from 'react';
 
+import { InputFilterHint } from '@/components/copyright/input-filter-hint';
 import { Button } from '@/components/ui/button';
 import { DISCLAIMER_SHORT } from '@/lib/copyright/disclaimer';
 import {
@@ -235,6 +236,7 @@ export function RequestChangesDialog({
 // 11 5.4 `GenerateDialog`: 추가 지시(선택, trim 뒤 0~4,000자). 버전이 있으면 03 FR-121 재생성 확인 문구를 함께 보인다.
 export function GenerateDialog({
   open,
+  projectId,
   hasVersion,
   busy,
   error,
@@ -242,6 +244,7 @@ export function GenerateDialog({
   onClose,
 }: Readonly<{
   open: boolean;
+  projectId: string;
   hasVersion: boolean;
   busy: boolean;
   error: string | null;
@@ -269,6 +272,7 @@ export function GenerateDialog({
       <p className="text-right text-xs text-muted-foreground">
         {counterLine(instruction, INSTRUCTION_MAX)}
       </p>
+      <InputFilterHint text={instruction} projectId={projectId} />
       <ErrorLine message={error} />
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>

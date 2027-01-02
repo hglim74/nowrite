@@ -1,5 +1,6 @@
 // 문서 보드 표시 규칙(11 5.3·2.4·6.4·6.11, 03 FR-141·142·150·151). React 없이 순수 함수로 두어 단위 테스트한다.
 // 입력 모양은 08 3.2 `Project`·3.3 `DocumentSummary`에서 보드가 읽는 부분만 둔다(lib-pure 규칙, D-353).
+import { type BannerInputFilter, showsInputFilterBanner } from './input-filter';
 import { type DocumentStatus } from './labels';
 import {
   DOCUMENT_TYPE_CODES,
@@ -67,6 +68,7 @@ export interface BoardProject {
   activePlanRevision: { id: string; status: 'generating' | 'proposed'; newTotal: number } | null;
   writingGate: BoardWritingGate;
   documents: BoardDocument[];
+  inputFilter: BannerInputFilter;
 }
 
 export const DOCUMENT_COUNT = DOCUMENT_TYPE_CODES.length;
@@ -238,8 +240,8 @@ export const writingGateBanner = (gate: BoardWritingGate, writingStarted: boolea
   };
 };
 
-// 11 2.4 배너(S2 열). 순위 7은 S2에 없고, 8(회차 작업 중)·9(입력 필터, T-302)·11(월 예산, T-604)은
-// 필요한 값이 P-03에 없거나 다른 작업 범위라 이 작업에서 만들지 않는다(D-732).
+// 11 2.4 배너(S2 열). 순위 7은 S2에 없고, 8(회차 작업 중, T-410)·11(월 예산, T-604)은
+// 필요한 값이 P-03에 없거나 다른 작업 범위라 아직 만들지 않는다(D-732). 9(입력 필터)는 T-302가 붙였다.
 export type BannerTone = 'gray' | 'info' | 'warn' | 'success';
 
 export type BoardBanner =
@@ -254,12 +256,13 @@ export type BoardBanner =
       revisionId: string;
       text: string;
     }
-  | { id: 'gate'; tone: 'info' | 'success'; gate: GateBanner };
+  | { id: 'gate'; tone: 'info' | 'success'; gate: GateBanner }
+  | { id: 'input-filter'; tone: 'warn'; reportId: string | null };
 
 export interface BannerInputs {
   workerMissing: boolean;
   offline: boolean;
-  // S2(문서 보드)만 순위 4~6을 더한다. 다른 화면 열은 각 화면 작업이 채울 때까지 공통 1~3만 둔다(D-732).
+  // S2(문서 보드)만 순위 4~6·9를 더한다. 다른 화면 열은 각 화면 작업이 채울 때까지 공통 1~3만 둔다(D-732).
   screen: 'board' | 'other';
 }
 
@@ -295,6 +298,10 @@ export const boardBanners = (project: BoardProject, inputs: BannerInputs): Board
   // 진행 중 회차 수는 P-03에 없어 확정 회차 수로만 "일시 정지"를 가른다(D-732).
   const gate = writingGateBanner(project.writingGate, project.lockedCount >= 1);
   banners.push({ id: 'gate', tone: gate.kind === 'open' ? 'success' : 'info', gate });
+  // 순위 9: 최신 project_input 보고서 warn ∧ 숨기지 않음(06 FR-412)
+  if (showsInputFilterBanner(project.inputFilter)) {
+    banners.push({ id: 'input-filter', tone: 'warn', reportId: project.inputFilter.reportId });
+  }
   return banners;
 };
 

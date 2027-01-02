@@ -79,6 +79,14 @@ export const toCreateProjectBody = (values: WizardValues): CreateProjectInput =>
   ideaMemo: values.ideaMemo,
 });
 
+// 입력 필터 미리보기 대상(06 FR-412). 배열 필드는 서버 L1과 같이 ", "로 이어 한 입력으로 본다(D-737 ②).
+export const wizardFilterTexts = (values: WizardValues): string[] => [
+  values.keywords.join(', '),
+  values.forbiddenElements.join(', '),
+  values.title,
+  values.ideaMemo,
+];
+
 // 서버 오류 경로(`details.fields[].field`)와 같은 형식의 필드 이름 → 단계(03 FR-101 표).
 const STEP_OF_FIELD: Record<string, WizardStep> = {
   genreTemplate: 1,

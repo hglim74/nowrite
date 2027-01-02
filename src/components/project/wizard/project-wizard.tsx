@@ -1,17 +1,27 @@
 'use client';
 
 // 생성 마법사(11 5.2, 03 FR-101). 단계는 `?step=n`, 입력값은 `sessionStorage['nowrite:wizard']`에 둔다.
-// 입력 필터 미리보기(P-07)·경고 모달(06 FR-412)은 T-301·T-302가 붙인다.
+// 입력 필터 미리보기(P-07)는 인라인 경고로, 발견이 있으면 제출 전 확인 모달로 알린다(06 FR-412).
+import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { PrivacyNotice } from '@/components/common/privacy-notice';
+import { InputFilterHint } from '@/components/copyright/input-filter-hint';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { countInputFilterFindings } from '@/hooks/use-input-filter-preview';
 import { ApiError, apiFetch, NetworkError } from '@/lib/api-client';
+import {
+  INPUT_FILTER_CONFIRM_ACTION,
+  INPUT_FILTER_CONFIRM_CANCEL,
+  INPUT_FILTER_CONFIRM_TITLE,
+  inputFilterConfirmMessage,
+} from '@/lib/ui/input-filter';
 import { genreTemplateLabel } from '@/lib/ui/project-labels';
 import {
   allowedCharRange,
@@ -42,6 +52,7 @@ import {
   WIZARD_STORAGE_KEY,
   type WizardStep,
   type WizardValues,
+  wizardFilterTexts,
 } from './wizard-state';
 
 // 서버 컴포넌트가 `listGenrePublicMeta()`로 넘기는 장르 카드 메타(D-92)
@@ -110,10 +121,13 @@ function WizardForm({
 }: Readonly<{ genres: readonly GenreCardMeta[]; initialValues: WizardValues }>) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
   const [values, setValues] = useState(initialValues);
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // 전송 확인 모달에 보일 입력 필터 발견 수. null이면 닫힘(06 FR-412).
+  const [confirmCount, setConfirmCount] = useState<number | null>(null);
   // 빠른 두 번 클릭은 state 반영 전에 들어오므로 ref로 막는다(AC-101-4).
   const submittingRef = useRef(false);
   // 같은 입력으로 다시 시도하면 같은 키를 쓰고, 입력이 바뀌면 새 키를 만든다(11 10.4).
@@ -193,6 +207,21 @@ function WizardForm({
     setSubmitting(false);
   };
 
+  // "프로젝트 만들기": 미리보기 발견이 1건 이상이면 확인 모달을 먼저 띄우고, 0건이면 바로 P-01을 보낸다(AC-412-1·3).
+  const requestSubmit = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    const count = await countInputFilterFindings(queryClient, wizardFilterTexts(values));
+    submittingRef.current = false;
+    if (count > 0) {
+      setSubmitting(false);
+      setConfirmCount(count);
+      return;
+    }
+    await submit();
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
@@ -246,6 +275,7 @@ function WizardForm({
                 errors.forbiddenElements === undefined ? undefined : 'wizard-forbidden-error'
               }
             />
+            <InputFilterHint text={values.forbiddenElements.join(', ')} debounce={false} />
           </Field>
         )}
         {step === 5 && <TitleMemoStep values={values} update={update} errors={errors} />}
@@ -270,7 +300,7 @@ function WizardForm({
         </Button>
         {step === LAST_STEP ? (
           <Button
-            onClick={() => void submit()}
+            onClick={() => void requestSubmit()}
             disabled={!canProceed || submitting}
             aria-busy={submitting}
           >
@@ -288,6 +318,21 @@ function WizardForm({
           </Button>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmCount !== null}
+        title={INPUT_FILTER_CONFIRM_TITLE}
+        description={inputFilterConfirmMessage(confirmCount ?? 0)}
+        cancelLabel={INPUT_FILTER_CONFIRM_CANCEL}
+        confirmLabel={INPUT_FILTER_CONFIRM_ACTION}
+        onCancel={() => {
+          setConfirmCount(null);
+        }}
+        onConfirm={() => {
+          setConfirmCount(null);
+          void submit();
+        }}
+      />
     </div>
   );
 }
@@ -444,6 +489,7 @@ function KeywordStep({
           invalid={shownError !== undefined}
           describedBy={shownError === undefined ? undefined : 'wizard-keywords-error'}
         />
+        <InputFilterHint text={keywords.join(', ')} debounce={false} />
       </Field>
       {genre !== null && (
         <div className="flex flex-col gap-2">
@@ -629,6 +675,7 @@ function TitleMemoStep({
             update({ title: event.target.value });
           }}
         />
+        <InputFilterHint text={values.title} />
       </Field>
       <Field
         id="wizard-memo"
@@ -653,6 +700,7 @@ function TitleMemoStep({
           }}
           className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
         />
+        <InputFilterHint text={values.ideaMemo} />
       </Field>
     </div>
   );

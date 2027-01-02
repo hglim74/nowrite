@@ -6,7 +6,9 @@ import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { POST as previewPost } from '@/app/api/input-filter/preview/route';
+import { PUT as dismissalPut } from '@/app/api/projects/[projectId]/input-filter/dismissal/route';
 import { POST as projectPreviewPost } from '@/app/api/projects/[projectId]/input-filter/preview/route';
+import { GET as projectGet } from '@/app/api/projects/[projectId]/route';
 import { getDb } from '@/db/client';
 import {
   copyrightFindings,
@@ -384,5 +386,119 @@ describe('P-07·P-08 입력 필터 미리보기(08 3.3, 06 FR-411)', () => {
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
       'PROJECT_NOT_FOUND',
     );
+  });
+});
+
+const request = (
+  handler: Handler,
+  method: 'GET' | 'PUT',
+  path: string,
+  params: Record<string, string>,
+  body?: unknown,
+) =>
+  handler(
+    new Request(`${ORIGIN}${path}`, {
+      method,
+      headers: new Headers({ origin: ORIGIN, cookie, 'content-type': 'application/json' }),
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    }),
+    { params: Promise.resolve(params) },
+  );
+
+interface ProjectInputFilter {
+  verdict: string | null;
+  findingCount: number;
+  reportId: string | null;
+  dismissed: boolean;
+  firstFinding: { name: string; field: string | null } | null;
+}
+
+const readInputFilter = async (projectId: string): Promise<ProjectInputFilter> => {
+  const res = await request(projectGet, 'GET', `/api/projects/${projectId}`, { projectId });
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { project: { inputFilter: ProjectInputFilter } }).project
+    .inputFilter;
+};
+
+const dismiss = (projectId: string, reportId: string) =>
+  request(
+    dismissalPut,
+    'PUT',
+    `/api/projects/${projectId}/input-filter/dismissal`,
+    { projectId },
+    { reportId },
+  );
+
+describe('P-09 입력 필터 경고 숨기기(08 3.2, 06 FR-412, D-156)', () => {
+  it('AC-412-2: warn 보고서 숨기기 → dismissed, 다시 읽어도 유지, 새 보고서 warn이면 다시 표시', async () => {
+    const { projectId, inputFilterJobId } = await seed({
+      keywords: ['회귀'],
+      ideaMemo: '나 혼자만 레벨업처럼 써줘',
+    });
+    await runJ7(inputFilterJobId);
+    const before = await readInputFilter(projectId);
+    expect(before).toMatchObject({
+      verdict: 'warn',
+      findingCount: 1,
+      dismissed: false,
+      firstFinding: { name: '나 혼자만 레벨업', field: 'ideaMemo' },
+    });
+
+    const res = await dismiss(projectId, before.reportId!);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { project: { inputFilter: ProjectInputFilter } };
+    expect(body.project.inputFilter.dismissed).toBe(true);
+    expect((await readInputFilter(projectId)).dismissed).toBe(true);
+    // 같은 값으로 다시 보내도 200(변화 없음)
+    expect((await dismiss(projectId, before.reportId!)).status).toBe(200);
+
+    // 입력이 바뀌어 새 project_input 보고서가 생기면 숨김이 풀린다.
+    const service = createTestProjectService(clock, createMemoryQueue());
+    const updated = await service.updateProject(
+      ownerId,
+      projectId,
+      { keywords: ['회귀', '복수'] },
+      () => Promise.resolve([]),
+    );
+    expect(updated.inputFilterJobId).not.toBeNull();
+    await runJ7(updated.inputFilterJobId!);
+    const after = await readInputFilter(projectId);
+    expect(after.reportId).not.toBe(before.reportId);
+    expect(after).toMatchObject({ verdict: 'warn', dismissed: false });
+  });
+
+  it('P-09 INPUT_FILTER_REPORT_INVALID: 다른 프로젝트 보고서 → 422, 없는 보고서 → 422, 본문 오류 → 400', async () => {
+    const a = await seed({ ideaMemo: '나 혼자만 레벨업처럼 써줘' });
+    const b = await seed({});
+    await runJ7(a.inputFilterJobId);
+    const [reportA] = await projectInputReports(a.projectId);
+
+    const cross = await dismiss(b.projectId, reportA!.id);
+    expect(cross.status).toBe(422);
+    expect(((await cross.json()) as { error: { code: string } }).error.code).toBe(
+      'INPUT_FILTER_REPORT_INVALID',
+    );
+    expect((await dismiss(a.projectId, uuidv7())).status).toBe(422);
+    const bad = await request(
+      dismissalPut,
+      'PUT',
+      `/api/projects/${a.projectId}/input-filter/dismissal`,
+      { projectId: a.projectId },
+      { reportId: 'x' },
+    );
+    expect(bad.status).toBe(400);
+  });
+
+  it('P-09 PROJECT_ARCHIVED: 보관 프로젝트 → 409', async () => {
+    const { projectId, inputFilterJobId } = await seed({ ideaMemo: '나 혼자만 레벨업처럼 써줘' });
+    await runJ7(inputFilterJobId);
+    const [report] = await projectInputReports(projectId);
+    await db()
+      .update(projects)
+      .set({ archivedAt: new Date(clock.now()) })
+      .where(eq(projects.id, projectId));
+    const res = await dismiss(projectId, report!.id);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('PROJECT_ARCHIVED');
   });
 });

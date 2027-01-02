@@ -3,6 +3,7 @@
 // 문서 에디터 본체(11 5.4, 03 FR-124·152). 툴바 버튼 활성은 서버 D-02 `allowedActions` 위에 클라이언트 조건(저장 안 한
 // 변경 D-161, 요청 중, 원문 한도, 새 버전 도착)을 덧붙인다(11 7.1). 편집 상태는 컴포넌트 state, 임시본은 localStorage(9.6).
 // 오른쪽 패널(AI 수정·버전·승인 이력)과 모달(생성·승인 7.3·수정 요청)은 `document-side-panel`·`document-dialogs`에 둔다.
+import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -28,10 +29,17 @@ import {
   useRevertDocument,
   useSaveDocumentContent,
 } from '@/hooks/use-document-editor';
+import { countInputFilterFindings } from '@/hooks/use-input-filter-preview';
 import { useCancelJob, useProjectQuery } from '@/hooks/use-project';
 import { ApiError, NetworkError } from '@/lib/api-client';
 import { normalizeNewlines } from '@/lib/text';
 import { staleLine, versionLine } from '@/lib/ui/board';
+import {
+  INPUT_FILTER_CONFIRM_ACTION,
+  INPUT_FILTER_CONFIRM_CANCEL,
+  INPUT_FILTER_CONFIRM_TITLE,
+  inputFilterConfirmMessage,
+} from '@/lib/ui/input-filter';
 import {
   documentDraftKey,
   type DocumentDraft,
@@ -155,6 +163,11 @@ function DocumentEditorBody({
   const [panelTab, setPanelTab] = useState<SidePanelTab>('revise');
   const [instruction, setInstruction] = useState('');
   const [dialog, setDialog] = useState<'generate' | 'approve' | 'request_changes' | null>(null);
+  // 입력 필터 전송 확인(06 FR-412): 발견 수와 [그대로 보내기] 때 보낼 동작
+  const [filterConfirm, setFilterConfirm] = useState<{ count: number; send: () => void } | null>(
+    null,
+  );
+  const queryClient = useQueryClient();
 
   const dirty = isDirty(content, base.content);
 
@@ -329,26 +342,41 @@ function DocumentEditorBody({
     }
   };
 
+  // 지시문 미리보기(P-08) 발견이 1건 이상이면 확인 모달을 거친다. 미리보기 실패는 0건으로 보고 그대로 보낸다.
+  const sendWithFilterCheck = async (text: string, send: () => void) => {
+    const count = await countInputFilterFindings(queryClient, [text], projectId);
+    if (count > 0) setFilterConfirm({ count, send });
+    else send();
+  };
+
   const runGenerate = (extra: string) => {
     const text = extra.trim();
-    generate.mutate(text === '' ? { mode: 'generate' } : { mode: 'generate', instruction: text }, {
-      onSuccess: () => {
-        setDialog(null);
-        setNotice(null);
-      },
+    void sendWithFilterCheck(text, () => {
+      generate.mutate(
+        text === '' ? { mode: 'generate' } : { mode: 'generate', instruction: text },
+        {
+          onSuccess: () => {
+            setDialog(null);
+            setNotice(null);
+          },
+        },
+      );
     });
   };
 
   const sendRevise = () => {
-    generate.mutate(
-      { mode: 'revise', instruction: instruction.trim() },
-      {
-        onSuccess: () => {
-          setInstruction('');
-          setNotice(null);
+    const text = instruction.trim();
+    void sendWithFilterCheck(text, () => {
+      generate.mutate(
+        { mode: 'revise', instruction: text },
+        {
+          onSuccess: () => {
+            setInstruction('');
+            setNotice(null);
+          },
         },
-      },
-    );
+      );
+    });
   };
 
   const runApprove = (reason: string) => {
@@ -663,6 +691,7 @@ function DocumentEditorBody({
       {dialog === 'generate' ? (
         <GenerateDialog
           open
+          projectId={projectId}
           hasVersion={doc.currentVersion !== null}
           busy={generate.isPending}
           error={generate.error === null ? null : errorMessage(generate.error)}
@@ -698,6 +727,21 @@ function DocumentEditorBody({
         />
       ) : null}
 
+      <ConfirmDialog
+        open={filterConfirm !== null}
+        title={INPUT_FILTER_CONFIRM_TITLE}
+        description={inputFilterConfirmMessage(filterConfirm?.count ?? 0)}
+        cancelLabel={INPUT_FILTER_CONFIRM_CANCEL}
+        confirmLabel={INPUT_FILTER_CONFIRM_ACTION}
+        onCancel={() => {
+          setFilterConfirm(null);
+        }}
+        onConfirm={() => {
+          const pending = filterConfirm;
+          setFilterConfirm(null);
+          pending?.send();
+        }}
+      />
       <ConfirmDialog
         open={confirmFirstEdit}
         title="저장"

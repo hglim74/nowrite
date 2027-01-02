@@ -12,4 +12,7 @@ export const queryKeys = {
     ['document', projectId, docType, 'approvals'] as const,
   jobs: (projectId: string) => ['jobs', projectId] as const,
   health: () => ['health'] as const,
+  // P-07(projectId = null)·P-08 미리보기. 같은 텍스트는 같은 결과(L1, 저장 없음)라 키에 텍스트를 넣는다.
+  inputFilterPreview: (projectId: string | null, text: string) =>
+    ['input-filter-preview', projectId, text] as const,
 };

@@ -25,6 +25,7 @@ import {
   findProject,
   insertProjectAggregate,
   insertSettingsRevision,
+  isProjectInputReport,
   listProjectCards,
   loadProjectDerived,
   type ProjectPatch,
@@ -68,6 +69,8 @@ export interface ProjectCore {
     findingCount: number;
     reportId: string | null;
     dismissed: boolean;
+    // 보드 배너용 첫 발견 사항(06 FR-412, D-745). field는 프로젝트 입력 필드 이름
+    firstFinding: { name: string; field: string | null } | null;
   };
   usage: { monthUsd: number; totalUsd: number };
   activeJobCount: number;
@@ -153,6 +156,11 @@ export interface ProjectService {
   ): Promise<UpdatedProject>;
   archiveProject(ownerId: string, projectId: string): Promise<{ changed: boolean }>;
   unarchiveProject(ownerId: string, projectId: string): Promise<{ changed: boolean }>;
+  dismissInputFilter(
+    ownerId: string,
+    projectId: string,
+    reportId: string,
+  ): Promise<{ changed: boolean }>;
 }
 
 // 03 FR-107 실패 문구
@@ -523,6 +531,31 @@ export function createProjectService({
     return { changed };
   }
 
+  // P-09(06 FR-412, D-156·D-241). 같은 값이면 변화 없음. 보고서 검증 위반은 422 INPUT_FILTER_REPORT_INVALID.
+  async function dismissInputFilter(ownerId: string, projectId: string, reportId: string) {
+    const now = new Date(clock.now());
+    const changed = await db.transaction(async (tx) => {
+      const project = await lockProjectForChange(tx, ownerId, projectId);
+      if (!(await isProjectInputReport(tx, ownerId, projectId, reportId))) {
+        throw new GateError('INPUT_FILTER_REPORT_INVALID', { details: { reportId } });
+      }
+      if (project.inputFilterDismissedReportId === reportId) return false;
+      await updateProjectRow(tx, ownerId, projectId, {
+        inputFilterDismissedReportId: reportId,
+        updatedAt: now,
+      });
+      return true;
+    });
+    if (changed) {
+      await publishSafely(
+        projectId,
+        [{ entityType: 'project', entityId: projectId, cause: { kind: 'user' } }],
+        now,
+      );
+    }
+    return { changed };
+  }
+
   return {
     createProject,
     listProjects,
@@ -530,6 +563,7 @@ export function createProjectService({
     updateProject,
     archiveProject,
     unarchiveProject,
+    dismissInputFilter,
   };
 }
 
@@ -577,6 +611,7 @@ function toCore(
       reportId: report?.id ?? null,
       // report가 없으면 undefined라 null(숨기지 않음)과 같지 않다.
       dismissed: report?.id === project.inputFilterDismissedReportId,
+      firstFinding: report?.firstFinding ?? null,
     },
     usage: derived.usage,
     activeJobCount: derived.activeJobCount,

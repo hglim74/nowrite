@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { type RefObject, useState } from 'react';
 
+import { InputFilterHint } from '@/components/copyright/input-filter-hint';
 import { textareaClass } from '@/components/document/document-dialogs';
 import { VerdictBadge } from '@/components/document/status-badge';
 import { Button } from '@/components/ui/button';
@@ -183,6 +184,7 @@ function RevisePanel({
             <span id="ai-revise-reason">{reviseState.reason ?? ''}</span>
             <span>{counterLine(instruction, INSTRUCTION_MAX)}</span>
           </div>
+          <InputFilterHint text={instruction} projectId={projectId} />
           <div className="flex justify-end">
             <Button
               size="sm"

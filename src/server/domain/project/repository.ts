@@ -8,6 +8,7 @@ import { uuidv7 } from 'uuidv7';
 import type { DbOrTx, Tx } from '@/db/client';
 import { findOwned, ownedBy, scoped } from '@/db/owner-scope';
 import {
+  copyrightFindings,
   copyrightReports,
   documents,
   episodes,
@@ -219,6 +220,8 @@ export interface ProjectDerivedRows {
     id: string;
     verdict: 'pass' | 'warn' | 'block';
     findingCount: number;
+    // 보드 배너 "‘{name}’({field 라벨}) 외 n−1건"의 첫 발견 사항(ordinal 최소, 06 FR-412, D-745)
+    firstFinding: { name: string; field: string | null } | null;
   } | null;
   latestInputFilterJobStatus: JobStatus | null;
   usage: { monthUsd: number; totalUsd: number };
@@ -304,6 +307,26 @@ export async function loadProjectDerived(
     .orderBy(desc(copyrightReports.createdAt), desc(copyrightReports.id))
     .limit(1);
 
+  let firstFinding: { name: string; field: string | null } | null = null;
+  if (report !== undefined && report.findingCount > 0) {
+    const [finding] = await q
+      .select({
+        name: sql<string | null>`${copyrightFindings.details} ->> 'name'`,
+        field: copyrightFindings.field,
+        excerpt: copyrightFindings.excerpt,
+      })
+      .from(
+        copyrightFindings,
+        eq(copyrightFindings.reportId, report.id),
+        eq(copyrightFindings.itemCode, 'input_filter'),
+      )
+      .orderBy(asc(copyrightFindings.ordinal))
+      .limit(1);
+    if (finding !== undefined) {
+      firstFinding = { name: finding.name ?? finding.excerpt ?? '', field: finding.field };
+    }
+  }
+
   const [inputFilterJob] = await q
     .select({ status: jobs.status })
     .from(jobs, eq(jobs.projectId, projectId), eq(jobs.type, 'input_filter'))
@@ -332,7 +355,7 @@ export async function loadProjectDerived(
           },
     storyStateAsOf,
     latestStoryJob,
-    latestInputReport: report ?? null,
+    latestInputReport: report === undefined ? null : { ...report, firstFinding },
     latestInputFilterJobStatus: inputFilterJob?.status ?? null,
     usage: { monthUsd: toUsd(usage?.monthUsd), totalUsd: toUsd(usage?.totalUsd) },
   };
@@ -369,6 +392,7 @@ export type ProjectPatch = Partial<
     | 'archivedAt'
     | 'copyrightTextWarnChars'
     | 'copyrightTextBlockChars'
+    | 'inputFilterDismissedReportId'
   >
 > & { updatedAt: Date };
 
@@ -512,4 +536,20 @@ export async function findArchiveBlockers(
     eq(planRevisions.status, 'generating'),
   );
   return { jobs: activeJobs, generatingPlanRevision: generating > 0 };
+}
+
+// P-09(07 5.3, D-241): 숨길 보고서가 같은 프로젝트의 `project_input` 보고서인지 본다.
+export async function isProjectInputReport(
+  db: DbOrTx,
+  ownerId: string,
+  projectId: string,
+  reportId: string,
+): Promise<boolean> {
+  const count = await scoped(db, ownerId).count(
+    copyrightReports,
+    eq(copyrightReports.id, reportId),
+    eq(copyrightReports.projectId, projectId),
+    eq(copyrightReports.targetType, 'project_input'),
+  );
+  return count > 0;
 }

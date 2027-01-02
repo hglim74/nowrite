@@ -306,7 +306,8 @@ export const Project = z.object({
   activePlanRevision: z.object({ id: z.uuid(), status: z.enum(['generating', 'proposed']), newTotal: z.int() }).nullable(),
   storyState: z.object({ asOfEpisode: z.int(), pendingFor: z.int().nullable(), failed: z.object({ episodeNumber: z.int(), jobId: z.uuid(), message: z.string() }).nullable() }),
   inputFilter: z.object({ verdict: z.enum(['pass', 'warn']).nullable(), jobStatus: JobStatus.nullable(), findingCount: z.int(), reportId: z.uuid().nullable(),
-    dismissed: z.boolean() }),                                 // 최신 project_input 보고서 ID = input_filter_dismissed_report_id(07 5.3, D-156)
+    dismissed: z.boolean(),                                    // 최신 project_input 보고서 ID = input_filter_dismissed_report_id(07 5.3, D-156)
+    firstFinding: z.object({ name: z.string(), field: z.string().nullable() }).nullable() }),   // 보드 배너 "‘{name}’({field 라벨}) 외 n−1건"용 ordinal 최소 발견(06 FR-412, D-745)
   usage: z.object({ monthUsd: z.number(), totalUsd: z.number() }),   // 이번 달(KST)·전체 추정 비용(12-nfr 3.6, D-167)
   activeJobCount: z.int(), createdAt: z.iso.datetime(), updatedAt: z.iso.datetime(),
 });

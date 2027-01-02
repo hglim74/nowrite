@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 
+import { InputFilterHint } from '@/components/copyright/input-filter-hint';
 import { ChipInput } from '@/components/project/wizard/chip-input';
 import { formatIntegerField, parseIntegerField } from '@/components/project/wizard/wizard-state';
 import { Button } from '@/components/ui/button';
@@ -318,6 +319,13 @@ function SettingsForm({
               invalid={fieldErrors.keywords !== undefined}
             />
           )}
+          {!readOnly && (
+            <InputFilterHint
+              text={values.keywords.join(', ')}
+              projectId={project.id}
+              debounce={false}
+            />
+          )}
         </Field>
         <Field
           id="settings-forbidden"
@@ -338,6 +346,13 @@ function SettingsForm({
               invalid={fieldErrors.forbiddenElements !== undefined}
             />
           )}
+          {!readOnly && (
+            <InputFilterHint
+              text={values.forbiddenElements.join(', ')}
+              projectId={project.id}
+              debounce={false}
+            />
+          )}
         </Field>
         <Field id="settings-memo" label="기획 메모" error={fieldErrors.ideaMemo}>
           <textarea
@@ -351,6 +366,7 @@ function SettingsForm({
             }}
             className={textareaClass}
           />
+          {!readOnly && <InputFilterHint text={values.ideaMemo} projectId={project.id} />}
         </Field>
       </Section>
       <Section

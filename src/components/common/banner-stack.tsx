@@ -8,7 +8,10 @@ import { type ReactNode, useState } from 'react';
 
 import { ArchiveProjectButton } from '@/components/project/archive-project-button';
 import { Button } from '@/components/ui/button';
+import { useDismissInputFilter } from '@/hooks/use-project';
+import { ApiError, NetworkError } from '@/lib/api-client';
 import { type BannerTone, type BoardBanner, documentMark, VISIBLE_BANNERS } from '@/lib/ui/board';
+import { type BannerInputFilter, inputFilterBannerText } from '@/lib/ui/input-filter';
 import { cn } from '@/lib/utils';
 
 const TONE_CLASS: Record<BannerTone, string> = {
@@ -48,11 +51,71 @@ function Banner({
   );
 }
 
+// 순위 9 입력 필터 경고(06 FR-412). [이 결과 숨기기]는 P-09 200 뒤 숨기고, 보관 프로젝트에서는 보이지 않는다(쓰기 409).
+function InputFilterBanner({
+  banner,
+  projectId,
+  inputFilter,
+  archived,
+}: Readonly<{
+  banner: Extract<BoardBanner, { id: 'input-filter' }>;
+  projectId: string;
+  inputFilter: BannerInputFilter;
+  archived: boolean;
+}>) {
+  const dismiss = useDismissInputFilter(projectId);
+  const { reportId } = banner;
+  const error = dismiss.error;
+  return (
+    <Banner
+      banner={banner}
+      text={inputFilterBannerText(inputFilter)}
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          {error !== null && (
+            <span className="text-xs text-destructive">
+              {error instanceof ApiError || error instanceof NetworkError
+                ? error.message
+                : '요청을 처리하지 못했습니다. 다시 시도하세요.'}
+            </span>
+          )}
+          <Button asChild size="xs" variant="outline">
+            <Link href={`/projects/${projectId}?panel=settings`} scroll={false}>
+              프로젝트 설정에서 수정
+            </Link>
+          </Button>
+          {!archived && reportId !== null && (
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={dismiss.isPending}
+              aria-busy={dismiss.isPending}
+              onClick={() => {
+                dismiss.mutate(reportId);
+              }}
+            >
+              이 결과 숨기기
+            </Button>
+          )}
+        </div>
+      }
+    />
+  );
+}
+
 function BannerView({
   banner,
   projectId,
   projectTitle,
-}: Readonly<{ banner: BoardBanner; projectId: string; projectTitle: string }>) {
+  inputFilter,
+  archived,
+}: Readonly<{
+  banner: BoardBanner;
+  projectId: string;
+  projectTitle: string;
+  inputFilter: BannerInputFilter;
+  archived: boolean;
+}>) {
   switch (banner.id) {
     case 'archived':
       return (
@@ -133,6 +196,15 @@ function BannerView({
           }
         />
       );
+    case 'input-filter':
+      return (
+        <InputFilterBanner
+          banner={banner}
+          projectId={projectId}
+          inputFilter={inputFilter}
+          archived={archived}
+        />
+      );
   }
 }
 
@@ -140,7 +212,15 @@ export function BannerStack({
   banners,
   projectId,
   projectTitle,
-}: Readonly<{ banners: readonly BoardBanner[]; projectId: string; projectTitle: string }>) {
+  inputFilter,
+  archived,
+}: Readonly<{
+  banners: readonly BoardBanner[];
+  projectId: string;
+  projectTitle: string;
+  inputFilter: BannerInputFilter;
+  archived: boolean;
+}>) {
   const [expanded, setExpanded] = useState(false);
   if (banners.length === 0) return null;
   const visible = expanded ? banners : banners.slice(0, VISIBLE_BANNERS);
@@ -153,6 +233,8 @@ export function BannerStack({
           banner={banner}
           projectId={projectId}
           projectTitle={projectTitle}
+          inputFilter={inputFilter}
+          archived={archived}
         />
       ))}
       {hidden > 0 && (

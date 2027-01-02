@@ -52,6 +52,7 @@ const project = (patch: Partial<ProjectData> = {}): ProjectData => ({
     findingCount: 0,
     reportId: null,
     dismissed: false,
+    firstFinding: null,
   },
   usage: { monthUsd: 0, totalUsd: 0 },
   activeJobCount: 0,

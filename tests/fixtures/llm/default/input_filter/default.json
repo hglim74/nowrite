@@ -1,0 +1,9 @@
+{
+  "fixtureVersion": 1,
+  "promptVersion": "20270102.5",
+  "model": "claude-haiku-5-5",
+  "stopReason": "end_turn",
+  "text": "{\"findings\":[],\"notes\":[]}",
+  "parsed": { "findings": [], "notes": [] },
+  "notes": "E2E 워커(LLM_PROVIDER=fake, 기본 세트)의 J7 입력 필터 L2 응답: 발견 0건. 판정은 L1 사전 발견으로만 정해진다(D-745)"
+}

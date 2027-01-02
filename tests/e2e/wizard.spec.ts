@@ -1,7 +1,11 @@
 // 생성 마법사(11 5.2, 03 FR-101, NFR-801). global-setup 소유자로 실서버에 로그인해 단계 검증·임시 저장·제출을 본다.
-// 입력 필터 경고 확인 모달(GWT-412-1)은 T-302가 이 파일에 더한다.
+// 입력 필터 인라인 경고·전송 확인 모달(GWT-412-1, 06 FR-412)은 P-07 L1 미리보기(LLM 없음)로 본다.
 import type { Browser, Page } from '@playwright/test';
 
+import {
+  INPUT_FILTER_CONFIRM_TITLE,
+  inputFilterConfirmMessage,
+} from '../../src/lib/ui/input-filter';
 import { PRIVACY_NOTICE_SUMMARY } from '../../src/lib/privacy/notice';
 import { E2E_OWNER_LOGIN_ID, E2E_OWNER_PASSWORD, expect, test } from './fixtures';
 
@@ -146,4 +150,42 @@ test('AC-101-4 단계 6 "프로젝트 만들기" 빠른 2번 클릭 → P-01 1�
   expect(posts).toHaveLength(1);
   expect(posts[0]).not.toBe('');
   expect(await page.evaluate(() => window.sessionStorage.getItem('nowrite:wizard'))).toBeNull();
+});
+
+test('GWT-412-1 AC-412-1 AC-412-3: 기획 메모 미리보기 발견 1건 → 인라인 경고, "프로젝트 만들기" → 확인 모달, [수정하기]는 전송 없음, [그대로 보내기]는 생성 진행', async ({
+  browser,
+}) => {
+  const page = await loggedInPage(browser);
+  await chooseGenre(page, '현대판타지');
+  await page.getByRole('button', { name: '+ 헌터' }).click();
+  for (let step = 2; step < 5; step += 1) await next(page).click();
+  await expect(heading(page)).toHaveText('5. 제목·기획 메모');
+
+  await page.getByLabel('기획 메모 (선택)').fill('나 혼자만 레벨업처럼 써줘');
+  const hint = page.getByTestId('input-filter-hint');
+  await expect(hint).toContainText('‘나 혼자만 레벨업’은(는) 기존 작품명으로 보입니다.');
+  await expect(hint.getByTestId('input-filter-mark')).toHaveText('나 혼자만 레벨업');
+
+  await next(page).click();
+  await expect(heading(page)).toHaveText('6. 확인');
+  const posts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/projects') {
+      posts.push(request.url());
+    }
+  });
+  await page.getByRole('button', { name: '프로젝트 만들기' }).click();
+  const confirm = page.getByRole('alertdialog', { name: INPUT_FILTER_CONFIRM_TITLE });
+  await expect(confirm).toContainText(inputFilterConfirmMessage(1));
+  // [수정하기]가 기본 포커스다(06 FR-412).
+  await expect(confirm.getByRole('button', { name: '수정하기' })).toBeFocused();
+  await confirm.getByRole('button', { name: '수정하기' }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(page).toHaveURL(/\/projects\/new\?step=6$/);
+  expect(posts).toHaveLength(0);
+
+  await page.getByRole('button', { name: '프로젝트 만들기' }).click();
+  await confirm.getByRole('button', { name: '그대로 보내기' }).click();
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+  expect(posts).toHaveLength(1);
 });

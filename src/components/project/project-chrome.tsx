@@ -104,7 +104,13 @@ export function ProjectChrome({
         </nav>
         <ProjectConnectionStatus />
       </div>
-      <BannerStack banners={banners} projectId={projectId} projectTitle={project.title} />
+      <BannerStack
+        banners={banners}
+        projectId={projectId}
+        projectTitle={project.title}
+        inputFilter={project.inputFilter}
+        archived={archived}
+      />
     </div>
   );
 }

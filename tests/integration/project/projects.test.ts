@@ -364,6 +364,7 @@ describe('P-01 POST /api/projects(FR-103 생성 처리, TD-00·TE-00)', () => {
       findingCount: 0,
       reportId: null,
       dismissed: false,
+      firstFinding: null,
     });
     expect(project.documents.map((d) => d.status)).toEqual(Array(6).fill('draft'));
     // ① AI 생성을 요청할 수 있는 상태(FR-150 다음 행동 "AI 생성")
@@ -435,6 +436,7 @@ describe('P-03 GET /api/projects/{projectId}(FR-105)', () => {
         findingCount: 0,
         reportId: null,
         dismissed: false,
+        firstFinding: null,
       },
       usage: { monthUsd: 0, totalUsd: 0 },
       activeJobCount: 1,

@@ -46,3 +46,5 @@ export const archiveProject = (ownerId: string, projectId: string) =>
   getProjectService().archiveProject(ownerId, projectId);
 export const unarchiveProject = (ownerId: string, projectId: string) =>
   getProjectService().unarchiveProject(ownerId, projectId);
+export const dismissInputFilter = (ownerId: string, projectId: string, reportId: string) =>
+  getProjectService().dismissInputFilter(ownerId, projectId, reportId);
